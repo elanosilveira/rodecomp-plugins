@@ -4,7 +4,7 @@
 ?Paint@UIExpandedBarterItemPurchaseWnd@@UAEXXZ 4f1c1f8255781c25
 ?Paint@UIExpandedBartermarketWnd@@UAEXXZ cc4b9a0d7e8817bc
 ?Paint@UIItemWnd@@UAEXXZ 396bb0dbadf2f826
-?Paint@UIStatusWnd@@UAEXXZ b800149b7747fb22
+?Paint@UIStatusWnd@@UAEXXZ 9d478844314639f5
 # source 363e0d9b8f9fd531
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8UIExpandedBarterItemPurchaseWnd@@AEXXZ@ro@@YAPAXP8UIExpandedBarterItemPurchaseWnd@@AEXXZ@Z 93e56a5b52f24625

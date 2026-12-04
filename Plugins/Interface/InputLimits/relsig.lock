@@ -8,7 +8,7 @@
 ?Length@UIEditCtrl@@QBEHXZ 2b90cc2968137614
 ?LookupMessage@@YAPBDH@Z dc6e12be29c10a63
 ?Send@CConnection@@QAE_NHPBX@Z 56fc1ea0d0e5dff4
-?SendMsg@CGameMode@@UAEHHHHHH@Z 54424195464a9199
+?SendMsg@CGameMode@@UAEHHHHHH@Z 6d7ead8e1bb58fe9
 ?SendMsg@UIChangeNameWnd@@UAEHPAVUIWindow@@HHHHH@Z 48315018939350ad
 ?SendMsg@UILoginWnd@@UAEHPAVUIWindow@@HHHHH@Z de25d03897bf5c80
 ?SendMsg@UINewMakeCharWnd@@UAEHPAVUIWindow@@HHHHH@Z a2c25a4381b5836e

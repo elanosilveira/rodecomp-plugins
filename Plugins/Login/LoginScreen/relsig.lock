@@ -7,7 +7,7 @@
 ?OpenWebPage@UILoginWnd@@QAEXXZ 7aff8f9222c2405e
 ?Quit@CModeMgr@@QAEXXZ d2094e44d210f2d3
 ?ReceiveNotifyBan@CGameMode@@QAEXPBE@Z 631e20615cabadf7
-?SendMsg@CGameMode@@UAEHHHHHH@Z 54424195464a9199
+?SendMsg@CGameMode@@UAEHHHHHH@Z 6d7ead8e1bb58fe9
 ?SendMsg@UILoginWnd@@UAEHPAVUIWindow@@HHHHH@Z de25d03897bf5c80
 ?SendMsg@UINewSelectCharWnd@@UAEHPAVUIWindow@@HHHHH@Z a566029129c69f9d
 ?SetBitmap@UIBitmapButton@@QAE_NPBDHE@Z 4a03e8b4eedfd93a

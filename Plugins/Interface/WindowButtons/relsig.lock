@@ -5,12 +5,12 @@
 ?LookupMessage@@YAPBDH@Z dc6e12be29c10a63
 ?OnCreate@CUIEquipmentPropertiesWnd@@UAEXHH@Z bb2838dac6b6b7d4
 ?OnCreate@CUIItemEquipmentPropertiesLine@EquipmentPropertiesWnd@@UAEXHH@Z 3050e1a3bfdaafbf
-?OnCreate@UIEquipWnd@@UAEXHH@Z 20e3af86faa91ab1
+?OnCreate@UIEquipWnd@@UAEXHH@Z 8b42ecd511a0b37d
 ?OnCreate@UIMessengerGroupWnd@@UAEXHH@Z 800c4750eafabb7a
 ?OnCreate@UIStatusWnd@@UAEXHH@Z 474a729938277ca4
 ?Paint@UIMessengerGroupWnd@@UAEXXZ 863726424b1a3145
 ?PartyCount@CSession@@QBEHXZ a66f824e950bed8e
-?SendMsg@UIEquipWnd@@UAEHPAVUIWindow@@HHHHH@Z 071a73988bbd5b44
+?SendMsg@UIEquipWnd@@UAEHPAVUIWindow@@HHHHH@Z f83cf9325c18c3a6
 ?SendMsg@UIStatusWnd@@UAEHPAVUIWindow@@HHHHH@Z bc38d64b25e8249b
 ?SetOrientation@CUITextButton@@QAEXH@Z 47a96fccbb126d88
 ?SetText@CUITextButton@@QAEXABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z ec6594e1ca95aecf

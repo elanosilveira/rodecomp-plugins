@@ -33,8 +33,8 @@
 ?ProcessKeyDown@UIWindowMgr@@QAE_NHHH@Z b7f5ab64de9d6fc4
 ?ProcessShortcutKey@UIWindowMgr@@QAE_NH@Z 9b97b09d32576657
 ?Resolve@@YAPBDPBD@Z 45763d7379b2c968
-?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z c08088f0a9c9fcca
-?SendMsg@CGameMode@@UAEHHHHHH@Z 54424195464a9199
+?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z 0d1cbf2c62804ff3
+?SendMsg@CGameMode@@UAEHHHHHH@Z 6d7ead8e1bb58fe9
 ?SendMsg@UIAdvenPartyBoardWnd@@UAEHPAVUIWindow@@HHHHH@Z d546a96aa9f85cd9
 ?SendMsg@UIGuildPositionManageWnd@@UAEHPAVUIWindow@@HHHHH@Z 2d0a1233f4760264
 ?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z f40d48c42d1f50fd

@@ -7,7 +7,7 @@
 ?IsValid@BasicInfoWndInfo@@QAEHXZ 0e6207283b5cb399
 ?Paint@UIBasicInfoWnd@@UAEXXZ e1d2340439675f5c
 ?RefreshLayout@UIBasicInfoWnd@@QAEXXZ bee9d39406c80634
-?SendMsg@CGameMode@@UAEHHHHHH@Z 54424195464a9199
+?SendMsg@CGameMode@@UAEHHHHHH@Z 6d7ead8e1bb58fe9
 ?SetHeight@UIBasicInfoWnd@@QAEXH@Z 80d48ee65c09a230
 # source 5f0f08b6991d33b9
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c

@@ -6,8 +6,8 @@
 ?NotifyGameMode@CRagEffect@@QAEXD@Z e153692cf5f6e0d5
 ?OnProcess@CSkill@@UAE_NXZ ecc8921164c1d118
 ?ReapplySkillEffects@CPlayer@@QAEXXZ 8e31941154297f60
-?ReceiveSkillUse@CGameMode@@QAEXGHII_N@Z 64303e98d95d3065
-?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z c08088f0a9c9fcca
+?ReceiveSkillUse@CGameMode@@QAEXGHII_N@Z 0667cd409c22e75e
+?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z 0d1cbf2c62804ff3
 ?SetAmplitudes@CView@@QAEXMMM@Z cde60c61275b820c
 ?SetFrameSequence@CRenderObject@@QAEXEEEEEHIH@Z 252f24b905d61959
 ?SetInstantValue@CRenderObject@@QAEXH_J@Z 4e9bc495c8258256

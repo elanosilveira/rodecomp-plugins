@@ -2,8 +2,8 @@
 # relsig-id v1-msvc14.29.30133-2bdb3db7d732
 ?GetDisplayJob@CSession@@QAEHXZ 11f2ae8a34b6e94b
 ?IsTreeGroupThree@CSession@@QBE_NH@Z eaf03eac7c837a9c
-?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z c08088f0a9c9fcca
-?SendMsg@CGameMode@@UAEHHHHHH@Z 54424195464a9199
+?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z 0d1cbf2c62804ff3
+?SendMsg@CGameMode@@UAEHHHHHH@Z 6d7ead8e1bb58fe9
 ?SetSize@UIWindow@@QAEXHH@Z 70127c9b5401140a
 ?UpdateBalloons@CGameMode@@QAEXXZ 3f7d0cd3837de4e7
 # source 129d4b4a3b36938a
