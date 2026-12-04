@@ -279,9 +279,12 @@ the CLI stays in English (scripts read its output).
    - `SettingBool`, `SettingInt`, `SettingFloat`, `SettingString`, `SettingCount`, `SettingItem`, `SettingItemInt`
      (v6) return a setting of `plugins/<plugin>.toml` (`value`, else `default`), read before any plugin loads, so
      they work in `RoPlugin_Init`; strings stay valid for the process. `SettingString` serves string, enum and path
-     (absolute); `SettingCount`/`SettingItem`/`SettingItemInt` serve lists. A wrong key or type logs and returns the
-     zero value (`""` for text). E.g. `WindowFrame` reads `host->SettingString(kName, "Title")` after
+     (absolute); `SettingCount`/`SettingItem`/`SettingItemInt` serve lists. Text is UTF-8. A wrong key or type logs and
+     returns the zero value (`""` for text). E.g. `WindowFrame` reads `host->SettingString(kName, "Title")` after
      checking `host->version >= 6`.
+   - `SettingPath`, `SettingPathItem` (v7) return a path setting, or an item of a list of paths, as an absolute
+     UTF-16 path. Open files with it through the W APIs (`LoadLibraryExW`, `LoadImageW`) so any folder name works;
+     the UTF-8 form from `SettingString`/`SettingItem` is for logs.
 4. Depend on another plugin's API. A plugin `MyEffects` declares `RendererDX12 = "^1.1.0"` and includes
    `RendererDX12Api.h`. The build compiles RendererDX12 with `RENDERERDX12_EXPORTS`, so its `RENDERERDX12_API`
    functions are `dllexport`. MyEffects gets `/I Plugins/RendererDX12` and links `RendererDX12.lib`, so it calls

@@ -1,6 +1,6 @@
 name = "WindowIcon"
 category = "Window"
-version = "2.0.0"
+version = "2.1.0"
 description = "Sets the main window's title bar and taskbar icon: the built-in client icon embedded in the plugin, or a custom .ico from the Icon setting."
 libs = ["user32.lib"]
 

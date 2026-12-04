@@ -1,6 +1,8 @@
 // RoPluginHost.dll: loaded by the exe's entry point (loader/RoLoaderEntry.cpp) before the CRT starts. Reads
 // every <exe dir>\plugins\<Name>.toml (manifest and settings), disables plugins whose dependencies are not met, loads
 // the rest in dependency order and gives each the RoHostApi (see RoPlugin.h for the file format).
+// The host keeps every file path as UTF-16 and uses the W APIs, so the client folder may have any name; text it
+// writes (log, status.txt) and hands out (names, settings) is UTF-8. Path settings also come as UTF-16 (SettingPath).
 #include "RoPlugin.h"
 
 #include "minhook/include/MinHook.h"
@@ -25,7 +27,22 @@
 
 namespace {
   HMODULE g_exe;
-  std::string g_directory;
+  std::wstring g_directory;  // the exe's folder, with a trailing backslash
+
+  std::wstring Wide(std::string_view utf8) {
+    std::wstring wide(utf8.size(), L'\0');
+    wide.resize(MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), wide.data(), static_cast<int>(wide.size())));
+    return wide;
+  }
+
+  // `wide` in `codePage`; `lossy` (ANSI only) is set when a character has no exact equivalent.
+  std::string Narrow(std::wstring_view wide, UINT codePage = CP_UTF8, BOOL* lossy = nullptr) {
+    const DWORD flags = codePage == CP_UTF8 ? 0 : WC_NO_BEST_FIT_CHARS;
+    const int size = static_cast<int>(wide.size());
+    std::string text(WideCharToMultiByte(codePage, flags, wide.data(), size, nullptr, 0, nullptr, nullptr), '\0');
+    WideCharToMultiByte(codePage, flags, wide.data(), size, text.data(), static_cast<int>(text.size()), nullptr, lossy);
+    return text;
+  }
   std::vector<std::uint32_t> g_exportRvas;  // sorted, one entry per exported function (access aliases merged)
   std::map<void*, std::string> g_replaced;  // target -> plugin
 
@@ -35,12 +52,11 @@ namespace {
     va_start(args, format);
     std::vsnprintf(line, sizeof(line), format, args);
     va_end(args);
-    if (FILE* file = std::fopen((g_directory + "RoPluginHost.log").c_str(), "a")) {
+    if (FILE* file = _wfopen((g_directory + L"RoPluginHost.log").c_str(), L"a")) {
       std::fprintf(file, "%s\n", line);
       std::fclose(file);
     }
-    OutputDebugStringA(line);
-    OutputDebugStringA("\n");
+    OutputDebugStringW((Wide(line) + L"\n").c_str());
   }
 
   const IMAGE_NT_HEADERS* Headers() {
@@ -407,8 +423,10 @@ namespace {
     bool boolean = false;
     long long integer = 0;
     double number = 0;
-    std::string text;                 // String, Enum; Path absolute (empty stays empty)
-    std::vector<std::string> items;   // List of String or Path (paths absolute)
+    std::string text;                 // String, Enum; Path absolute, UTF-8 (empty stays empty)
+    std::vector<std::string> items;   // List of String or Path (paths absolute, UTF-8)
+    std::wstring path;                // Path: `text` as UTF-16
+    std::vector<std::wstring> paths;  // List of Path: `items` as UTF-16
     std::vector<long long> integers;  // List of Int
   };
 
@@ -459,7 +477,7 @@ namespace {
     return found != g_plugins.end() && found->second.state == State::Loaded ? found->second.versionText.c_str() : nullptr;
   }
 
-  constexpr const char* kHostVersion = "1.6.1";
+  constexpr const char* kHostVersion = "1.7.0";
   std::string g_started;  // header fields fixed at RoHost_Start
   std::string g_exeName;  // file name of the running exe, so tools find the game process
   std::string g_status;   // the last status.txt written
@@ -490,15 +508,15 @@ namespace {
       text += stem + "\t-\trefused\tno valid " + stem + ".toml manifest next to it\t\n";
     }
     g_status = text;
-    const std::string path = g_directory + "plugins\\status.txt";
-    const std::string temporary = path + ".tmp";
-    if (FILE* file = std::fopen(temporary.c_str(), "wb")) {
+    const std::wstring path = g_directory + L"plugins\\status.txt";
+    const std::wstring temporary = path + L".tmp";
+    if (FILE* file = _wfopen(temporary.c_str(), L"wb")) {
       const bool written = std::fwrite(text.data(), 1, text.size(), file) == text.size();
-      if (std::fclose(file) == 0 && written && MoveFileExA(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+      if (std::fclose(file) == 0 && written && MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
         return;
       }
     }
-    Log("RoPluginHost: writing %s failed (%lu)", path.c_str(), GetLastError());
+    Log("RoPluginHost: writing %s failed (%lu)", Narrow(path).c_str(), GetLastError());
   }
 
   const char* PluginStatus() {
@@ -506,9 +524,10 @@ namespace {
   }
 
   // plugins\<Name>.toml, see RoPlugin.h. Paths in settings are relative to the client folder (the exe's directory).
-  std::string Absolute(std::string path) {
-    std::replace(path.begin(), path.end(), '/', '\\');
-    const bool absolute = (path.size() >= 2 && path[1] == ':') || (!path.empty() && path[0] == '\\');
+  std::wstring Absolute(std::string_view utf8) {
+    std::wstring path = Wide(utf8);
+    std::replace(path.begin(), path.end(), L'/', L'\\');
+    const bool absolute = (path.size() >= 2 && path[1] == L':') || (!path.empty() && path[0] == L'\\');
     return path.empty() || absolute ? path : g_directory + path;
   }
 
@@ -632,7 +651,12 @@ namespace {
             return "\"" + value->get() + "\" is not one of its values";
           }
         }
-        setting.text = setting.type == Type::Path ? Absolute(value->get()) : value->get();
+        if (setting.type == Type::Path) {
+          setting.path = Absolute(value->get());
+          setting.text = Narrow(setting.path);
+        } else {
+          setting.text = value->get();
+        }
         return {};
       }
       case Type::List: {
@@ -641,6 +665,7 @@ namespace {
           return "not a list";
         }
         std::vector<std::string> items;
+        std::vector<std::wstring> paths;
         std::vector<long long> integers;
         for (std::size_t i = 0; i < value->size(); ++i) {
           const toml::node& element = *value->get(i);
@@ -655,10 +680,16 @@ namespace {
             if (!text) {
               return "element " + std::to_string(i) + " is not a string";
             }
-            items.push_back(setting.of == Type::Path ? Absolute(text->get()) : text->get());
+            if (setting.of == Type::Path) {
+              paths.push_back(Absolute(text->get()));
+              items.push_back(Narrow(paths.back()));
+            } else {
+              items.push_back(text->get());
+            }
           }
         }
         setting.items = std::move(items);
+        setting.paths = std::move(paths);
         setting.integers = std::move(integers);
         return {};
       }
@@ -763,9 +794,15 @@ namespace {
 
   // Why plugins\<file> is not a valid plugin file, or empty with `plugin` filled in.
   std::string ReadManifest(const std::string& file, Plugin& plugin) {
+    // Read through the wide path: toml::parse_file takes a UTF-8 path.
+    std::ifstream input(g_directory + L"plugins\\" + Wide(file), std::ios::binary);
+    if (!input) {
+      return "cannot open";
+    }
+    const std::string text{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
     toml::table root;
     try {
-      root = toml::parse_file(g_directory + "plugins\\" + file);
+      root = toml::parse(text, file);
     } catch (const toml::parse_error& error) {
       return "line " + std::to_string(error.source().begin.line) + ": " + std::string(error.description());
     }
@@ -900,22 +937,38 @@ namespace {
     return setting ? setting->integers[index] : 0;
   }
 
+  const wchar_t* SettingPath(const char* plugin, const char* key) {
+    const Setting* setting = FindSetting(plugin, key, "SettingPath", {Type::Path});
+    return setting ? setting->path.c_str() : L"";
+  }
+
+  const wchar_t* SettingPathItem(const char* plugin, const char* key, int index) {
+    const Setting* setting = FindSetting(plugin, key, "SettingPathItem", {Type::List}, {Type::Path});
+    if (setting && (index < 0 || static_cast<std::size_t>(index) >= setting->paths.size())) {
+      Log("%s: SettingPathItem(%s, %d): out of range", plugin, key, index);
+      return L"";
+    }
+    return setting ? setting->paths[index].c_str() : L"";
+  }
+
   const RoHostApi g_api = {RoHostApiVersion, Resolve, Replace, Log, PluginVersion, PluginStatus, Hook, HookSystem,
-                           SettingBool, SettingInt, SettingFloat, SettingString, SettingCount, SettingItem, SettingItemInt};
+                           SettingBool, SettingInt, SettingFloat, SettingString, SettingCount, SettingItem, SettingItemInt,
+                           SettingPath, SettingPathItem};
 
   std::string Lower(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(), [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
     return text;
   }
 
-  std::vector<std::string> List(const char* pattern) {
+  // File names (UTF-8) in plugins\ matching `pattern`.
+  std::vector<std::string> List(const wchar_t* pattern) {
     std::vector<std::string> names;
-    WIN32_FIND_DATAA found;
-    const HANDLE search = FindFirstFileA((g_directory + "plugins\\" + pattern).c_str(), &found);
+    WIN32_FIND_DATAW found;
+    const HANDLE search = FindFirstFileW((g_directory + L"plugins\\" + pattern).c_str(), &found);
     if (search != INVALID_HANDLE_VALUE) {
       do {
-        names.push_back(found.cFileName);
-      } while (FindNextFileA(search, &found));
+        names.push_back(Narrow(found.cFileName));
+      } while (FindNextFileW(search, &found));
       FindClose(search);
     }
     std::sort(names.begin(), names.end());
@@ -967,7 +1020,7 @@ namespace {
   // The names the DLL at `path` delay-imports from Ragexe.exe (scripts/build.py links plugins with
   // /DELAYLOAD:Ragexe.exe) that the running exe does not export. Read from the file, so no plugin code runs; a file
   // that cannot be parsed yields nothing and LoadLibrary reports the error.
-  std::vector<std::string> MissingExeImports(const std::string& path) {
+  std::vector<std::string> MissingExeImports(const std::wstring& path) {
     std::ifstream input(path, std::ios::binary);
     const std::string image((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
     const auto at = [&image](std::size_t offset, std::size_t size) {
@@ -1042,7 +1095,7 @@ namespace {
         return;
       }
     }
-    const std::string path = g_directory + "plugins\\" + plugin.name + ".dll";
+    const std::wstring path = g_directory + L"plugins\\" + Wide(plugin.name) + L".dll";
     // Binding the exe imports fails inside LoadLibrary with a bare error 1114; name the function instead.
     if (const std::vector<std::string> missing = MissingExeImports(path); !missing.empty()) {
       std::string more = missing.size() > 1 ? " and " + std::to_string(missing.size() - 1) + " more" : "";
@@ -1053,7 +1106,7 @@ namespace {
       WriteStatus();
       return;
     }
-    const HMODULE module = LoadLibraryExA(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+    const HMODULE module = LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
     if (!module) {
       Fail(plugin, "failed-load", "LoadLibrary failed (%lu)", GetLastError());
       return;
@@ -1077,7 +1130,7 @@ namespace {
   // plugins\disabled.txt: plugin names the user turned off, one per line, `#` starts a comment.
   std::set<std::string> TurnedOff() {
     std::set<std::string> names;
-    std::ifstream input(g_directory + "plugins\\disabled.txt");
+    std::ifstream input(g_directory + L"plugins\\disabled.txt");
     std::string line;
     while (std::getline(input, line)) {
       line.erase(std::min(line.find('#'), line.size()));
@@ -1092,25 +1145,27 @@ namespace {
 }
 
 extern "C" __declspec(dllexport) void RoHost_Start() {
-  g_exe = GetModuleHandleA(nullptr);
-  char path[MAX_PATH];
-  const DWORD length = GetModuleFileNameA(g_exe, path, MAX_PATH);
+  g_exe = GetModuleHandleW(nullptr);
+  std::wstring path(MAX_PATH, L'\0');
+  DWORD length;
+  while ((length = GetModuleFileNameW(g_exe, path.data(), static_cast<DWORD>(path.size()))) == path.size()) {
+    path.resize(path.size() * 2);
+  }
+  path.resize(length);
   SYSTEMTIME now;
   GetLocalTime(&now);
   char started[32];
   std::snprintf(started, sizeof(started), "%04u-%02u-%02uT%02u:%02u:%02u", now.wYear, now.wMonth, now.wDay, now.wHour,
                 now.wMinute, now.wSecond);
   g_started = started;
-  g_exeName.assign(path, length);
-  g_exeName.erase(0, g_exeName.find_last_of("\\/") + 1);
-  g_directory = path;
-  g_directory.resize(g_directory.find_last_of("\\/") + 1);
-  DeleteFileA((g_directory + "RoPluginHost.log").c_str());
+  g_exeName = Narrow(std::wstring_view(path).substr(path.find_last_of(L"\\/") + 1));
+  g_directory = path.substr(0, path.find_last_of(L"\\/") + 1);
+  DeleteFileW((g_directory + L"RoPluginHost.log").c_str());
   IndexExports();
   Log("RoPluginHost: %zu exported symbols", g_exportRvas.size());
 
   std::set<std::string> manifests;
-  for (const std::string& file : List("*.toml")) {
+  for (const std::string& file : List(L"*.toml")) {
     Plugin plugin;
     if (const std::string why = ReadManifest(file, plugin); !why.empty()) {
       Log("%s: invalid, %s", file.c_str(), why.c_str());
@@ -1120,7 +1175,7 @@ extern "C" __declspec(dllexport) void RoHost_Start() {
     g_plugins[plugin.name] = std::move(plugin);
   }
   std::set<std::string> dlls;
-  for (const std::string& file : List("*.dll")) {
+  for (const std::string& file : List(L"*.dll")) {
     const std::string stem = file.substr(0, file.size() - 4);
     dlls.insert(Lower(stem));
     if (!manifests.count(Lower(stem))) {

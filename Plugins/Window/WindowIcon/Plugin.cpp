@@ -16,12 +16,13 @@ namespace {
 
   const RoHostApi* g_host;
   decltype(&::CreateWindowExA) g_original;
-  const char* g_icon;  // absolute path or empty, host-owned, valid for the life of the process
+  const wchar_t* g_icon;  // absolute path or empty, host-owned, valid for the life of the process
+  const char* g_iconName;  // the same path in UTF-8, for the log
 
   HICON LoadWindowIcon(int sizeMetric) {
     const int size = GetSystemMetrics(sizeMetric);
     if (*g_icon) {
-      return static_cast<HICON>(LoadImageA(nullptr, g_icon, IMAGE_ICON, size, size, LR_LOADFROMFILE));
+      return static_cast<HICON>(LoadImageW(nullptr, g_icon, IMAGE_ICON, size, size, LR_LOADFROMFILE));
     }
     HMODULE self = nullptr;
     GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -38,7 +39,7 @@ namespace {
     HICON big = LoadWindowIcon(SM_CXICON);
     HICON small = LoadWindowIcon(SM_CXSMICON);
     if (!big && !small) {
-      g_host->Log("%s: cannot load icon %s", kName, *g_icon ? g_icon : "123 (built-in)");
+      g_host->Log("%s: cannot load icon %s", kName, *g_icon ? g_iconName : "123 (built-in)");
       return window;
     }
     if (big) {
@@ -55,11 +56,12 @@ namespace {
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_host = host;
-  if (host->version < 6) {
-    host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
+  if (host->version < 7) {
+    host->Log("%s: needs RoPluginHost API 7 for path settings, found %u", kName, host->version);
     return false;
   }
-  g_icon = host->SettingString(kName, "Icon");
-  host->Log("%s: icon %s", kName, *g_icon ? g_icon : "built-in");
+  g_icon = host->SettingPath(kName, "Icon");
+  g_iconName = host->SettingString(kName, "Icon");
+  host->Log("%s: icon %s", kName, *g_icon ? g_iconName : "built-in");
   return ro::HookSystem(host, "user32.dll", "CreateWindowExA", &CreateWindowWithIcon, g_original, kName);
 }

@@ -1,6 +1,6 @@
 name = "ExtraDlls"
 category = "System"
-version = "1.0.0"
+version = "1.1.0"
 description = "Loads extra DLLs of your choice into the game when it starts."
 
 [settings.Dlls]

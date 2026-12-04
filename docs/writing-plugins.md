@@ -274,9 +274,11 @@ the player's value (or the `default`):
 | `SettingString` | `"string"`, `"enum"`, `"path"` | text (`const char*`, valid until the game closes) | `const char* mode = host->SettingString(kName, "Mode");` |
 | `SettingCount` + `SettingItem` | `"list"` of text | how many items, then item number `i` | `host->SettingItem(kName, "Archives", i)` |
 | `SettingCount` + `SettingItemInt` | `"list"` of numbers | how many items, then item number `i` | `host->SettingItemInt(kName, "WindowIds", i)` |
+| `SettingPath` / `SettingPathItem` | `"path"` / `"list"` of paths | the full path as `const wchar_t*` (API 7) | `LoadImageW(nullptr, host->SettingPath(kName, "Icon"), …)` |
 
-For an `enum`, compare the text: `std::strcmp(mode, "Custom") == 0`. For a `path`, the text is already a full
-path on disk.
+For an `enum`, compare the text: `std::strcmp(mode, "Custom") == 0`. For a `path`, open the file with
+`SettingPath`/`SettingPathItem` and a `…W` Windows function, so it works in any folder; the text from
+`SettingString`/`SettingItem` is the same path in UTF-8, for your log lines.
 
 The host checks every value for you: a missing or wrong value gives you the `default`. So your code always gets
 something valid.

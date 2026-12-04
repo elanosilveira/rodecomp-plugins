@@ -15,16 +15,17 @@ namespace {
   constexpr const char* kName = "ExtraDlls";
 
   const RoHostApi* g_host;
-  std::vector<std::string> g_dlls;
+  std::vector<std::wstring> g_dlls;
   void (CModeMgr::*g_run)(int, const char*);
 
   struct ModeMgrHook : CModeMgr {
     void RunDetour(int mode, const char* map) {
-      for (const std::string& path : g_dlls) {
-        if (LoadLibraryExA(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH) != nullptr) {
-          g_host->Log("%s: loaded %s", kName, path.c_str());
+      for (std::size_t i = 0; i < g_dlls.size(); ++i) {
+        const char* name = g_host->SettingItem(kName, "Dlls", static_cast<int>(i));  // UTF-8, for the log
+        if (LoadLibraryExW(g_dlls[i].c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH) != nullptr) {
+          g_host->Log("%s: loaded %s", kName, name);
         } else {
-          g_host->Log("%s: failed to load %s (%lu)", kName, path.c_str(), GetLastError());
+          g_host->Log("%s: failed to load %s (%lu)", kName, name, GetLastError());
         }
       }
       g_dlls.clear();
@@ -34,14 +35,14 @@ namespace {
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
-  if (host->version < 6) {
-    host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
+  if (host->version < 7) {
+    host->Log("%s: needs RoPluginHost API 7 for path settings, found %u", kName, host->version);
     return false;
   }
   g_host = host;
   const int count = host->SettingCount(kName, "Dlls");
   for (int i = 0; i < count; ++i) {
-    g_dlls.emplace_back(host->SettingItem(kName, "Dlls", i));
+    g_dlls.emplace_back(host->SettingPathItem(kName, "Dlls", i));
   }
   if (g_dlls.empty()) {
     host->Log("%s: no DLL listed, nothing to do", kName);

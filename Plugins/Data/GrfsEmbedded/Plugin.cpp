@@ -6,6 +6,8 @@
 // - DataGrf: the game's own data.grf only (no hook).
 // An archive that does not exist is skipped and logged: PakRegistry::Add keeps the archive in its list even when
 // CGPak::Open fails, and the first lookup through that unopened archive crashes the client.
+// The game opens archives with CreateFileA, so a listed archive is handed to it in the ANSI code page or, when its
+// path has a character that code page lacks, as its 8.3 short name; an archive with neither is skipped and logged.
 #include "RoPlugin.h"
 
 #include "Archive/PakRegistry.h"
@@ -14,6 +16,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace {
   constexpr const char* kName = "GrfsEmbedded";
@@ -31,6 +34,36 @@ namespace {
       return false;
     }
     return (registry.*g_add)(file);
+  }
+
+  // `wide` in the ANSI code page, or "" when a character has no exact equivalent there.
+  std::string Ansi(const std::wstring& wide) {
+    const int size = static_cast<int>(wide.size());
+    std::string text(WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, wide.data(), size, nullptr, 0, nullptr, nullptr), '\0');
+    BOOL lossy = FALSE;
+    WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, wide.data(), size, text.data(), static_cast<int>(text.size()), nullptr, &lossy);
+    return lossy ? std::string() : text;
+  }
+
+  // Adds item `index` of Archives unless it does not exist or the game cannot open it by name.
+  void AddListed(PakRegistry& registry, int index) {
+    const std::wstring path = g_host->SettingPathItem(kName, "Archives", index);
+    const char* name = g_host->SettingItem(kName, "Archives", index);  // UTF-8, for the log
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+      g_host->Log("%s: %s not found, skipped", kName, name);
+      return;
+    }
+    std::string ansi = Ansi(path);
+    if (ansi.empty()) {
+      std::wstring shortPath(GetShortPathNameW(path.c_str(), nullptr, 0), L'\0');
+      shortPath.resize(GetShortPathNameW(path.c_str(), shortPath.data(), static_cast<DWORD>(shortPath.size())));
+      ansi = shortPath.empty() ? std::string() : Ansi(shortPath);
+    }
+    if (ansi.empty()) {
+      g_host->Log("%s: %s has characters the game cannot open and no short name, skipped", kName, name);
+      return;
+    }
+    (registry.*g_add)(ansi.c_str());
   }
 
   int AddFromIni(PakRegistry& registry) {
@@ -61,7 +94,7 @@ namespace {
       }
       const int count = g_host->SettingCount(kName, "Archives");
       for (int index = 0; index < count; ++index) {
-        AddArchive(*this, g_host->SettingItem(kName, "Archives", index));
+        AddListed(*this, index);
       }
       return true;
     }
@@ -70,8 +103,8 @@ namespace {
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_host = host;
-  if (host->version < 6) {
-    host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
+  if (host->version < 7) {
+    host->Log("%s: needs RoPluginHost API 7 for path settings, found %u", kName, host->version);
     return false;
   }
   const char* source = host->SettingString(kName, "Source");

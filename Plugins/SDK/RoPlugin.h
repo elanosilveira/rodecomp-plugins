@@ -107,13 +107,17 @@ struct RoHostApi {
   bool (*SettingBool)(const char* plugin, const char* key);
   long long (*SettingInt)(const char* plugin, const char* key);
   double (*SettingFloat)(const char* plugin, const char* key);
-  const char* (*SettingString)(const char* plugin, const char* key);  // string, enum; path: absolute, resolved
+  const char* (*SettingString)(const char* plugin, const char* key);  // string, enum; path: absolute (UTF-8)
   int (*SettingCount)(const char* plugin, const char* key);             // list: element count
-  const char* (*SettingItem)(const char* plugin, const char* key, int index);  // list of string/path (paths absolute)
+  const char* (*SettingItem)(const char* plugin, const char* key, int index);  // list of string/path (UTF-8)
   long long (*SettingItemInt)(const char* plugin, const char* key, int index); // list of int
+  // Version 7. A path setting, or item `index` of a list of paths, absolute, as UTF-16 for the W file APIs: any
+  // folder name works. SettingString/SettingItem give the same path in UTF-8, for logs only (the A APIs read ANSI).
+  const wchar_t* (*SettingPath)(const char* plugin, const char* key);
+  const wchar_t* (*SettingPathItem)(const char* plugin, const char* key, int index);
 };
 
-constexpr std::uint32_t RoHostApiVersion = 6;
+constexpr std::uint32_t RoHostApiVersion = 7;
 
 namespace ro {
   // Address of a member function, e.g. ro::Address(&RenderSystemHolder::Initialize): the import thunk of
