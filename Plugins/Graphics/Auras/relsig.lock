@@ -56,7 +56,7 @@
 ?SetWindowOffset@CEffect@@UAEXUvector3d@@HH@Z 9e0c71f839a27b14
 ?SetYaw@CEffect@@UAEXM@Z 6d2a7422bc832ab4
 ?UpdateMaxLevelAura@CGameActor@@QAEXXZ c0a675bef048fc90
-# source 171cdcc9f898a3a7
+# source de10b63f1d2a978e
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@PAVCParticle@@@std@@V?$_Vector_val@U?$_Simple_types@PAVCParticle@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0ABI@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@IPAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@IPAX@std@@@1@ABI@Z 69f29a6223a42490

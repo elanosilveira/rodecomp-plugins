@@ -8,7 +8,7 @@
 ?OnCreate@UINpcTextEditDialogWnd@@UAEXHH@Z 0e839d062d7a7aa2
 ?OnCreate@UIWhisperWnd@@UAEXHH@Z 452c5e12a01ca780
 ?ReadPacket@CConnection@@QAE_NPAXPAGABVPacketLengths@@@Z 6d69150d340c0f08
-# source c68dd08df48de294
+# source 770dfe812732304f
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CConnection@@AE_NPAXPAGABVPacketLengths@@@Z@ro@@YAPAXP8CConnection@@AE_NPAXPAGABVPacketLengths@@@Z@Z 93e56a5b52f24625
 @ ??$Address@P8UIChatRoomWnd@@AEXHH@Z@ro@@YAPAXP8UIChatRoomWnd@@AEXHH@Z@Z 93e56a5b52f24625

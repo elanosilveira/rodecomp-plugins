@@ -9,7 +9,7 @@
 ?Notify@CReassemblyPacketImpl@@QAEHH@Z 2e1132508e3b5cc5
 ?Send@CConnection@@QAE_NHPBX@Z 56fc1ea0d0e5dff4
 ?SendExecutableDigest@CLoginMode@@QAEXXZ 4746ec7f147f0548
-# source b199a9cebf6cd7fe
+# source d97d3f546a6457d0
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CConnection@@AE_NABUConnectionEndpoint@@@Z@ro@@YAPAXP8CConnection@@AE_NABUConnectionEndpoint@@@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CLoginMode@@AEXXZ@ro@@YAPAXP8CLoginMode@@AEXXZ@Z 93e56a5b52f24625
