@@ -1,4 +1,5 @@
 name = "FixSkillWindowFps"
 category = "Interface"
-version = "1.0.1"
-description = "Loads the skill window's upbar/botbar middle bitmaps once per paint instead of once per tile, reducing FPS drops while the skill window is open."
+version = "1.1.0"
+description = "Stops the skill (Alt+S) and equipment (Alt+Q) windows from repainting themselves on every frame: only the character in them is redrawn on its own, the rest only when something in the window changes."
+libs = ["winmm.lib"]

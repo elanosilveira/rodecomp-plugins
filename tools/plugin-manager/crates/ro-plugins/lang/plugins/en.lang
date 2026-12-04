@@ -678,7 +678,7 @@ ExpBars.BottomBarTrackColor.label=Track colour
 ExpBars.BottomBarTrackColor.description=Colour of the empty part of the bottom bar as 0xBBGGRR; the default is dark blue-grey.
 
 # FixSkillWindowFps
-FixSkillWindowFps.description=Loads the skill window's upbar/botbar middle bitmaps once per paint instead of once per tile, reducing FPS drops while the skill window is open.
+FixSkillWindowFps.description=Stops the skill (Alt+S) and equipment (Alt+Q) windows from repainting themselves on every frame: only the character in them is redrawn on its own, the rest only when something in the window changes.
 
 # FlagEmotes
 FlagEmotes.description=Chooses which flag emoticon each Ctrl+1..9 flag hotkey shows.

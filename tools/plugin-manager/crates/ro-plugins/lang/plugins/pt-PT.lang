@@ -678,7 +678,7 @@ ExpBars.BottomBarTrackColor.label=Cor do fundo da barra
 ExpBars.BottomBarTrackColor.description=Cor da parte vazia da barra inferior em 0xBBGGRR; a predefinição é cinzento-azulado escuro.
 
 # FixSkillWindowFps
-FixSkillWindowFps.description=Carrega as imagens do meio da upbar/botbar da janela de habilidades uma vez por desenho em vez de uma vez por mosaico, reduzindo as quebras de FPS com a janela de habilidades aberta.
+FixSkillWindowFps.description=Impede que as janelas de competências (Alt+S) e de equipamento (Alt+Q) se redesenhem em cada fotograma: só a personagem nelas é redesenhada sozinha, o resto apenas quando algo na janela muda.
 
 # FlagEmotes
 FlagEmotes.description=Escolhe que emoticon de bandeira mostra cada atalho de bandeira Ctrl+1..9.

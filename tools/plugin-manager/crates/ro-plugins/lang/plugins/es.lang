@@ -678,7 +678,7 @@ ExpBars.BottomBarTrackColor.label=Color del fondo de la barra
 ExpBars.BottomBarTrackColor.description=Color de la parte vacía de la barra inferior como 0xBBGGRR; por defecto es gris azulado oscuro.
 
 # FixSkillWindowFps
-FixSkillWindowFps.description=Carga los mapas de bits centrales upbar/botbar de la ventana de habilidades una vez por dibujado en lugar de una vez por casilla, reduciendo las caídas de FPS con la ventana de habilidades abierta.
+FixSkillWindowFps.description=Evita que las ventanas de habilidades (Alt+S) y de equipo (Alt+Q) se vuelvan a dibujar en cada fotograma: solo el personaje en ellas se redibuja por su cuenta, el resto solo cuando algo en la ventana cambia.
 
 # FlagEmotes
 FlagEmotes.description=Elige qué emoticono de bandera muestra cada atajo de bandera Ctrl+1..9.
