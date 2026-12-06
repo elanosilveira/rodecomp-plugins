@@ -12,8 +12,9 @@
 //   min(delay, 350) (WARP NoWalkDelay/CustomWalkDelay change both).
 // - WalkDelayCommand: "/walkdelay <ms>" typed in chat sets the walk delay above for the session, "/walkdelay" alone
 //   shows it (NEMO SetWalkToDelayCmd). The game sees an unknown command (CGameMode::ExecuteTalkType's TT_UNKNOWN case
-//   prints "invalid command"); the detour reads g_windowMgr.chatInputText first and handles the line instead. The walk
-//   hooks are then installed whatever WalkDelay is.
+//   prints "invalid command"). CSession::GetTalkType gets the typed line (the chat windows don't copy an unknown
+//   command into chatInputText), so its detour keeps that line and the ExecuteTalkType detour handles it instead. The
+//   walk hooks are then installed whatever WalkDelay is.
 // - NoAutoFollow / AutoFollowDelay / AutoFollowStopDelay: CGameMode::ProcessActorPick keeps g_hoverActorGid;
 //   CGameMode::Update sees g_followUpdateTick / g_followLostTick shifted against its 1000 / 10000 ms tests.
 // - AllowPartyLeaderLeave: CGameMode::SendMsg(MM_REQ_LEAVE_GROUP) handles "members online, none on this map" with the
@@ -422,15 +423,30 @@ namespace {
 
 namespace {
   void (CGameMode::*g_executeTalkType)(int, std::string*);
+  int (CSession::*g_getTalkType)(const char*, int*, std::string*);
+  std::string g_talkLine;  // the line GetTalkType last parsed as TT_UNKNOWN
 
   void SetWalkDelay(unsigned delay) {
     g_walkShift = 600u - delay;
     g_moveShift = g_walkShift > 250u ? g_walkShift - 250u : 0u;
   }
 
+  struct TalkLineHook : CSession {
+    int GetTalkTypeDetour(const char* text, int* talkType, std::string* parts) {
+      const int offset = (this->*g_getTalkType)(text, talkType, parts);
+      if (*talkType == TT_UNKNOWN && text != nullptr) {
+        g_talkLine = text;
+      } else {
+        g_talkLine.clear();
+      }
+      return offset;
+    }
+  };
+
   struct WalkCommandHook : CGameMode {
     void ExecuteTalkTypeDetour(int talkType, std::string* arguments) {
-      const std::string& line = g_windowMgr.chatInputText;
+      const std::string line = std::move(g_talkLine);
+      g_talkLine.clear();
       if (talkType != TT_UNKNOWN || line.compare(0, 10, "/walkdelay") != 0 || (line.size() > 10 && line[10] != ' ')) {
         (this->*g_executeTalkType)(talkType, arguments);
         return;
@@ -500,7 +516,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     ok = ok && ro::HookVirtual(host, "?Paint@UISwapBitmapButton@@UAEXXZ", &SwapButtonHook::PaintDetour, g_swapPaint, kName);
   }
   if (walkCommand) {
-    ok = ok && ro::Hook(host, &CGameMode::ExecuteTalkType, &WalkCommandHook::ExecuteTalkTypeDetour, g_executeTalkType, kName);
+    ok = ok && ro::Hook(host, &CSession::GetTalkType, &TalkLineHook::GetTalkTypeDetour, g_getTalkType, kName) &&
+         ro::Hook(host, &CGameMode::ExecuteTalkType, &WalkCommandHook::ExecuteTalkTypeDetour, g_executeTalkType, kName);
   }
   if (g_walkShift || walkCommand) {
     ok = ok && ro::Hook(host, &CGameMode::ProcessGroundClick, &ModeHook::ProcessGroundClick, g_processGroundClick, kName);
