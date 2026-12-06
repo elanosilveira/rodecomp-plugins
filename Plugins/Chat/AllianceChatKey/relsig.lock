@@ -3,7 +3,7 @@
 ?ExecuteTalkType@CGameMode@@QAEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z b1a378d4d9756f20
 ?PartyCount@CSession@@QBEHXZ a66f824e950bed8e
 ?SetChatInputText@UIWindowMgr@@QAEXPBD@Z d31e0bd1ee855018
-# source 221be81ddade647c
+# source 1d569187f8653ba5
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?8DU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@QBD@Z 5144e286e5834d27
 @ ??$Address@P8CGameMode@@AEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z@ro@@YAPAXP8CGameMode@@AEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z@Z 93e56a5b52f24625

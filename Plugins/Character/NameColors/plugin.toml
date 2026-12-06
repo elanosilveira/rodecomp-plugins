@@ -1,6 +1,6 @@
 name = "NameColors"
 category = "Character"
-version = "1.0.0"
+version = "1.0.1"
 description = "Colours player text by the font value (1 to 9) the server gives each character with the @font command: the name shown under the character, the chat bubble over its head, or both. Font 0 keeps the game's colours."
 
 [settings.Scope]

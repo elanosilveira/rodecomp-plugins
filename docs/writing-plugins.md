@@ -370,11 +370,11 @@ Game globals such as `g_serviceType` can be used directly: include their header,
 ![Virtual functions: hook them by their full name](images/writing-plugins/17-hook-virtual.png)
 
 Many window functions are **virtual** (`Paint`, `OnCreate`, `SendMsg`...). For those, `ro::Hook` can't find the
-right function on its own. Use `ro::HookVirtual` with the function's full name, which you copy from
-`build/exe/Ragexe.map`:
+right function on its own. Use `ro::HookVirtual` with the function between `<>`; the build looks it up in the
+game for you:
 
 ```cpp
-ro::HookVirtual(host, "?Paint@UIStatusWnd@@UAEXXZ", &StatusHook::PaintDetour, g_paint, kName);
+ro::HookVirtual<&UIStatusWnd::Paint>(host, &StatusHook::PaintDetour, g_paint, kName);
 ```
 
 And here is why step 8 said to name detours `...Detour`: **if your detour has the same name as the virtual

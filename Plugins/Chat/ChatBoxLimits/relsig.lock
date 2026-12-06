@@ -8,7 +8,7 @@
 ?OnCreate@UINpcTextEditDialogWnd@@UAEXHH@Z 0e839d062d7a7aa2
 ?OnCreate@UIWhisperWnd@@UAEXHH@Z 452c5e12a01ca780
 ?ReadPacket@CConnection@@QAE_NPAXPAGABVPacketLengths@@@Z 6d69150d340c0f08
-# source 770dfe812732304f
+# source b17ce6dce8163347
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CConnection@@AE_NPAXPAGABVPacketLengths@@@Z@ro@@YAPAXP8CConnection@@AE_NPAXPAGABVPacketLengths@@@Z@Z 93e56a5b52f24625
 @ ??$Address@P8UIChatRoomWnd@@AEXHH@Z@ro@@YAPAXP8UIChatRoomWnd@@AEXHH@Z@Z 93e56a5b52f24625
@@ -116,16 +116,16 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 4ecad094840910f4
+@ _RoPlugin_Init 9bf5f7fef23d9773
 @ ___local_stdio_printf_options a431d737766799e3
 @ _snprintf bd99a23f286c7c7d
 @ _vsnprintf 20570089cdf569ff
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CConnection@@AE_NPAXPAGABVPacketLengths@@@ZP8ConnectionHook@?A@@AE_N012@Z@ro@@YA_NPBURoHostApi@@P8CConnection@@AE_NPAXPAGABVPacketLengths@@@ZP8ConnectionHook@?A@@AE_N123@ZAAP82@AE_N123@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8UIChatRoomWnd@@AEXHH@ZP8ChatRoomHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8ChatRoomHook@?A@@AEXHH@ZAAP8UIChatRoomWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UINewChatWnd@@AEXHH@ZP8NewChatHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8NewChatHook@?A@@AEXHH@ZAAP8UINewChatWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UINpcTextEditDialogWnd@@AEXHH@ZP8NpcInputHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8NpcInputHook@?A@@AEXHH@ZAAP8UINpcTextEditDialogWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIWhisperWnd@@AEXHH@ZP8WhisperHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8WhisperHook@?A@@AEXHH@ZAAP8UIWhisperWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8UIChatRoomWnd@@AEXHH@Z1??_91@$BDM@AEP8ChatRoomHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8ChatRoomHook@?A@@AEXHH@ZAAP8UIChatRoomWnd@@AEXHH@ZPBD@Z ed0849716541c3b9
+@ static:??$HookVirtual@$MP8UINewChatWnd@@AEXHH@Z1??_91@$BDM@AEP8NewChatHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8NewChatHook@?A@@AEXHH@ZAAP8UINewChatWnd@@AEXHH@ZPBD@Z 8c6718e4d81273de
+@ static:??$HookVirtual@$MP8UINpcTextEditDialogWnd@@AEXHH@Z1??_91@$BDM@AEP8NpcInputHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8NpcInputHook@?A@@AEXHH@ZAAP8UINpcTextEditDialogWnd@@AEXHH@ZPBD@Z ca3789a890db33c0
+@ static:??$HookVirtual@$MP8UIWhisperWnd@@AEXHH@Z1??_91@$BDM@AEP8WhisperHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8WhisperHook@?A@@AEXHH@ZAAP8UIWhisperWnd@@AEXHH@ZPBD@Z ec4fec1cb75263fb
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?OnCreateDetour@ChatRoomHook@?A@@QAEXHH@Z 1fb40b333b3b4bfd

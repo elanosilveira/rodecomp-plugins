@@ -56,7 +56,7 @@
 ?SetWindowOffset@CEffect@@UAEXUvector3d@@HH@Z 9e0c71f839a27b14
 ?SetYaw@CEffect@@UAEXM@Z 6d2a7422bc832ab4
 ?UpdateMaxLevelAura@CGameActor@@QAEXXZ c0a675bef048fc90
-# source de10b63f1d2a978e
+# source 4729ba63f1419f65
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@PAVCParticle@@@std@@V?$_Vector_val@U?$_Simple_types@PAVCParticle@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0ABI@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@IPAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@IPAX@std@@@1@ABI@Z 69f29a6223a42490
@@ -375,7 +375,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 3e76831daa0c6de4
+@ _RoPlugin_Init a37fef35273b2964
 @ ___local_stdio_scanf_options 96ac3e58925efd67
 @ __vsscanf_s_l dc1fe026e63a3ffe
 @ _ceilf 3f7ca043c092eda6
@@ -385,7 +385,7 @@
 @ static:??$Hook@P8CGameActor@@AEXH_N@ZP8ActorHook@?A@@AEXH0@Z@ro@@YA_NPBURoHostApi@@P8CGameActor@@AEXH_N@ZP8ActorHook@?A@@AEXH1@ZAAP82@AEXH1@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CGameActor@@AEXXZP8ActorHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CGameActor@@AEXXZP8ActorHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8EffectLists@@AE_NXZP8EffectListsHook@?A@@AE_NXZ@ro@@YA_NPBURoHostApi@@P8EffectLists@@AE_NXZP8EffectListsHook@?A@@AE_NXZAAP82@AE_NXZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8CLevel99Effect@@AEXXZP8Level99Hook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8Level99Hook@?A@@AEXXZAAP8CLevel99Effect@@AEXXZ1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CLevel99Effect@@AEXXZ1??_91@$B3AEP8Level99Hook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8Level99Hook@?A@@AEXXZAAP8CLevel99Effect@@AEXXZPBD@Z 220ad0f8ae55c03d
 @ static:??$Register@VCostumeAura160@?A@@@?A@@YA_NAAVEffectLists@@HH@Z f8cf2554a12c453f
 @ static:??$Register@VCostumeAura99@?A@@@?A@@YA_NAAVEffectLists@@HH@Z f8cf2554a12c453f
 @ static:??$_Copy_memmove@PAULimit@?A@@PAU12@@std@@YAPAULimit@?A@@PAU12@00@Z b935f3b100ac084b

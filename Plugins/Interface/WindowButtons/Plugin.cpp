@@ -209,23 +209,21 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     return true;
   }
   return (!party ||
-          (ro::HookVirtual(host, "?Paint@UIMessengerGroupWnd@@UAEXXZ", &PartyHook::PaintDetour, g_partyPaint, kName) &&
+          (ro::HookVirtual<&UIMessengerGroupWnd::Paint>(host, &PartyHook::PaintDetour, g_partyPaint, kName) &&
            TextDrawHooks_AddRewriter(&Rewrite, nullptr))) &&
-         (!g_noAgency || ro::HookVirtual(host, "?OnCreate@UIMessengerGroupWnd@@UAEXHH@Z", &PartyHook::OnCreateDetour,
+         (!g_noAgency || ro::HookVirtual<&UIMessengerGroupWnd::OnCreate>(host, &PartyHook::OnCreateDetour,
                                          g_partyOnCreate, kName)) &&
          (!equipCreate ||
-          (ro::HookVirtual(host, "?OnCreate@UIEquipWnd@@UAEXHH@Z", &EquipHook::OnCreateDetour, g_equipOnCreate, kName) &&
-           ro::HookVirtual(host, "?SendMsg@UIEquipWnd@@UAEHPAVUIWindow@@HHHHH@Z", &EquipHook::SendMsgDetour, g_equipSendMsg,
+          (ro::HookVirtual<&UIEquipWnd::OnCreate>(host, &EquipHook::OnCreateDetour, g_equipOnCreate, kName) &&
+           ro::HookVirtual<&UIEquipWnd::SendMsg>(host, &EquipHook::SendMsgDetour, g_equipSendMsg,
                            kName))) &&
          (!g_noTitleTab || ro::Hook(host, &UITabControl::AddTab, &TabHook::AddTabDetour, g_addTab, kName)) &&
-         (!g_traitDisabled || ro::HookVirtual(host, "?SendMsg@UIStatusWnd@@UAEHPAVUIWindow@@HHHHH@Z",
-                                              &StatusHook::SendMsgDetour, g_statusSendMsg, kName)) &&
-         (!g_traitHidden || ro::HookVirtual(host, "?OnCreate@UIStatusWnd@@UAEXHH@Z", &StatusHook::OnCreateDetour,
+         (!g_traitDisabled || ro::HookVirtual<&UIStatusWnd::SendMsg>(host, &StatusHook::SendMsgDetour, g_statusSendMsg, kName)) &&
+         (!g_traitHidden || ro::HookVirtual<&UIStatusWnd::OnCreate>(host, &StatusHook::OnCreateDetour,
                                             g_statusOnCreate, kName)) &&
          (g_attributeTabs == 0 ||
-          ro::HookVirtual(host, "?OnCreate@CUIEquipmentPropertiesWnd@@UAEXHH@Z", &PropertiesHook::OnCreateDetour,
+          ro::HookVirtual<&CUIEquipmentPropertiesWnd::OnCreate>(host, &PropertiesHook::OnCreateDetour,
                           g_propertiesOnCreate, kName)) &&
          (g_attributeTabs != 2 ||
-          ro::HookVirtual(host, "?OnCreate@CUIItemEquipmentPropertiesLine@EquipmentPropertiesWnd@@UAEXHH@Z",
-                          &PropertiesLineHook::OnCreateDetour, g_propertiesLineOnCreate, kName));
+          ro::HookVirtual<&EquipmentPropertiesWnd::CUIItemEquipmentPropertiesLine::OnCreate>(host, &PropertiesLineHook::OnCreateDetour, g_propertiesLineOnCreate, kName));
 }

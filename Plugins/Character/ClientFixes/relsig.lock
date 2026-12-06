@@ -7,7 +7,7 @@
 ?SetItemId@ITEM_INFO@@QAEXH@Z a7cb6a6ce4a94cba
 ?TetraVortexPillar@CRagEffect@@QAEXD@Z 50f2202ec7c97d72
 ?WrapRichText@@YAXPBDAAV?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@H_N@Z b187d27d26ec2ff7
-# source 8d55fe4a4087eaf5
+# source 9f5594690a5b0230
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0ABV?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@ABV?$allocator@D@1@@Z 489ac091883789ae
 @ ??$?0PBD$0A@@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@PBD0ABV?$allocator@D@1@@Z 8b3c3a2b532c5dda

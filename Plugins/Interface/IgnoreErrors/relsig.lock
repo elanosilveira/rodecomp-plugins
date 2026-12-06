@@ -28,7 +28,7 @@ _lua_getfield edf5c32433d925e1
 _lua_pcall 51076d79564124c2
 _lua_settop f4f4fbae9484195a
 _lua_tolstring f73b14ff9a8775aa
-# source 986e0468c8ab4023
+# source d2c9d9ab16cf679a
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0V?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@$$QAV?$allocator@D@1@@Z 489ac091883789ae
 @ ??$?HDU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@$$QAV10@QBD@Z 5f803b84bfeb94a0
@@ -42,9 +42,9 @@ _lua_tolstring f73b14ff9a8775aa
 @ ??$Address@P8UIRenewDetailQuestInfoWnd@@AEXI_N@Z@ro@@YAPAXP8UIRenewDetailQuestInfoWnd@@AEXI_N@Z@Z 93e56a5b52f24625
 @ ??$Address@P8UIWindowMgr@@AEHPBDHHHH0HHE@Z@ro@@YAPAXP8UIWindowMgr@@AEHPBDHHHH0HHE@Z@Z 93e56a5b52f24625
 @ ??$Hook@P6AHABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@ABI@ZP6AH01@Z@ro@@YA_NPBURoHostApi@@P6AHABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@ABI@Z3AAP6AH12@ZPBD@Z bf1e15ab2fb76d08
+@ ??$Hook@P6AHPAUlua_State@@@ZP6AH0@Z@ro@@YA_NPBURoHostApi@@P6AHPAUlua_State@@@Z2AAP6AH1@ZPBD@Z bf1e15ab2fb76d08
 @ ??$Hook@P6AHPBDI@ZP6AH0I@Z@ro@@YA_NPBURoHostApi@@P6AHPBDI@Z2AAP6AH1I@Z1@Z bf1e15ab2fb76d08
 @ ??$HookSystem@P6GHPAUHWND__@@PBD1I@Z@ro@@YA_NPBURoHostApi@@PBD1P6GHPAUHWND__@@11I@ZAAP6GH211I@Z1@Z ed9e1f6c71a7d4e0
-@ ??$HookVirtual@P6AHPAUlua_State@@@ZP6AH0@Z@ro@@YA_NPBURoHostApi@@PBDP6AHPAUlua_State@@@ZAAP6AH2@Z1@Z 8e91c3d762e32e15
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
 @ ??$_Allocate_manually_vector_aligned@U_Default_allocate_traits@std@@@std@@YAPAXI@Z bdedce37a59133e9
 @ ??$_Construct_in_place@PADAAPAD@std@@YAXAAPAD0@Z 074ae1766f7197f8
@@ -184,7 +184,7 @@ _lua_tolstring f73b14ff9a8775aa
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 0b5539d787ae9a22
+@ _RoPlugin_Init 5e2c4be9f2d04e1a
 @ _RtlSecureZeroMemory 6e3beda188c0c49e
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vsnprintf_s 68d6408cb8466a96
@@ -192,9 +192,9 @@ _lua_tolstring f73b14ff9a8775aa
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CLuaInstance@@AE_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8LuaInstanceHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8CLuaInstance@@AE_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8LuaInstanceHook@?A@@AE_N1@ZAAP82@AE_N1@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CLuaInstance@@AE_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@_N@ZP8LuaInstanceHook@?A@@AE_N01@Z@ro@@YA_NPBURoHostApi@@P8CLuaInstance@@AE_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@_N@ZP8LuaInstanceHook@?A@@AE_N12@ZAAP82@AE_N12@ZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8LuaScript@@AAXPBD0ZZP8LuaScriptHook@?A@@AAX00ZZ@ro@@YA_NPBURoHostApi@@P8LuaScript@@AAXPBD1ZZP8LuaScriptHook@?A@@AAX11ZZAAP82@AAX11ZZ1@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8UIRenewDetailQuestInfoWnd@@AEXI_N@ZP8DetailQuestHook@?A@@AEXI0@Z@ro@@YA_NPBURoHostApi@@P8UIRenewDetailQuestInfoWnd@@AEXI_N@ZP8DetailQuestHook@?A@@AEXI1@ZAAP82@AEXI1@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8UIWindowMgr@@AEHPBDHHHH0HHE@ZP8ConfirmHook@?A@@AEH0HHHH0HHE@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AEHPBDHHHH1HHE@ZP8ConfirmHook@?A@@AEH1HHHH1HHE@ZAAP82@AEH1HHHH1HHE@Z1@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8LuaScript@@AAXPBD0ZZP8LuaScriptHook@?A@@AAX00ZZ@ro@@YA_NPBURoHostApi@@PBDP8LuaScriptHook@?A@@AAX11ZZAAP8LuaScript@@AAX11ZZ1@Z 8e91c3d762e32e15
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?CalledByExe@?A@@YA_NPBX@Z 3366bab094841cfa
 @ static:?Confirm@ConfirmHook@?A@@QAEHPBDHHHH0HHE@Z 5a4dc24700b2b110
@@ -202,7 +202,7 @@ _lua_tolstring f73b14ff9a8775aa
 @ static:?Error@LuaScriptHook@?A@@QAAXPBD0ZZ 6797c99ce0a3454f
 @ static:?Execute@LuaInstanceHook@?A@@QAE_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z 6e3e8ca8626009a8
 @ static:?HookErrorDialog@?A@@YA_NPBURoHostApi@@@Z 8109e4619ffc11fc
-@ static:?HookLua@?A@@YA_NPBURoHostApi@@@Z 60689f90619d31dd
+@ static:?HookLua@?A@@YA_NPBURoHostApi@@@Z e779ef91b7224d78
 @ static:?HookQuest@?A@@YA_NPBURoHostApi@@@Z f0504cf99223d7d7
 @ static:?LoadFile@LuaInstanceHook@?A@@QAE_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z 523fd32f6bb1f5e5
 @ static:?LoadFile@LuaInstanceHook@?A@@QAE_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@_N@Z 5c83c2d9f1e48d75

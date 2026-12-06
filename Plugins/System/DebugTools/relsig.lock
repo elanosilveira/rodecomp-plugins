@@ -8,7 +8,7 @@
 ?Lookup@PacketLengths@@QBE?AUPacketLengthResult@@H@Z df3ea7b3e73c660c
 ?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z f40d48c42d1f50fd
 ?Update@CGameMode@@UAEXXZ 6110a01cb4f4555c
-# source 93a596c2c7fb0a87
+# source f7c466765474b244
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@U?$_Tree_node@HPAX@std@@@std@@V?$_Tree_val@U?$_Tree_simple_types@H@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z bc64e68c235b440f
 @ ??$?0AAPAU?$_Tree_node@HPAX@std@@_N$0A@@?$pair@PAU?$_Tree_node@HPAX@std@@_N@std@@QAE@AAPAU?$_Tree_node@HPAX@1@$$QA_N@Z 2421e4d885bb61de
@@ -196,7 +196,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init d2b22ca63d7eddb3
+@ _RoPlugin_Init eab97e830b0d5921
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vfprintf_l 26e6e44f47eeb0ec
 @ _fprintf c677e308a904d61a
@@ -206,8 +206,8 @@
 @ static:??$Hook@P8CGameMode@@AEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8GameModeHook@?A@@AEXH0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8GameModeHook@?A@@AEXH1@ZAAP82@AEXH1@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8PacketLengths@@BE?AUPacketLengthResult@@H@ZP8LengthsHook@?A@@BE?AU2@H@Z@ro@@YA_NPBURoHostApi@@P8PacketLengths@@BE?AUPacketLengthResult@@H@ZP8LengthsHook@?A@@BE?AU3@H@ZAAP82@BE?AU3@H@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8ResourceMgr@@AEPAVCRes@@PBD@ZP8ResourceHook@?A@@AEPAV2@0@Z@ro@@YA_NPBURoHostApi@@P8ResourceMgr@@AEPAVCRes@@PBD@ZP8ResourceHook@?A@@AEPAV3@1@ZAAP82@AEPAV3@1@Z1@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8GameModeHook@?A@@AEXXZAAP8CGameMode@@AEXXZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8CLoginMode@@AEXPBD@ZP8LoginModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@PBDP8LoginModeHook@?A@@AEX1@ZAAP8CLoginMode@@AEX1@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CGameMode@@AEXXZ1??_91@$BBA@AEP8GameModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8GameModeHook@?A@@AEXXZAAP8CGameMode@@AEXXZPBD@Z 6b510f247a4fec5a
+@ static:??$HookVirtual@$MP8CLoginMode@@AEXPBD@Z1??_91@$B7AEP8LoginModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8LoginModeHook@?A@@AEXPBD@ZAAP8CLoginMode@@AEX1@Z1@Z e8777b10f687fcd1
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:??__Eg_reportedPackets@?A@@YAXXZ 10b04ae9767a0b4b
 @ static:??__Fg_reportedPackets@?A@@YAXXZ aa98cc3fb71a84e9

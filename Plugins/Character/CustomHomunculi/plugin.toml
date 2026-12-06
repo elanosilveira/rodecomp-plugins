@@ -1,6 +1,6 @@
 name = "CustomHomunculi"
 category = "Character"
-version = "1.1.0"
+version = "1.1.1"
 description = "Homunculus ids from 6001 up to MaxId get their sprite names from the jobName Lua's ReqJobName, like monsters, and count as homunculi/mercenaries, and load their sprites from the homun folder, so custom homunculus types work."
 
 [settings.MaxId]

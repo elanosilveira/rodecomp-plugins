@@ -94,8 +94,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     return true;
   }
   return TextDrawHooks_AddRewriter(&Rewrite, nullptr) &&
-         (!matk || ro::HookVirtual(host, "?Paint@UIStatusWnd@@UAEXXZ", &StatusHook::PaintDetour, g_statusPaint, kName)) &&
-         (g_inventoryLimit == 0 || ro::HookVirtual(host, "?Paint@UIItemWnd@@UAEXXZ", &ItemHook::PaintDetour, g_itemPaint, kName)) &&
-         (!barter || (ro::HookVirtual(host, "?Paint@UIExpandedBarterItemPurchaseWnd@@UAEXXZ", &BarterPurchaseHook::PaintDetour, g_barterPurchasePaint, kName) &&
-                      ro::HookVirtual(host, "?Paint@UIExpandedBartermarketWnd@@UAEXXZ", &BarterMarketHook::PaintDetour, g_barterMarketPaint, kName)));
+         (!matk || ro::HookVirtual<&UIStatusWnd::Paint>(host, &StatusHook::PaintDetour, g_statusPaint, kName)) &&
+         (g_inventoryLimit == 0 || ro::HookVirtual<&UIItemWnd::Paint>(host, &ItemHook::PaintDetour, g_itemPaint, kName)) &&
+         (!barter || (ro::HookVirtual<&UIExpandedBarterItemPurchaseWnd::Paint>(host, &BarterPurchaseHook::PaintDetour, g_barterPurchasePaint, kName) &&
+                      ro::HookVirtual<&UIExpandedBartermarketWnd::Paint>(host, &BarterMarketHook::PaintDetour, g_barterMarketPaint, kName)));
 }

@@ -1,6 +1,6 @@
 name = "MenuButtons"
 category = "Interface"
-version = "1.2.0"
+version = "1.2.1"
 description = "Shows the Battleground and party booking buttons, hides chosen buttons of the menu below the HP/SP bars and adds buttons of your own."
 
 [settings.Battleground]

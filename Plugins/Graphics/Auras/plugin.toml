@@ -1,6 +1,6 @@
 name = "Auras"
 category = "Graphics"
-version = "1.2.0"
+version = "1.2.1"
 description = "Max level aura textures, the job / level ranges that show which aura, and the costume aura effects 1325-1346."
 
 [settings.AuraSprites]

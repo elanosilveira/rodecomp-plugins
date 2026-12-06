@@ -7,7 +7,7 @@
 ?ReceiveWindow17Entries@CGameMode@@QAEXPBE@Z dc6f3f8822d1f5f9
 ?SendMsg@UISayDialogWnd@@UAEHPAVUIWindow@@HHHHH@Z 4c15e2c74db46ff8
 ?SendMsg@UITagTextViewer@@UAEHPAVUIWindow@@HHHHH@Z 4acc7fc9e3ed4d36
-# source aa00dbca505d464f
+# source f193594d3195a3df
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CGameMode@@AEXPBE@Z@ro@@YAPAXP8CGameMode@@AEXPBE@Z@Z 93e56a5b52f24625
 @ ??$Address@P8ChooseWndInfo@@BEHXZ@ro@@YAPAXP8ChooseWndInfo@@BEHXZ@Z 93e56a5b52f24625
@@ -116,14 +116,14 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init c32dd8116b7c8240
+@ _RoPlugin_Init 4a1bf640d96b13eb
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CGameMode@@AEXPBE@ZP8GameModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXPBE@ZP8GameModeHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8ChooseWndInfo@@BEHXZP8ChooseInfoHook@?A@@BEHXZ@ro@@YA_NPBURoHostApi@@P8ChooseWndInfo@@BEHXZP8ChooseInfoHook@?A@@BEHXZAAP82@BEHXZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8SayDialogWndInfo@@BEHXZP8SayInfoHook@?A@@BEHXZ@ro@@YA_NPBURoHostApi@@P8SayDialogWndInfo@@BEHXZP8SayInfoHook@?A@@BEHXZAAP82@BEHXZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8UIFrameWnd@@AEXHH@ZP8FrameHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8FrameHook@?A@@AEXHH@ZAAP8UIFrameWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UISayDialogWnd@@AEHPAVUIWindow@@HHHHH@ZP8SayDialogHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8SayDialogHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UISayDialogWnd@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UITagTextViewer@@AEHPAVUIWindow@@HHHHH@ZP8ViewerHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8ViewerHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UITagTextViewer@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8UIFrameWnd@@AEXHH@Z1??_91@$BGM@AEP8FrameHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8FrameHook@?A@@AEXHH@ZAAP8UIFrameWnd@@AEXHH@ZPBD@Z 6f272c15f0c807ff
+@ static:??$HookVirtual@$MP8UISayDialogWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8SayDialogHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8SayDialogHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UISayDialogWnd@@AEH1HHHHH@ZPBD@Z 3672b575772f1059
+@ static:??$HookVirtual@$MP8UITagTextViewer@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8ViewerHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8ViewerHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UITagTextViewer@@AEH1HHHHH@ZPBD@Z 5c5e3b66f00d47b3
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?AttachDialogToMenu@?A@@YAXXZ 3c083f68c5bf35d7
 @ static:?AttachMenuToDialog@?A@@YAXXZ dad0467be55d5081

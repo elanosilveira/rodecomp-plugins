@@ -1,6 +1,6 @@
 name = "NpcSelectMenu"
 category = "Interface"
-version = "2.0.0"
+version = "2.0.1"
 description = "NPC select menus keep their size and scroll instead of growing to fit every option, and colour codes no longer make them too wide."
 
 [settings.FixedHeight]

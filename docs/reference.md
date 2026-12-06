@@ -52,7 +52,7 @@ their fixed address, so the exe name does not matter for them.
 Plugins ship with the exe they were built against, so the check is at build time. Each plugin has a committed
 `Plugins/<Category>/<Name>/relsig.lock`, written by `build.py` and never edited by hand: a header with the
 `relsig-id` (compiler and flags), then `<decorated name> <relsig>` for every exe function the plugin uses (the exe
-symbols it links against plus the decorated names it passes as string literals to `ro::HookVirtual`, `Resolve` or
+symbols it links against, its `ro::HookVirtual` targets, plus the decorated names it passes as string literals to `ro::HookNamed`, `Resolve` or
 `GetProcAddress`), then `# source <hash>` (the plugin's sources and headers, the SDK's and its dependencies' headers)
 and `@ <symbol> <relsig>` for every function the plugin compiles. A relsig (`scripts/relsig.py`) is the function's
 machine code with relocated fields zeroed plus what each call/reference points at: comments and renamed locals don't
@@ -266,7 +266,9 @@ the CLI stays in English (scripts read its output).
      struct CameraHook : CGameMode { void InitializeCamera() { (this->*g_original)(); /* then adjust the camera */ } };
      ro::Hook(host, &CGameMode::InitializeCamera, &CameraHook::InitializeCamera, g_original, "Zoom");
      ```
-     `ro::HookVirtual` does the same for a virtual function, found by its decorated name.
+     `ro::HookVirtual<&Class::Virtual>(host, detour, original, plugin)` does the same for a virtual function: the
+     build resolves `&Class::Virtual` through `Class`'s vtable in the exe and links the function's address into the
+     plugin. `ro::HookNamed` takes a decorated name instead, for a constructor.
    - `HookSystem(module, function, detour, &original, plugin)` (v5, typed as `ro::HookSystem`) hooks a function a
      system DLL exports. It is the exception, for behaviour the exe inlines where no exe hook reaches it (e.g.
      `AllowMultipleInstances` on `kernel32!CreateMutexA`); it sees every caller, so the detour filters.

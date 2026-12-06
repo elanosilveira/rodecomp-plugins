@@ -33,8 +33,11 @@ python scripts/build.py --no-exe --install <client> --exe-name Ragexe.exe --tool
   `ro::Replace` only when the original must never run; a function can be hooked or replaced, not both.
 - **Detours are members of a derived struct**, so a signature change in rodecomp stops the build:
   `struct Hook : CGameMode { void InitializeCamera() { (this->*g_original)(); … } };`.
-- **Virtual functions** go through `ro::HookVirtual(host, "?Name@Class@@…", …)` by decorated name. Take the name
-  from `build/exe/Ragexe.map`; the build records it in `relsig.lock` like any other use. **Never name the detour after
+- **Virtual functions** go through `ro::HookVirtual<&Class::Name>(host, &Hook::NameDetour, g_original, kName)`:
+  `&Class::Name` is only a vcall thunk in the plugin, so the build finds the exe function in `Class`'s vtable at
+  link time and records it in `relsig.lock`. A non-virtual fails the build (use `ro::Hook`); an overloaded virtual
+  is named with `static_cast<Type>(&Class::Name)`. Constructors, which C++ can't take the address of, use
+  `ro::HookNamed(host, "??0Class@@…", …)` with the name from `build/exe/Ragexe.map`. **Never name the detour after
   the virtual it hooks** (`SendMsg` in a struct derived from `CGameMode`): it then overrides the virtual,
   `&Hook::SendMsg` is a vcall thunk, and the chain loops back to its head. Use `SendMsgDetour`; the build refuses a
   plugin that defines a vcall thunk.
@@ -113,7 +116,7 @@ python scripts/build.py --no-exe --install <client> --exe-name Ragexe.exe --tool
 ## relsig.lock
 
 - Each plugin has a committed `relsig.lock`, **written by the build, never by hand**. It records a signature of every
-  exe function the plugin uses (symbols it links against and `"?…"` names it passes to `HookVirtual`/`Resolve`), a
+  exe function the plugin uses (symbols it links against, `HookVirtual` targets and `"?…"` names it passes to `HookNamed`/`Resolve`), a
   hash of the plugin's sources (with its headers, the SDK's and its dependencies'), and a signature of every function
   the plugin compiles.
 - A build prints `warning: <Plugin>: exe function changed|missing …` when rodecomp changed one of them. Then **review

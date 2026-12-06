@@ -14,7 +14,7 @@
 ?SendMsg@UIStatusWnd@@UAEHPAVUIWindow@@HHHHH@Z bc38d64b25e8249b
 ?SetOrientation@CUITextButton@@QAEXH@Z 47a96fccbb126d88
 ?SetText@CUITextButton@@QAEXABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z ec6594e1ca95aecf
-# source 767205c43a219ebe
+# source 2b988c74e51bd4a2
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CUIEquipmentPropertiesWnd@@AEXHH@Z@ro@@YAPAXP8CUIEquipmentPropertiesWnd@@AEXHH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CUIItemEquipmentPropertiesLine@EquipmentPropertiesWnd@@AEXHH@Z@ro@@YAPAXP8CUIItemEquipmentPropertiesLine@EquipmentPropertiesWnd@@AEXHH@Z@Z 93e56a5b52f24625
@@ -136,21 +136,21 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 052efe9bfaa5aec3
+@ _RoPlugin_Init 976d2ebe96bf3261
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vsnprintf_l 35357b6c05e7a4b6
 @ __vsprintf_l b21d07dc306b8679
 @ _sprintf 97cfed673e25f345
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8UITabControl@@AEXPBD0@ZP8TabHook@?A@@AEX00@Z@ro@@YA_NPBURoHostApi@@P8UITabControl@@AEXPBD1@ZP8TabHook@?A@@AEX11@ZAAP82@AEX11@Z1@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8CUIEquipmentPropertiesWnd@@AEXHH@ZP8PropertiesHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8PropertiesHook@?A@@AEXHH@ZAAP8CUIEquipmentPropertiesWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8CUIItemEquipmentPropertiesLine@EquipmentPropertiesWnd@@AEXHH@ZP8PropertiesLineHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8PropertiesLineHook@?A@@AEXHH@ZAAP8CUIItemEquipmentPropertiesLine@EquipmentPropertiesWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIEquipWnd@@AEHPAVUIWindow@@HHHHH@ZP8EquipHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8EquipHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIEquipWnd@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIEquipWnd@@AEXHH@ZP8EquipHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8EquipHook@?A@@AEXHH@ZAAP8UIEquipWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIMessengerGroupWnd@@AEXHH@ZP8PartyHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8PartyHook@?A@@AEXHH@ZAAP8UIMessengerGroupWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIMessengerGroupWnd@@AEXXZP8PartyHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8PartyHook@?A@@AEXXZAAP8UIMessengerGroupWnd@@AEXXZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIStatusWnd@@AEHPAVUIWindow@@HHHHH@ZP8StatusHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8StatusHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIStatusWnd@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIStatusWnd@@AEXHH@ZP8StatusHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8StatusHook@?A@@AEXHH@ZAAP8UIStatusWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CUIEquipmentPropertiesWnd@@AEXHH@Z1??_91@$BDM@AEP8PropertiesHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8PropertiesHook@?A@@AEXHH@ZAAP8CUIEquipmentPropertiesWnd@@AEXHH@ZPBD@Z 7eac70ddf123c4b8
+@ static:??$HookVirtual@$MP8CUIItemEquipmentPropertiesLine@EquipmentPropertiesWnd@@AEXHH@Z1??_912@$BDM@AEP8PropertiesLineHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8PropertiesLineHook@?A@@AEXHH@ZAAP8CUIItemEquipmentPropertiesLine@EquipmentPropertiesWnd@@AEXHH@ZPBD@Z b849db3cb14788f9
+@ static:??$HookVirtual@$MP8UIEquipWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8EquipHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8EquipHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIEquipWnd@@AEH1HHHHH@ZPBD@Z d88f70ec228ce8c6
+@ static:??$HookVirtual@$MP8UIEquipWnd@@AEXHH@Z1??_91@$BDM@AEP8EquipHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8EquipHook@?A@@AEXHH@ZAAP8UIEquipWnd@@AEXHH@ZPBD@Z 62c61199058e7ce8
+@ static:??$HookVirtual@$MP8UIMessengerGroupWnd@@AEXHH@Z1??_91@$BDM@AEP8PartyHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8PartyHook@?A@@AEXHH@ZAAP8UIMessengerGroupWnd@@AEXHH@ZPBD@Z 5a2b09996a7c1c2d
+@ static:??$HookVirtual@$MP8UIMessengerGroupWnd@@AEXXZ1??_91@$BFA@AEP8PartyHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8PartyHook@?A@@AEXXZAAP8UIMessengerGroupWnd@@AEXXZPBD@Z 0cf1f842dcada53a
+@ static:??$HookVirtual@$MP8UIStatusWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8StatusHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8StatusHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIStatusWnd@@AEH1HHHHH@ZPBD@Z 8cc8370cbaa0f383
+@ static:??$HookVirtual@$MP8UIStatusWnd@@AEXHH@Z1??_91@$BDM@AEP8StatusHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8StatusHook@?A@@AEXHH@ZAAP8UIStatusWnd@@AEXHH@ZPBD@Z 33421b4d3e8024d3
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?AddTabDetour@TabHook@?A@@QAEXPBD0@Z cc1bbe4484d90664
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7

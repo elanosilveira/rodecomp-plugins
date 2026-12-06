@@ -1,6 +1,6 @@
 name = "InputLimits"
 category = "Interface"
-version = "2.1.2"
+version = "2.1.3"
 description = "Relaxes input checks: account ID and password minimum lengths on login, the 4-character minimum for character names, the no-space rule for guild names and the ASCII-only rule for names."
 
 [settings.Username]

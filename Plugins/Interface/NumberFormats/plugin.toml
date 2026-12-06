@@ -1,6 +1,6 @@
 name = "NumberFormats"
 category = "Interface"
-version = "1.0.0"
+version = "1.0.1"
 description = "Changes how a few windows print numbers: a tilde instead of a plus between the two MATK numbers, the inventory's item limit, barter zeny with thousand separators."
 
 [dependencies]

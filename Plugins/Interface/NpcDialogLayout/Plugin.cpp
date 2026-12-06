@@ -143,11 +143,11 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   const bool scroll = host->SettingBool(kName, "ScrollWithMenu");
   const bool keep = host->SettingBool(kName, "KeepPosition");
   return ((!g_center && !g_attach) ||
-          ro::HookVirtual(host, "?SendMsg@UISayDialogWnd@@UAEHPAVUIWindow@@HHHHH@Z", &SayDialogHook::SendMsgDetour, g_sayDialogSendMsg, kName)) &&
+          ro::HookVirtual<&UISayDialogWnd::SendMsg>(host, &SayDialogHook::SendMsgDetour, g_sayDialogSendMsg, kName)) &&
          (!g_attach || (ro::Hook(host, &CGameMode::ReceiveWindow17Entries, &GameModeHook::ReceiveMenuDetour, g_receiveMenu, kName) &&
-                        ro::HookVirtual(host, "?OnMouseMove@UIFrameWnd@@UAEXHH@Z", &FrameHook::OnMouseMoveDetour, g_onMouseMove, kName))) &&
+                        ro::HookVirtual<&UIFrameWnd::OnMouseMove>(host, &FrameHook::OnMouseMoveDetour, g_onMouseMove, kName))) &&
          (!scroll ||
-          ro::HookVirtual(host, "?SendMsg@UITagTextViewer@@UAEHPAVUIWindow@@HHHHH@Z", &ViewerHook::SendMsgDetour, g_viewerSendMsg, kName)) &&
+          ro::HookVirtual<&UITagTextViewer::SendMsg>(host, &ViewerHook::SendMsgDetour, g_viewerSendMsg, kName)) &&
          (!keep || (ro::Hook(host, &ChooseWndInfo::IsValid, &ChooseInfoHook::IsValidDetour, g_chooseIsValid, kName) &&
                     ro::Hook(host, &SayDialogWndInfo::IsValid, &SayInfoHook::IsValidDetour, g_sayIsValid, kName)));
 }

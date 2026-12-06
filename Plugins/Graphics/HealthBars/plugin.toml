@@ -1,6 +1,6 @@
 name = "HealthBars"
 category = "Graphics"
-version = "1.0.0"
+version = "1.0.1"
 description = "Resizes the HP/SP bar over your character and the HP bars over normal, mini-boss and boss monsters."
 
 [settings.PlayerWidth]

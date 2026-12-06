@@ -648,9 +648,9 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   const bool quitPrompt = host->SettingBool(kName, "QuitPrompt");
 
   if (!ro::Hook(host, &InitializeServiceStrings, &InitializeServiceStringsDetour, g_initializeServiceStrings, kName) ||
-      !ro::HookVirtual(host, "?SendMsg@CLoginMode@@UAEHHHHHH@Z", &LoginModeHook::SendMsgDetour, g_loginSendMsg, kName) ||
-      !ro::HookVirtual(host, "?OnChangeState@CLoginMode@@UAEXH@Z", &LoginModeHook::OnChangeStateDetour, g_onChangeState, kName) ||
-      !ro::HookVirtual(host, "?Connect@CConnection@@UAE_NABUConnectionEndpoint@@@Z", &ConnectionHook::ConnectDetour, g_connect, kName)) {
+      !ro::HookVirtual<&CLoginMode::SendMsg>(host, &LoginModeHook::SendMsgDetour, g_loginSendMsg, kName) ||
+      !ro::HookVirtual<&CLoginMode::OnChangeState>(host, &LoginModeHook::OnChangeStateDetour, g_onChangeState, kName) ||
+      !ro::HookVirtual<&CConnection::Connect>(host, &ConnectionHook::ConnectDetour, g_connect, kName)) {
     return false;
   }
   if ((alwaysSendLogin || g_ssoLogin) &&
@@ -664,12 +664,12 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     return false;
   }
   if (g_cancelButton &&
-      !ro::HookVirtual(host, "?OnCreate@UILoginWnd@@UAEXHH@Z", &LoginWndHook::OnCreateDetour, g_loginWndOnCreate, kName)) {
+      !ro::HookVirtual<&UILoginWnd::OnCreate>(host, &LoginWndHook::OnCreateDetour, g_loginWndOnCreate, kName)) {
     return false;
   }
   if (quitPrompt) {
-    if (!ro::HookVirtual(host, "?OnLBtnUp@UIButton@@UAEXHH@Z", &ButtonHook::OnLBtnUpDetour, g_buttonUp, kName) ||
-        !ro::HookVirtual(host, "?OnLBtnUp@UIStylingShopButton@@UAEXHH@Z", &StylingButtonHook::OnLBtnUpDetour, g_stylingButtonUp, kName)) {
+    if (!ro::HookVirtual<&UIButton::OnLBtnUp>(host, &ButtonHook::OnLBtnUpDetour, g_buttonUp, kName) ||
+        !ro::HookVirtual<&UIStylingShopButton::OnLBtnUp>(host, &StylingButtonHook::OnLBtnUpDetour, g_stylingButtonUp, kName)) {
       return false;
     }
   }

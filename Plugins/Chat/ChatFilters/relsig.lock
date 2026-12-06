@@ -2,7 +2,7 @@
 # relsig-id v1-msvc14.29.30133-2bdb3db7d732
 ?IsDifferentName@CSession@@QAEHPBD0@Z f3b79c776cc9128d
 ?Load@ForbiddenWords@@QAE_NPBD@Z c6a7dfbd01df407a
-# source 71bfa9eda1e6e89f
+# source f0673a90e479119b
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CSession@@AEHPBD0@Z@ro@@YAPAXP8CSession@@AEHPBD0@Z@Z 93e56a5b52f24625
 @ ??$Address@P8ForbiddenWords@@AE_NPBD@Z@ro@@YAPAXP8ForbiddenWords@@AE_NPBD@Z@Z 93e56a5b52f24625

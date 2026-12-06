@@ -475,27 +475,27 @@ namespace {
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   using Skill = SkillListHook;
   using Equip = EquipHook;
-  return ro::HookVirtual(host, "?Paint@UINewSkillListWnd@@UAEXXZ", &Skill::PaintDetour, g_skillPaint, kName) &&
-         ro::HookVirtual(host, "?OnCreate@UINewSkillListWnd@@UAEXHH@Z", &Skill::OnCreateDetour, g_skillOnCreate, kName) &&
-         ro::HookVirtual(host, "?OnLBtnDown@UINewSkillListWnd@@UAEXHH@Z", &Skill::OnLBtnDownDetour, g_skillLBtnDown, kName) &&
-         ro::HookVirtual(host, "?OnLBtnDblClk@UINewSkillListWnd@@UAEXHH@Z", &Skill::OnLBtnDblClkDetour, g_skillLBtnDblClk, kName) &&
-         ro::HookVirtual(host, "?OnLBtnUp@UINewSkillListWnd@@UAEXHH@Z", &Skill::OnLBtnUpDetour, g_skillLBtnUp, kName) &&
-         ro::HookVirtual(host, "?OnRBtnUp@UINewSkillListWnd@@UAEXHH@Z", &Skill::OnRBtnUpDetour, g_skillRBtnUp, kName) &&
-         ro::HookVirtual(host, "?OnMouseHover@UINewSkillListWnd@@UAEXHH@Z", &Skill::OnMouseHoverDetour, g_skillMouseHover, kName) &&
-         ro::HookVirtual(host, "?OnWheel@UINewSkillListWnd@@UAEXH@Z", &Skill::OnWheelDetour, g_skillWheel, kName) &&
-         ro::HookVirtual(host, "?SendMsg@UINewSkillListWnd@@UAEHPAVUIWindow@@HHHHH@Z", &Skill::SendMsgDetour, g_skillSendMsg, kName) &&
-         ro::HookVirtual(host, "?Paint@UIEquipWnd@@UAEXXZ", &Equip::PaintDetour, g_equipPaint, kName) &&
-         ro::HookVirtual(host, "?OnCreate@UIEquipWnd@@UAEXHH@Z", &Equip::OnCreateDetour, g_equipOnCreate, kName) &&
-         ro::HookVirtual(host, "?OnLBtnDown@UIEquipWnd@@UAEXHH@Z", &Equip::OnLBtnDownDetour, g_equipLBtnDown, kName) &&
-         ro::HookVirtual(host, "?OnLBtnDblClk@UIEquipWnd@@UAEXHH@Z", &Equip::OnLBtnDblClkDetour, g_equipLBtnDblClk, kName) &&
-         ro::HookVirtual(host, "?OnLBtnUp@UIEquipWnd@@UAEXHH@Z", &Equip::OnLBtnUpDetour, g_equipLBtnUp, kName) &&
-         ro::HookVirtual(host, "?OnRBtnDown@UIEquipWnd@@UAEXHH@Z", &Equip::OnRBtnDownDetour, g_equipRBtnDown, kName) &&
-         ro::HookVirtual(host, "?OnMouseMove@UIEquipWnd@@UAEXHH@Z", &Equip::OnMouseMoveDetour, g_equipMouseMove, kName) &&
-         ro::HookVirtual(host, "?OnMouseHover@UIEquipWnd@@UAEXHH@Z", &Equip::OnMouseHoverDetour, g_equipMouseHover, kName) &&
-         ro::HookVirtual(host, "?OnWheel@UIEquipWnd@@UAEXH@Z", &Equip::OnWheelDetour, g_equipWheel, kName) &&
-         ro::HookVirtual(host, "?DragAndDrop@UIEquipWnd@@UAEXHHH@Z", &Equip::DragAndDropDetour, g_equipDragAndDrop, kName) &&
-         ro::HookVirtual(host, "?SendMsg@UIEquipWnd@@UAEHPAVUIWindow@@HHHHH@Z", &Equip::SendMsgDetour, g_equipSendMsg, kName) &&
-         ro::HookVirtual(host, "?Invalidate@UIWindow@@UAEXXZ", &WindowHook::InvalidateDetour, g_invalidate, kName) &&
+  return ro::HookVirtual<&UINewSkillListWnd::Paint>(host, &Skill::PaintDetour, g_skillPaint, kName) &&
+         ro::HookVirtual<&UINewSkillListWnd::OnCreate>(host, &Skill::OnCreateDetour, g_skillOnCreate, kName) &&
+         ro::HookVirtual<&UINewSkillListWnd::OnLBtnDown>(host, &Skill::OnLBtnDownDetour, g_skillLBtnDown, kName) &&
+         ro::HookVirtual<&UINewSkillListWnd::OnLBtnDblClk>(host, &Skill::OnLBtnDblClkDetour, g_skillLBtnDblClk, kName) &&
+         ro::HookVirtual<&UINewSkillListWnd::OnLBtnUp>(host, &Skill::OnLBtnUpDetour, g_skillLBtnUp, kName) &&
+         ro::HookVirtual<&UINewSkillListWnd::OnRBtnUp>(host, &Skill::OnRBtnUpDetour, g_skillRBtnUp, kName) &&
+         ro::HookVirtual<&UINewSkillListWnd::OnMouseHover>(host, &Skill::OnMouseHoverDetour, g_skillMouseHover, kName) &&
+         ro::HookVirtual<&UINewSkillListWnd::OnWheel>(host, &Skill::OnWheelDetour, g_skillWheel, kName) &&
+         ro::HookVirtual<&UINewSkillListWnd::SendMsg>(host, &Skill::SendMsgDetour, g_skillSendMsg, kName) &&
+         ro::HookVirtual<&UIEquipWnd::Paint>(host, &Equip::PaintDetour, g_equipPaint, kName) &&
+         ro::HookVirtual<&UIEquipWnd::OnCreate>(host, &Equip::OnCreateDetour, g_equipOnCreate, kName) &&
+         ro::HookVirtual<&UIEquipWnd::OnLBtnDown>(host, &Equip::OnLBtnDownDetour, g_equipLBtnDown, kName) &&
+         ro::HookVirtual<&UIEquipWnd::OnLBtnDblClk>(host, &Equip::OnLBtnDblClkDetour, g_equipLBtnDblClk, kName) &&
+         ro::HookVirtual<&UIEquipWnd::OnLBtnUp>(host, &Equip::OnLBtnUpDetour, g_equipLBtnUp, kName) &&
+         ro::HookVirtual<&UIEquipWnd::OnRBtnDown>(host, &Equip::OnRBtnDownDetour, g_equipRBtnDown, kName) &&
+         ro::HookVirtual<&UIEquipWnd::OnMouseMove>(host, &Equip::OnMouseMoveDetour, g_equipMouseMove, kName) &&
+         ro::HookVirtual<&UIEquipWnd::OnMouseHover>(host, &Equip::OnMouseHoverDetour, g_equipMouseHover, kName) &&
+         ro::HookVirtual<&UIEquipWnd::OnWheel>(host, &Equip::OnWheelDetour, g_equipWheel, kName) &&
+         ro::HookVirtual<&UIEquipWnd::DragAndDrop>(host, &Equip::DragAndDropDetour, g_equipDragAndDrop, kName) &&
+         ro::HookVirtual<&UIEquipWnd::SendMsg>(host, &Equip::SendMsgDetour, g_equipSendMsg, kName) &&
+         ro::HookVirtual<&UIWindow::Invalidate>(host, &WindowHook::InvalidateDetour, g_invalidate, kName) &&
          ro::Hook(host, &UIWindow::InvalidateChildren, &WindowHook::InvalidateChildrenDetour, g_invalidateChildren, kName) &&
          ro::Hook(host, &UIWindowMgr::ProcessMouse, &MgrHook::ProcessMouseDetour, g_processMouse, kName);
 }

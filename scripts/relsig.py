@@ -36,7 +36,7 @@ IMAGE_SCN_CNT_CODE = 0x20
 CLASS_EXTERNAL = 2
 CLASS_STATIC = 3
 ID_KEY = "relsig-id"
-# A decorated name passed as a string to ro::HookVirtual / host->Resolve / GetProcAddress.
+# A decorated name passed as a string to ro::HookNamed / host->Resolve / GetProcAddress.
 DECORATED_LITERAL = re.compile(r'"(\?[^"\s]*@[^"\s]*)"')
 # MSVC names an anonymous namespace ?A0x<hash of the file path>@; the hash differs per checkout, so it is dropped.
 ANONYMOUS_NAMESPACE = re.compile(r"\?A0x[0-9a-f]{8}@")
@@ -247,7 +247,7 @@ def source_hash(files) -> str:
 
 
 def decorated_literals(sources) -> set:
-    """Decorated names written as string literals in `sources` (the targets of HookVirtual/Resolve/GetProcAddress)."""
+    """Decorated names written as string literals in `sources` (the targets of HookNamed/Resolve/GetProcAddress)."""
     names = set()
     for source in sources:
         names.update(DECORATED_LITERAL.findall(Path(source).read_text(encoding="utf-8", errors="replace")))

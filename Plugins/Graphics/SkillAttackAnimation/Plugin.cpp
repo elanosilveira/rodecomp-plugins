@@ -48,5 +48,5 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     host->Log("%s: no skill chosen", kName);
     return true;
   }
-  return ro::HookVirtual(host, "?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z", &ActorHook::SendMsgDetour, g_original, kName);
+  return ro::HookVirtual<&CGameActor::SendMsg>(host, &ActorHook::SendMsgDetour, g_original, kName);
 }

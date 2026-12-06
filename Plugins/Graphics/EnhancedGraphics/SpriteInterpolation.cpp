@@ -379,6 +379,6 @@ namespace enhanced {
     return ro::Hook(host, &CRenderObject::DrawSprite, &RenderObjectHook::DrawSpriteDetour, g_drawSprite, kName) &&
            ro::Hook(host, &SpriteLayerRenderer::Render, &LayerHook::RenderDetour, g_renderLayers, kName) &&
            ro::Hook(host, &SpriteLayerRenderer::DrawLayer, &LayerHook::DrawLayerDetour, g_drawLayer, kName) &&
-           ro::HookVirtual(host, "?Unload@CSprRes@@UAEXXZ", &SpriteHook::UnloadDetour, g_unload, kName);
+           ro::HookVirtual<&CSprRes::Unload>(host, &SpriteHook::UnloadDetour, g_unload, kName);
   }
 }

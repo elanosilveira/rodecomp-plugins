@@ -1,6 +1,6 @@
 name = "DebugTools"
 category = "System"
-version = "1.0.0"
+version = "1.0.1"
 description = "Tools for server developers: a /crash command, opening any window by number, ping and resource logs, a chat line for packets the client does not know, and an FPS counter. All off by default."
 libs = ["winmm.lib"]
 

@@ -110,6 +110,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   }
   return (!storage ||
           ro::Hook(host, &UIItemStoreFindWnd::FilterByName, &FindWndHook::FilterByNameDetour, g_filterByName, kName)) &&
-         (!cashShop || ro::HookVirtual(host, "?SendMsg@UICashShopWnd@@UAEHPAVUIWindow@@HHHHH@Z", &CashShopHook::SendMsgDetour,
+         (!cashShop || ro::HookVirtual<&UICashShopWnd::SendMsg>(host, &CashShopHook::SendMsgDetour,
                                        g_cashShopSendMsg, kName));
 }

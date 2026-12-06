@@ -146,7 +146,7 @@ namespace {
       }
     }
   };
-  void (CPc::*g_setSprWeapon2)(int, int);
+  void (CPc::*g_setSprWeapon2)(std::int64_t);
   void (CPc::*g_setSprShield)(int);
   void (CGameActor::*g_actorSendMsg)(CGameObject*, std::int64_t, std::int64_t, std::int64_t, std::int64_t, std::int64_t, std::int64_t, std::int64_t);
   bool (CGameMode::*g_hasResurrectionItem)();
@@ -268,7 +268,7 @@ namespace {
            HookEmblemCaller<&CGameMode::SpawnStandingActor>(host) && HookEmblemCaller<&CGameMode::SpawnStateActor>(host) &&
            HookEmblemCaller<&CGameActor::RefreshGuildEmblemWindow>(host) && HookEmblemCaller<&CGameActor::ClearSiegeNameWindow>(host) &&
            HookEmblemCaller<&CGameActor::ReleaseAttachments>(host) &&
-           ro::HookVirtual(host, "?Paint@UIEmblemWnd@@UAEXXZ", &EmblemWndHook::PaintDetour, g_emblemPaint, kName) &&
+           ro::HookVirtual<&UIEmblemWnd::Paint>(host, &EmblemWndHook::PaintDetour, g_emblemPaint, kName) &&
            ro::Hook(host, &CSession::GetSiegeMode, &EmblemSessionHook::GetSiegeMode, g_getSiegeMode, kName) &&
            ro::Hook(host, &CSession::GetBattleFieldMode, &EmblemSessionHook::GetBattleFieldMode, g_getBattleFieldMode, kName);
   }
@@ -283,8 +283,8 @@ namespace {
     void SetSprWeaponDetour(int first, int second) {
       With(this->render.accountId, 0u, [&] { (this->*g_setSprWeapon)(first, second); });
     }
-    void SetSprWeapon2Detour(int first, int second) {
-      With(this->render.accountId, 0u, [&] { (this->*g_setSprWeapon2)(first, second); });
+    void SetSprWeapon2Detour(std::int64_t weapon) {
+      With(this->render.accountId, 0u, [&] { (this->*g_setSprWeapon2)(weapon); });
     }
     void SetSprShieldDetour(int value) {
       With(this->render.accountId, 0u, [&] { (this->*g_setSprShield)(value); });
@@ -499,21 +499,21 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
          ro::Hook(host, &CPc::LoadEquipSprite, &PcHook::LoadEquipSprite, g_loadEquipSprite, kName);
   }
   if (g_gmWeaponTrail) {
-    ok = ok && ro::HookVirtual(host, "?SetSprWeapon@CPc@@UAEXHH@Z", &PcHook::SetSprWeaponDetour, g_setSprWeapon, kName) &&
-         ro::HookVirtual(host, "?SetSprWeapon2@CPc@@UAEXHH@Z", &PcHook::SetSprWeapon2Detour, g_setSprWeapon2, kName) &&
-         ro::HookVirtual(host, "?SetSprShield@CPc@@UAEXH@Z", &PcHook::SetSprShieldDetour, g_setSprShield, kName);
+    ok = ok && ro::HookVirtual<&CPc::SetSprWeapon>(host, &PcHook::SetSprWeaponDetour, g_setSprWeapon, kName) &&
+         ro::HookVirtual<&CPc::SetSprWeapon2>(host, &PcHook::SetSprWeapon2Detour, g_setSprWeapon2, kName) &&
+         ro::HookVirtual<&CPc::SetSprShield>(host, &PcHook::SetSprShieldDetour, g_setSprShield, kName);
   }
   if (g_gvgDamage) {
-    ok = ok && ro::HookVirtual(host, "?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z", &ActorHook::SendMsgDetour, g_actorSendMsg, kName);
+    ok = ok && ro::HookVirtual<&CGameActor::SendMsg>(host, &ActorHook::SendMsgDetour, g_actorSendMsg, kName);
   }
   if (g_resMode != 0) {
     ok = ok && ro::Hook(host, &CGameMode::HasResurrectionItem, &ModeHook::HasResurrectionItem, g_hasResurrectionItem, kName);
   }
   if (g_swapShift || g_leaderLeave || g_guildInClan) {
-    ok = ok && ro::HookVirtual(host, "?SendMsg@CGameMode@@UAEHHHHHH@Z", &ModeHook::SendMsgDetour, g_modeSendMsg, kName);
+    ok = ok && ro::HookVirtual<&CGameMode::SendMsg>(host, &ModeHook::SendMsgDetour, g_modeSendMsg, kName);
   }
   if (g_swapShift) {
-    ok = ok && ro::HookVirtual(host, "?Paint@UISwapBitmapButton@@UAEXXZ", &SwapButtonHook::PaintDetour, g_swapPaint, kName);
+    ok = ok && ro::HookVirtual<&UISwapBitmapButton::Paint>(host, &SwapButtonHook::PaintDetour, g_swapPaint, kName);
   }
   if (walkCommand) {
     ok = ok && ro::Hook(host, &CSession::GetTalkType, &TalkLineHook::GetTalkTypeDetour, g_getTalkType, kName) &&
@@ -522,7 +522,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (g_walkShift || walkCommand) {
     ok = ok && ro::Hook(host, &CGameMode::ProcessGroundClick, &ModeHook::ProcessGroundClick, g_processGroundClick, kName);
     if (g_moveShift || walkCommand) {
-      ok = ok && ro::HookVirtual(host, "?SendMsg@CPlayer@@UAEXPAVCGameObject@@_J111111@Z", &PlayerMoveHook::SendMsgDetour, g_playerSendMsg,
+      ok = ok && ro::HookVirtual<&CPlayer::SendMsg>(host, &PlayerMoveHook::SendMsgDetour, g_playerSendMsg,
                                  kName);
     }
   }
@@ -530,7 +530,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     ok = ok && ro::Hook(host, &CGameMode::ProcessActorPick, &ModeHook::ProcessActorPick, g_processActorPick, kName);
   }
   if (g_followShift || g_lostShift) {
-    ok = ok && ro::HookVirtual(host, "?Update@CGameMode@@UAEXXZ", &ModeHook::UpdateDetour, g_update, kName);
+    ok = ok && ro::HookVirtual<&CGameMode::Update>(host, &ModeHook::UpdateDetour, g_update, kName);
   }
   if (skipFriend) {
     ok = ok && ro::Hook(host, &CSession::IsFriendNameDifferent, &SessionHook::FriendDifferent, g_friendDifferent, kName);
@@ -539,19 +539,19 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     ok = ok && ro::Hook(host, &CSession::IsGuildMemberNameDifferent, &SessionHook::GuildDifferent, g_guildDifferent, kName);
   }
   if (culling) {
-    ok = ok && ro::HookVirtual(host, "?MarkOccluded@C3dActor@@UAEXPBM@Z", &ModelHook::MarkOccludedDetour, g_markOccluded, kName);
+    ok = ok && ro::HookVirtual<&C3dActor::MarkOccluded>(host, &ModelHook::MarkOccludedDetour, g_markOccluded, kName);
   }
   if (g_officialPal) {
     ok = ok && ro::Hook(host, &CSession::InitResourceNameTables, &SessionHook::InitResourceNameTables, g_initResourceNameTables, kName);
   }
   if (intravision) {
-    ok = ok && ro::HookVirtual(host, "?Render@CPc@@UAEXH@Z", &IntravisionPcHook::RenderDetour, g_pcRender, kName) &&
-         ro::HookVirtual(host, "?Render@CNpc@@UAEXH@Z", &IntravisionNpcHook::RenderDetour, g_npcRender, kName) &&
+    ok = ok && ro::HookVirtual<&CPc::Render>(host, &IntravisionPcHook::RenderDetour, g_pcRender, kName) &&
+         ro::HookVirtual<&CNpc::Render>(host, &IntravisionNpcHook::RenderDetour, g_npcRender, kName) &&
          ro::Hook(host, &CPc::ApplyLayerEffects, &IntravisionPcHook::ApplyLayerEffects, g_applyLayerEffects, kName) &&
          ro::Hook(host, &CRenderObject::DrawSpriteEffects, &IntravisionObjectHook::DrawSpriteEffects, g_drawSpriteEffects, kName);
   }
   if (npcSitDead) {
-    ok = ok && ro::HookVirtual(host, "?SendMsg@CCharacterNpc@@UAEXPAVCGameObject@@_J111111@Z", &CharacterNpcHook::SendMsgDetour,
+    ok = ok && ro::HookVirtual<&CCharacterNpc::SendMsg>(host, &CharacterNpcHook::SendMsgDetour,
                                g_characterNpcSendMsg, kName);
   }
   if (bgEmblem) {

@@ -28,6 +28,9 @@ extern "C" {
 #include "../ThirdParty/lua/src/lauxlib.h"
 }
 
+// Script/LuaScript.cpp defines it without a header declaration.
+int TraceValue(lua_State* state);
+
 #include "RoPlugin.h"
 #include "LuaFilesApi.h"
 
@@ -150,13 +153,12 @@ namespace {
   using LoadFilePathDetour = bool (LuaInstanceHook::*)(const std::string&);
 
   bool HookLua(const RoHostApi* host) {
-    // Error (private) and LuaMessageBox (private static) cannot be named here; TraceValue has no header declaration.
     for (const char* script : kHatEffectScripts) {
       LuaFiles_IgnoreFailure(script);
     }
-    return ro::HookVirtual(host, "?Error@LuaScript@@AAAXPBD0ZZ", &LuaScriptHook::Error, g_originalError, kName) &&
-           ro::HookVirtual(host, "?TraceValue@@YAHPAUlua_State@@@Z", &TraceValue, g_originalTraceValue, kName) &&
-           ro::HookVirtual(host, "?LuaMessageBox@CLuaInstance@@CAHPAUlua_State@@@Z", &LuaMessageBox, g_originalLuaMessageBox, kName) &&
+    return ro::Hook(host, &LuaScript::Error, &LuaScriptHook::Error, g_originalError, kName) &&
+           ro::Hook(host, &::TraceValue, &TraceValue, g_originalTraceValue, kName) &&
+           ro::Hook(host, &CLuaInstance::LuaMessageBox, &LuaMessageBox, g_originalLuaMessageBox, kName) &&
            ro::Hook(host, &CLuaInstance::Execute, &LuaInstanceHook::Execute, g_originalExecute, kName) &&
            ro::Hook(host, static_cast<LoadFilePath>(&CLuaInstance::LoadFile), static_cast<LoadFilePathDetour>(&LuaInstanceHook::LoadFile),
                     g_originalLoadFile, kName) &&

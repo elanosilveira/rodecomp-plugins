@@ -5,7 +5,7 @@
 ?OnChangeState@CLoginMode@@UAEXH@Z 60ffb82140f28570
 ?SendMsg@UILoginWnd@@UAEHPAVUIWindow@@HHHHH@Z de25d03897bf5c80
 ?ShowErrorDialog@@YAHPBDI@Z db4ea46c2caee7da
-# source e82719fa0dabac21
+# source f7bfa9d70e0fa65f
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P6AHPBDI@Z@ro@@YAPAXP6AHPBDI@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CLoginMode@@AEXH@Z@ro@@YAPAXP8CLoginMode@@AEXH@Z@Z 93e56a5b52f24625
@@ -113,11 +113,11 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 04a2a7877463dae4
+@ _RoPlugin_Init 0b978d0eb8426d14
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$HookVirtual@P8CLoginMode@@AEXH@ZP8LoginModeHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@PBDP8LoginModeHook@?A@@AEXH@ZAAP8CLoginMode@@AEXH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8CLoginMode@@AEXPBD@ZP8LoginModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@PBDP8LoginModeHook@?A@@AEX1@ZAAP8CLoginMode@@AEX1@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UILoginWnd@@AEHPAVUIWindow@@HHHHH@ZP8LoginWndHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8LoginWndHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UILoginWnd@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CLoginMode@@AEXH@Z1??_91@$BBM@AEP8LoginModeHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@P8LoginModeHook@?A@@AEXH@ZAAP8CLoginMode@@AEXH@ZPBD@Z 2b4d7484fa22182a
+@ static:??$HookVirtual@$MP8CLoginMode@@AEXPBD@Z1??_91@$B7AEP8LoginModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8LoginModeHook@?A@@AEXPBD@ZAAP8CLoginMode@@AEX1@Z1@Z e8777b10f687fcd1
+@ static:??$HookVirtual@$MP8UILoginWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8LoginWndHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8LoginWndHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UILoginWnd@@AEH1HHHHH@ZPBD@Z b12273072509c43d
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?InitializeDetour@LoginModeHook@?A@@QAEXPBD@Z 56f845963bb38108
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7

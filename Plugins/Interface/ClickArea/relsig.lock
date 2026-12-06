@@ -5,7 +5,7 @@
 ?SetRenderInfo@CItem@@UAEXPBMMM@Z a5eded8fca6e32de
 ?SetRenderInfo@CSkill@@UAEXPBMMM@Z ab6ae86ef84352fa
 ?UiScaleX@CRenderer@@QBEMXZ be4ae968fb69777b
-# source a84cd2c19df680e9
+# source d8115c165870ed00
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CActorPickNode@@AEXPAUActorPickInfo@@@Z@ro@@YAPAXP8CActorPickNode@@AEXPAUActorPickInfo@@@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CGameActor@@AEXPBMMM@Z@ro@@YAPAXP8CGameActor@@AEXPBMMM@Z@Z 93e56a5b52f24625
@@ -112,12 +112,12 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 6163827cdc2a0834
+@ _RoPlugin_Init b71d39355d62691a
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CActorPickNode@@AEXPAUActorPickInfo@@@ZP8PickNodeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CActorPickNode@@AEXPAUActorPickInfo@@@ZP8PickNodeHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8CGameActor@@AEXPBMMM@ZP8ActorHook@?A@@AEX0MM@Z@ro@@YA_NPBURoHostApi@@PBDP8ActorHook@?A@@AEXPBMMM@ZAAP8CGameActor@@AEX2MM@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8CItem@@AEXPBMMM@ZP8ItemHook@?A@@AEX0MM@Z@ro@@YA_NPBURoHostApi@@PBDP8ItemHook@?A@@AEXPBMMM@ZAAP8CItem@@AEX2MM@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8CSkill@@AEXPBMMM@ZP8SkillHook@?A@@AEX0MM@Z@ro@@YA_NPBURoHostApi@@PBDP8SkillHook@?A@@AEXPBMMM@ZAAP8CSkill@@AEX2MM@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CGameActor@@AEXPBMMM@Z1??_91@$BBE@AEP8ActorHook@?A@@AEX0MM@Z@ro@@YA_NPBURoHostApi@@P8ActorHook@?A@@AEXPBMMM@ZAAP8CGameActor@@AEX1MM@ZPBD@Z 5f874ba35439c255
+@ static:??$HookVirtual@$MP8CItem@@AEXPBMMM@Z1??_91@$BBE@AEP8ItemHook@?A@@AEX0MM@Z@ro@@YA_NPBURoHostApi@@P8ItemHook@?A@@AEXPBMMM@ZAAP8CItem@@AEX1MM@ZPBD@Z 83bb165e173248df
+@ static:??$HookVirtual@$MP8CSkill@@AEXPBMMM@Z1??_91@$BBE@AEP8SkillHook@?A@@AEX0MM@Z@ro@@YA_NPBURoHostApi@@P8SkillHook@?A@@AEXPBMMM@ZAAP8CSkill@@AEX1MM@ZPBD@Z c3caad611fc963fd
 @ static:??0Scope@?A@@QAE@PBMM@Z 46062d2cd2905d43
 @ static:??1Scope@?A@@QAE@XZ 930cecc95960a40a
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0

@@ -248,7 +248,7 @@ namespace {
   };
 
   bool HookRestoreSongs(const RoHostApi* host) {
-    return ro::HookVirtual(host, "?OnProcess@CSkill@@UAE_NXZ", &SkillHook::OnProcessHook, g_originalOnProcess, kName);
+    return ro::HookVirtual<&CSkill::OnProcess>(host, &SkillHook::OnProcessHook, g_originalOnProcess, kName);
   }
 }
 
@@ -272,5 +272,5 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
          (!earthquake || HookEarthquake(host)) && (!blindness || HookBlindness(host)) &&
          (!restoreSongs || HookRestoreSongs(host)) &&
          (!(blindness || g_hallucination) ||
-          ro::HookVirtual(host, "?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z", &GameActorHook::SendMsgHook, g_originalSendMsg, kName));
+          ro::HookVirtual<&CGameActor::SendMsg>(host, &GameActorHook::SendMsgHook, g_originalSendMsg, kName));
 }

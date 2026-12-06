@@ -3,7 +3,7 @@
 ?AddLine@UIListBox@@UAEXPBD@Z 4165bf26fef03567
 ?SendMsg@UIChoose3Wnd@@UAEHPAVUIWindow@@HHHHH@Z 02974c7c4574905e
 ?TextWidth@UIWindow@@QAEHPBDIHHEE@Z ae0fcdd4ba883a60
-# source 20ce5a2d5b741ef5
+# source e572b6642bfb13d7
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0V?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@$$QAV?$allocator@D@1@@Z 489ac091883789ae
 @ ??$Address@P8UIChoose3Wnd@@AEHPAVUIWindow@@HHHHH@Z@ro@@YAPAXP8UIChoose3Wnd@@AEHPAVUIWindow@@HHHHH@Z@Z 93e56a5b52f24625
@@ -130,10 +130,10 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 484f52573619ff8b
+@ _RoPlugin_Init 0c6bd0ff528c343a
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$HookVirtual@P8UIChoose3Wnd@@AEHPAVUIWindow@@HHHHH@ZP8ChooseHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8ChooseHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIChoose3Wnd@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIListBox@@AEXPBD@ZP8ListHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@PBDP8ListHook@?A@@AEX1@ZAAP8UIListBox@@AEX1@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8UIChoose3Wnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8ChooseHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8ChooseHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIChoose3Wnd@@AEH1HHHHH@ZPBD@Z 335d0e19e9387a33
+@ static:??$HookVirtual@$MP8UIListBox@@AEXPBD@Z1??_91@$BNI@AEP8ListHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8ListHook@?A@@AEXPBD@ZAAP8UIListBox@@AEX1@Z1@Z 4013bf2a190e845c
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?AddLineDetour@ListHook@?A@@QAEXPBD@Z 20ed0462f5d3ed22
 @ static:?IsColorCode@?A@@YA_NPBD@Z 40db85b21a74bae1

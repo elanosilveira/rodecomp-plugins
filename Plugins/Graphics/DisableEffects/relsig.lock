@@ -14,7 +14,7 @@
 ?SetSequenceInterval@CRenderObject@@QAEXE@Z fe8aacaafb0ef7a7
 ?SetStatusStates@CGameActor@@QAEXHIH_N@Z abeb2c4c59e674cb
 ?Start@CView@@QAEXHIMMM@Z 094ebfc53092a9dd
-# source ea2b29a44a7bd033
+# source 03e0a46fed215e80
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CGameActor@@AEXHIH_N@Z@ro@@YAPAXP8CGameActor@@AEXHIH_N@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CGameActor@@AEXPAVCGameObject@@_J111111@Z@ro@@YAPAXP8CGameActor@@AEXPAVCGameObject@@_J111111@Z@Z 93e56a5b52f24625
@@ -128,7 +128,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 7a8f7b47cc9daed6
+@ _RoPlugin_Init bb77d18c3f3dd67c
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CGameActor@@AEXHIH_N@ZP8GameActorHook@?A@@AEXHIH0@Z@ro@@YA_NPBURoHostApi@@P8CGameActor@@AEXHIH_N@ZP8GameActorHook@?A@@AEXHIH1@ZAAP82@AEXHIH1@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CGameMode@@AEXGHII_N@ZP8GameModeHook@?A@@AEXGHII0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXGHII_N@ZP8GameModeHook@?A@@AEXGHII1@ZAAP82@AEXGHII1@ZPBD@Z bf1e15ab2fb76d08
@@ -139,13 +139,13 @@
 @ static:??$Hook@P8CView@@AEXHIMMM@ZP8ViewHook@?A@@AEXHIMMM@Z@ro@@YA_NPBURoHostApi@@P8CView@@AEXHIMMM@ZP8ViewHook@?A@@AEXHIMMM@ZAAP82@AEXHIMMM@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CView@@AEXMMM@ZP8ViewHook@?A@@AEXMMM@Z@ro@@YA_NPBURoHostApi@@P8CView@@AEXMMM@ZP8ViewHook@?A@@AEXMMM@ZAAP82@AEXMMM@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8EffectActor@@AEPAUCRagEffect@@HUvector3d@@M@ZP8EffectActorHook@?A@@AEPAU2@H0M@Z@ro@@YA_NPBURoHostApi@@P8EffectActor@@AEPAUCRagEffect@@HUvector3d@@M@ZP8EffectActorHook@?A@@AEPAU3@H1M@ZAAP82@AEPAU3@H1M@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8CGameActor@@AEXPAVCGameObject@@_J111111@ZP8GameActorHook@?A@@AEX01111111@Z@ro@@YA_NPBURoHostApi@@PBDP8GameActorHook@?A@@AEXPAVCGameObject@@_J333333@ZAAP8CGameActor@@AEX23333333@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8CSkill@@AE_NXZP8SkillHook@?A@@AE_NXZ@ro@@YA_NPBURoHostApi@@PBDP8SkillHook@?A@@AE_NXZAAP8CSkill@@AE_NXZ1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CGameActor@@AEXPAVCGameObject@@_J111111@Z1??_91@$B7AEP8GameActorHook@?A@@AEX01111111@Z@ro@@YA_NPBURoHostApi@@P8GameActorHook@?A@@AEXPAVCGameObject@@_J222222@ZAAP8CGameActor@@AEX12222222@ZPBD@Z d69109fed360561e
+@ static:??$HookVirtual@$MP8CSkill@@AE_NXZ1??_91@$B3AEP8SkillHook@?A@@AE_NXZ@ro@@YA_NPBURoHostApi@@P8SkillHook@?A@@AE_NXZAAP8CSkill@@AE_NXZPBD@Z 2109af14452aecee
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?HookBlindness@?A@@YA_NPBURoHostApi@@@Z c75b011ca2c39948
 @ static:?HookEarthquake@?A@@YA_NPBURoHostApi@@@Z c1ba74d128e0648a
 @ static:?HookLaunchEffect@?A@@YA_NPBURoHostApi@@@Z 46c2cdb86bdce60e
-@ static:?HookRestoreSongs@?A@@YA_NPBURoHostApi@@@Z b2ee417aebf96cbe
+@ static:?HookRestoreSongs@?A@@YA_NPBURoHostApi@@@Z e65a9b72a96128ab
 @ static:?HookSkillTalk@?A@@YA_NPBURoHostApi@@@Z 95b51ae41483f3b2
 @ static:?LaunchEffect@EffectActorHook@?A@@QAEPAUCRagEffect@@HUvector3d@@M@Z df71bc1620ae6c04
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7

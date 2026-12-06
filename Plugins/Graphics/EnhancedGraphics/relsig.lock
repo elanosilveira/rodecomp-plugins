@@ -158,7 +158,7 @@
 ?Upload@TextureCache@@QAEPAVCTexture@@HHPBIHH_N11@Z 67b20febe4a359ea
 ?VisitChildren@UIWindow@@UAEXXZ 3df36258f54d5b76
 ?WaterLevel@GroundGeometry@@QBEMHH@Z 857ad9398501a031
-# source aa8f702bb1b51c76
+# source 38c516d6a6912774
 @ ??$?0$$QAH$$Z$$V@?$pair@$$CBHV?$CResPtr@VCBitmapRes@@@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAH@1@V?$tuple@$$V@1@@Z 602195c71cb1e9ee
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@E@std@@V?$_Vector_val@U?$_Simple_types@E@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -981,15 +981,15 @@
 @ ?Get@?$ComPtr@UID3D12RootSignature@@@WRL@Microsoft@@QBEPAUID3D12RootSignature@@XZ afd9af5832996bc9
 @ ?GetSetting@enhanced@@YAMABUSettings@1@H@Z d71b39f8ae1f8f1d
 @ ?InWorldRender@enhanced@@YA_NXZ 19d0e16ec4bc240e
-@ ?InstallAnimation@enhanced@@YA_NPBURoHostApi@@@Z 3739821f3d7161d3
+@ ?InstallAnimation@enhanced@@YA_NPBURoHostApi@@@Z ac2d20f1fb8e8a1b
 @ ?InstallPanel@enhanced@@YA_NPBURoHostApi@@@Z 2768cd5ba6bad7f7
 @ ?InstallPostDX12@enhanced@@YA_NXZ 2cb92e2765777b7f
 @ ?InstallPostDX9@enhanced@@YA_NPBURoHostApi@@@Z e6d7950560ee527e
 @ ?InstallRainOcclusion@enhanced@@YA_NPBURoHostApi@@@Z de9ccdc0b6d61d0a
 @ ?InstallShadows@enhanced@@YA_NPBURoHostApi@@@Z 6036141123147742
-@ ?InstallSpriteInterpolation@enhanced@@YA_NPBURoHostApi@@@Z 951e7ce1ddbcdc1d
-@ ?InstallWater@enhanced@@YA_NPBURoHostApi@@@Z 49a04e85a2f8c2d9
-@ ?InstallWorldFrame@enhanced@@YA_NPBURoHostApi@@@Z 6f94e53d9eac2974
+@ ?InstallSpriteInterpolation@enhanced@@YA_NPBURoHostApi@@@Z d1e239ecc7cd2b4c
+@ ?InstallWater@enhanced@@YA_NPBURoHostApi@@@Z 32825b7278ef8f92
+@ ?InstallWorldFrame@enhanced@@YA_NPBURoHostApi@@@Z bc333bc1672b285a
 @ ?InstallWorldSubmit@enhanced@@YA_NPBURoHostApi@@@Z 9411d35f760fd412
 @ ?InternalAddRef@?$ComPtr@UID3D12Object@@@WRL@Microsoft@@QBEXXZ 52e89524e750147d
 @ ?InternalRelease@?$ComPtr@UID3D10Blob@@@WRL@Microsoft@@QAEKXZ 5a4eb632e64c116f
@@ -1546,11 +1546,11 @@
 @ static:??$Hook@P8GroundGeometry@@AEXHHAAUGroundCell@@PBM1@ZP8GroundHook@?A@enhanced@@AEXHH011@Z@ro@@YA_NPBURoHostApi@@P8GroundGeometry@@AEXHHAAUGroundCell@@PBM2@ZP8GroundHook@?A@enhanced@@AEXHH122@ZAAP82@AEXHH122@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8SpriteLayerRenderer@@AEXHHPBUActionFrame@@USpriteLayerResources@@HH_N@ZP8LayerHook@?A@enhanced@@AEXHH01HH2@Z@ro@@YA_NPBURoHostApi@@P8SpriteLayerRenderer@@AEXHHPBUActionFrame@@USpriteLayerResources@@HH_N@ZP8LayerHook@?A@enhanced@@AEXHH12HH3@ZAAP82@AEXHH12HH3@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8SpriteLayerRenderer@@AEXPBMHD@ZP8LayerHook@?A@enhanced@@AEX0HD@Z@ro@@YA_NPBURoHostApi@@P8SpriteLayerRenderer@@AEXPBMHD@ZP8LayerHook@?A@enhanced@@AEX1HD@ZAAP82@AEX1HD@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8C3dActorV2@@AEXXZP8ActorHook@?A@enhanced@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8ActorHook@?A@enhanced@@AEXXZAAP8C3dActorV2@@AEXXZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8CRendererDX9@@AEXPAURenderCommand@@@ZP8RendererHook@?A@enhanced@@AEX0@Z@ro@@YA_NPBURoHostApi@@PBDP8RendererHook@?A@enhanced@@AEXPAURenderCommand@@@ZAAP8CRendererDX9@@AEX2@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8CSprRes@@AEXXZP8SpriteHook@?A@enhanced@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8SpriteHook@?A@enhanced@@AEXXZAAP8CSprRes@@AEXXZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8CView@@AEXXZP8ViewHook@?A@enhanced@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8ViewHook@?A@enhanced@@AEXXZAAP8CView@@AEXXZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8GroundGeometry@@AEXXZP8GroundHook@?A@enhanced@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8GroundHook@?A@enhanced@@AEXXZAAP8GroundGeometry@@AEXXZ1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8C3dActorV2@@AEXXZ1??_91@$BBI@AEP8ActorHook@?A@enhanced@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ActorHook@?A@enhanced@@AEXXZAAP8C3dActorV2@@AEXXZPBD@Z a61f980eeea403f5
+@ static:??$HookVirtual@$MP8CRendererDX9@@AEXPAURenderCommand@@@Z1??_91@$BDI@AEP8RendererHook@?A@enhanced@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8RendererHook@?A@enhanced@@AEXPAURenderCommand@@@ZAAP8CRendererDX9@@AEX1@ZPBD@Z c3ac639e52c9bd8f
+@ static:??$HookVirtual@$MP8CSprRes@@AEXXZ1??_91@$BBI@AEP8SpriteHook@?A@enhanced@@AEXXZ@ro@@YA_NPBURoHostApi@@P8SpriteHook@?A@enhanced@@AEXXZAAP8CSprRes@@AEXXZPBD@Z c98230a91660f786
+@ static:??$HookVirtual@$MP8CView@@AEXXZ1??_91@$BM@AEP8ViewHook@?A@enhanced@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ViewHook@?A@enhanced@@AEXXZAAP8CView@@AEXXZPBD@Z 614c8a8239c45d6f
+@ static:??$HookVirtual@$MP8GroundGeometry@@AEXXZ1??_91@$BEM@AEP8GroundHook@?A@enhanced@@AEXXZ@ro@@YA_NPBURoHostApi@@P8GroundHook@?A@enhanced@@AEXXZAAP8GroundGeometry@@AEXXZPBD@Z e1574a5b2596fbed
 @ static:??$Release@UID3D10Blob@@@?A@enhanced@@YAXAAPAUID3D10Blob@@@Z e8a3b8eb8a6b688e
 @ static:??$Release@UIDirect3DPixelShader9@@@?A@enhanced@@YAXAAPAUIDirect3DPixelShader9@@@Z e8a3b8eb8a6b688e
 @ static:??$Release@UIDirect3DStateBlock9@@@?A@enhanced@@YAXAAPAUIDirect3DStateBlock9@@@Z e8a3b8eb8a6b688e

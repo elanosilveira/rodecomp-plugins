@@ -1,6 +1,6 @@
 name = "LoginScreen"
 category = "Login"
-version = "1.1.0"
+version = "1.1.1"
 description = "Login flow tweaks: Sign Up opens the registration page directly, the Replay button always shows on Service Select, and a ban/disconnect notice returns to the login window instead of closing the client."
 
 [settings.DirectRegister]

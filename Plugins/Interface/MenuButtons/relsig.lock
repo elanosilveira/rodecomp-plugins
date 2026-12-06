@@ -14,7 +14,7 @@
 ?SetBitmap@UIBitmapButton@@QAE_NPBDHE@Z 4a03e8b4eedfd93a
 ?SetSize@UIWindow@@QAEXHH@Z 70127c9b5401140a
 ?ToggleWindow@UIMenuIconWnd@@QAE_NH@Z dac5223d36f2765a
-# source 39cd8967d7530aa6
+# source 918e6319ab6d7a8e
 @ ??$?0$$QAH$$Z$$V@?$pair@$$CBHPAVUIButton@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAH@1@V?$tuple@$$V@1@@Z d5d9a958c60b9a03
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0ABH$$Z$$V@?$pair@$$CBHPAVUIButton@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@ABH@1@V?$tuple@$$V@1@@Z d5d9a958c60b9a03
@@ -310,10 +310,10 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 97c673f0d6a4e147
+@ _RoPlugin_Init e9822a7bea2b5ecb
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$HookVirtual@P8UIMenuIconWnd@@AEHPAVUIWindow@@HHHHH@ZP8MenuHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8MenuHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIMenuIconWnd@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIMenuIconWnd@@AEXHH@ZP8MenuHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8MenuHook@?A@@AEXHH@ZAAP8UIMenuIconWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8UIMenuIconWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8MenuHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8MenuHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIMenuIconWnd@@AEH1HHHHH@ZPBD@Z 7ca48d95c56ad059
+@ static:??$HookVirtual@$MP8UIMenuIconWnd@@AEXHH@Z1??_91@$BDM@AEP8MenuHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8MenuHook@?A@@AEXHH@ZAAP8UIMenuIconWnd@@AEXHH@ZPBD@Z 6202d3aff6c1690f
 @ static:??$_Destroy_range@V?$allocator@UCustom@?A@@@std@@@std@@YAXPAUCustom@?A@@QAU12@AAV?$allocator@UCustom@?A@@@0@@Z 562ee9fb0afd1b22
 @ static:??$_Emplace_back@UCustom@?A@@@?$_Uninitialized_backout_al@V?$allocator@UCustom@?A@@@std@@@std@@QAEX$$QAUCustom@?A@@@Z 71199207d8b19555
 @ static:??$_Emplace_back_with_unused_capacity@UCustom@?A@@@?$vector@UCustom@?A@@V?$allocator@UCustom@?A@@@std@@@std@@AAE?A_T$$QAUCustom@?A@@@Z e27a5d1da8a3e35d

@@ -1,6 +1,6 @@
 name = "BalloonText"
 category = "Interface"
-version = "1.0.0"
+version = "1.0.1"
 description = "Changes the default look of the game's text balloons: text, shadow and border colours, font size and colour codes for tooltips and the character select info box, and the size, weight, width and icon of names over characters."
 
 [settings.TextColor]

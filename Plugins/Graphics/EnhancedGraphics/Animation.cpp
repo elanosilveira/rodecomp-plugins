@@ -51,6 +51,6 @@ namespace enhanced {
     // Pin the precise clock to GetTickCount at the same moment, so it measures on the game's startTick scale.
     g_originTick = GetTickCount();
     QueryPerformanceCounter(&g_origin);
-    return ro::HookVirtual(host, "?Update@C3dActorV2@@UAEXXZ", &ActorHook::UpdateDetour, g_update, kName);
+    return ro::HookVirtual<&C3dActorV2::Update>(host, &ActorHook::UpdateDetour, g_update, kName);
   }
 }

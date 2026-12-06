@@ -5,7 +5,7 @@
 ?Paint@UIExpandedBartermarketWnd@@UAEXXZ cc4b9a0d7e8817bc
 ?Paint@UIItemWnd@@UAEXXZ 396bb0dbadf2f826
 ?Paint@UIStatusWnd@@UAEXXZ 9d478844314639f5
-# source 363e0d9b8f9fd531
+# source 818a60b4e75db7b4
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8UIExpandedBarterItemPurchaseWnd@@AEXXZ@ro@@YAPAXP8UIExpandedBarterItemPurchaseWnd@@AEXXZ@Z 93e56a5b52f24625
 @ ??$Address@P8UIExpandedBartermarketWnd@@AEXXZ@ro@@YAPAXP8UIExpandedBartermarketWnd@@AEXXZ@Z 93e56a5b52f24625
@@ -112,7 +112,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 8994da9d547934b3
+@ _RoPlugin_Init 401c1a1ead0f9f01
 @ ___local_stdio_printf_options a431d737766799e3
 @ ___local_stdio_scanf_options 96ac3e58925efd67
 @ __vsscanf_l dbf92af75b1cc404
@@ -120,10 +120,10 @@
 @ _sscanf 4a38dce1626b136d
 @ _vsnprintf 20570089cdf569ff
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$HookVirtual@P8UIExpandedBarterItemPurchaseWnd@@AEXXZP8BarterPurchaseHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8BarterPurchaseHook@?A@@AEXXZAAP8UIExpandedBarterItemPurchaseWnd@@AEXXZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIExpandedBartermarketWnd@@AEXXZP8BarterMarketHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8BarterMarketHook@?A@@AEXXZAAP8UIExpandedBartermarketWnd@@AEXXZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIItemWnd@@AEXXZP8ItemHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8ItemHook@?A@@AEXXZAAP8UIItemWnd@@AEXXZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIStatusWnd@@AEXXZP8StatusHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8StatusHook@?A@@AEXXZAAP8UIStatusWnd@@AEXXZ1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8UIExpandedBarterItemPurchaseWnd@@AEXXZ1??_91@$BFA@AEP8BarterPurchaseHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8BarterPurchaseHook@?A@@AEXXZAAP8UIExpandedBarterItemPurchaseWnd@@AEXXZPBD@Z b1e786bab3eb6c0e
+@ static:??$HookVirtual@$MP8UIExpandedBartermarketWnd@@AEXXZ1??_91@$BFA@AEP8BarterMarketHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8BarterMarketHook@?A@@AEXXZAAP8UIExpandedBartermarketWnd@@AEXXZPBD@Z 331f354f9aad6a8e
+@ static:??$HookVirtual@$MP8UIItemWnd@@AEXXZ1??_91@$BFA@AEP8ItemHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ItemHook@?A@@AEXXZAAP8UIItemWnd@@AEXXZPBD@Z c770378c9e9610b9
+@ static:??$HookVirtual@$MP8UIStatusWnd@@AEXXZ1??_91@$BFA@AEP8StatusHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8StatusHook@?A@@AEXXZAAP8UIStatusWnd@@AEXXZPBD@Z 96958577f61a41af
 @ static:??0ScopeGuard@?A@@QAE@W4Scope@1@@Z 30ecf9925a69918e
 @ static:??1ScopeGuard@?A@@QAE@XZ bc1bb86cbfdffa11
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0

@@ -95,9 +95,9 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   }
   const bool email = host->SettingBool(kName, "UseEmail");
   const bool countdown = host->SettingBool(kName, "Countdown");
-  return (!email || (ro::HookVirtual(host, "?OnChangeState@CLoginMode@@UAEXH@Z", &LoginModeHook::OnChangeStateDetour, g_onChangeState, kName) &&
-                     ro::HookVirtual(host, "?Paint@UIEmailAddressWnd@@UAEXXZ", &EmailHook::PaintDetour, g_emailPaint, kName))) &&
-         (!countdown || (ro::HookVirtual(host, "?Paint@UISlotBmpButton@@UAEXXZ", &SlotHook::PaintDetour, g_slotPaint, kName) &&
+  return (!email || (ro::HookVirtual<&CLoginMode::OnChangeState>(host, &LoginModeHook::OnChangeStateDetour, g_onChangeState, kName) &&
+                     ro::HookVirtual<&UIEmailAddressWnd::Paint>(host, &EmailHook::PaintDetour, g_emailPaint, kName))) &&
+         (!countdown || (ro::HookVirtual<&UISlotBmpButton::Paint>(host, &SlotHook::PaintDetour, g_slotPaint, kName) &&
                          ro::Hook(host, &Timestamp::ToSqlTimestamp, &TimestampHook::ToSqlDetour, g_toSql, kName) &&
                          TextDrawHooks_AddRewriter(&HideDateLine, nullptr)));
 }

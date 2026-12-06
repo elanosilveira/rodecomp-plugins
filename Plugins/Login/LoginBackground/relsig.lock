@@ -4,7 +4,7 @@
 ?DrawLoginOverlay@UIWindowMgr@@QAEXXZ e23443fc2bef30ba
 ?OnUpdateEx@CLoginMode@@UAEXH@Z cd0abf35067f5615
 ?Update@CLoginMode@@UAEXXZ 9041b1f3e0e0ddf0
-# source b9457337da764133
+# source f5fde99f6fb8efb7
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CLoginMode@@AEXH@Z@ro@@YAPAXP8CLoginMode@@AEXH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CLoginMode@@AEXXZ@ro@@YAPAXP8CLoginMode@@AEXXZ@Z 93e56a5b52f24625
@@ -110,11 +110,11 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 891c9af511b612ff
+@ _RoPlugin_Init ab5a860d9fd6a001
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8UIWindowMgr@@AEXXZP8WindowMgrHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AEXXZP8WindowMgrHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8CLoginMode@@AEXH@ZP8LoginModeHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@PBDP8LoginModeHook@?A@@AEXH@ZAAP8CLoginMode@@AEXH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8CLoginMode@@AEXXZP8LoginModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8LoginModeHook@?A@@AEXXZAAP8CLoginMode@@AEXXZ1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CLoginMode@@AEXH@Z1??_91@$BBE@AEP8LoginModeHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@P8LoginModeHook@?A@@AEXH@ZAAP8CLoginMode@@AEXH@ZPBD@Z 9c947000dfe741b2
+@ static:??$HookVirtual@$MP8CLoginMode@@AEXXZ1??_91@$BBA@AEP8LoginModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8LoginModeHook@?A@@AEXXZAAP8CLoginMode@@AEXXZPBD@Z cebfb9df9a916931
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?DrawCenteredDetour@WindowMgrHook@?A@@QAEXXZ e083f4c1d0777f77
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7

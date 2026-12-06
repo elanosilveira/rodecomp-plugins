@@ -51,7 +51,7 @@
 ?SendMsg@UINewSkillListWnd@@UAEHPAVUIWindow@@HHHHH@Z 4af54dfcd6aadb34
 ?StringFormat@@YAHPADIIPBDZZ 6625f176c01e5647
 ?TextWidth@UIWindow@@QAEHPBDIHHEE@Z ae0fcdd4ba883a60
-# source f239f376acc7db47
+# source 80de961bafbc07a2
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8UIEquipWnd@@AEHPAVUIWindow@@HHHHH@Z@ro@@YAPAXP8UIEquipWnd@@AEHPAVUIWindow@@HHHHH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8UIEquipWnd@@AEXH@Z@ro@@YAPAXP8UIEquipWnd@@AEXH@Z@Z 93e56a5b52f24625
@@ -214,7 +214,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 6bf98051f7b56533
+@ _RoPlugin_Init aa56e1ae26796cd6
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vsnprintf_l 35357b6c05e7a4b6
 @ __vsprintf_l b21d07dc306b8679
@@ -222,16 +222,27 @@
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8UIWindow@@AEXXZP8WindowHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8UIWindow@@AEXXZP8WindowHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8UIWindowMgr@@AEHXZP8MgrHook@?A@@AEHXZ@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AEHXZP8MgrHook@?A@@AEHXZAAP82@AEHXZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8UIEquipWnd@@AEHPAVUIWindow@@HHHHH@ZP8EquipHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8EquipHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIEquipWnd@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIEquipWnd@@AEXH@ZP8EquipHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@PBDP8EquipHook@?A@@AEXH@ZAAP8UIEquipWnd@@AEXH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIEquipWnd@@AEXHH@ZP8EquipHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8EquipHook@?A@@AEXHH@ZAAP8UIEquipWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIEquipWnd@@AEXHHH@ZP8EquipHook@?A@@AEXHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8EquipHook@?A@@AEXHHH@ZAAP8UIEquipWnd@@AEXHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIEquipWnd@@AEXXZP8EquipHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8EquipHook@?A@@AEXXZAAP8UIEquipWnd@@AEXXZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UINewSkillListWnd@@AEHPAVUIWindow@@HHHHH@ZP8SkillListHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8SkillListHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UINewSkillListWnd@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UINewSkillListWnd@@AEXH@ZP8SkillListHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@PBDP8SkillListHook@?A@@AEXH@ZAAP8UINewSkillListWnd@@AEXH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UINewSkillListWnd@@AEXHH@ZP8SkillListHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8SkillListHook@?A@@AEXHH@ZAAP8UINewSkillListWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UINewSkillListWnd@@AEXXZP8SkillListHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8SkillListHook@?A@@AEXXZAAP8UINewSkillListWnd@@AEXXZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIWindow@@AEXXZP8WindowHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8WindowHook@?A@@AEXXZAAP8UIWindow@@AEXXZ1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8UIEquipWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8EquipHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8EquipHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIEquipWnd@@AEH1HHHHH@ZPBD@Z d88f70ec228ce8c6
+@ static:??$HookVirtual@$MP8UIEquipWnd@@AEXH@Z1??_91@$BIM@AEP8EquipHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@P8EquipHook@?A@@AEXH@ZAAP8UIEquipWnd@@AEXH@ZPBD@Z c33a16f801c4fd14
+@ static:??$HookVirtual@$MP8UIEquipWnd@@AEXHH@Z1??_91@$BDM@AEP8EquipHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8EquipHook@?A@@AEXHH@ZAAP8UIEquipWnd@@AEXHH@ZPBD@Z 62c61199058e7ce8
+@ static:??$HookVirtual@$MP8UIEquipWnd@@AEXHH@Z1??_91@$BGE@AEP8EquipHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8EquipHook@?A@@AEXHH@ZAAP8UIEquipWnd@@AEXHH@ZPBD@Z cfdc4260fbb9033e
+@ static:??$HookVirtual@$MP8UIEquipWnd@@AEXHH@Z1??_91@$BGI@AEP8EquipHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8EquipHook@?A@@AEXHH@ZAAP8UIEquipWnd@@AEXHH@ZPBD@Z f028c6fa02cc6586
+@ static:??$HookVirtual@$MP8UIEquipWnd@@AEXHH@Z1??_91@$BGM@AEP8EquipHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8EquipHook@?A@@AEXHH@ZAAP8UIEquipWnd@@AEXHH@ZPBD@Z b438440e370d4152
+@ static:??$HookVirtual@$MP8UIEquipWnd@@AEXHH@Z1??_91@$BHA@AEP8EquipHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8EquipHook@?A@@AEXHH@ZAAP8UIEquipWnd@@AEXHH@ZPBD@Z 3d790b30ef248f2b
+@ static:??$HookVirtual@$MP8UIEquipWnd@@AEXHH@Z1??_91@$BHM@AEP8EquipHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8EquipHook@?A@@AEXHH@ZAAP8UIEquipWnd@@AEXHH@ZPBD@Z 8c31103c04163ad8
+@ static:??$HookVirtual@$MP8UIEquipWnd@@AEXHH@Z1??_91@$BIA@AEP8EquipHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8EquipHook@?A@@AEXHH@ZAAP8UIEquipWnd@@AEXHH@ZPBD@Z 705abe7c917b626c
+@ static:??$HookVirtual@$MP8UIEquipWnd@@AEXHHH@Z1??_91@$BCI@AEP8EquipHook@?A@@AEXHHH@Z@ro@@YA_NPBURoHostApi@@P8EquipHook@?A@@AEXHHH@ZAAP8UIEquipWnd@@AEXHHH@ZPBD@Z b14bb4725170f761
+@ static:??$HookVirtual@$MP8UIEquipWnd@@AEXXZ1??_91@$BFA@AEP8EquipHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8EquipHook@?A@@AEXXZAAP8UIEquipWnd@@AEXXZPBD@Z 41984899e03a2e00
+@ static:??$HookVirtual@$MP8UINewSkillListWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8SkillListHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8SkillListHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UINewSkillListWnd@@AEH1HHHHH@ZPBD@Z d31bce9a3e8f7767
+@ static:??$HookVirtual@$MP8UINewSkillListWnd@@AEXH@Z1??_91@$BIM@AEP8SkillListHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@P8SkillListHook@?A@@AEXH@ZAAP8UINewSkillListWnd@@AEXH@ZPBD@Z 9aad405d5a265fba
+@ static:??$HookVirtual@$MP8UINewSkillListWnd@@AEXHH@Z1??_91@$BDM@AEP8SkillListHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8SkillListHook@?A@@AEXHH@ZAAP8UINewSkillListWnd@@AEXHH@ZPBD@Z 7439c23820e899b3
+@ static:??$HookVirtual@$MP8UINewSkillListWnd@@AEXHH@Z1??_91@$BGE@AEP8SkillListHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8SkillListHook@?A@@AEXHH@ZAAP8UINewSkillListWnd@@AEXHH@ZPBD@Z 7caf3c593ecad9ea
+@ static:??$HookVirtual@$MP8UINewSkillListWnd@@AEXHH@Z1??_91@$BGI@AEP8SkillListHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8SkillListHook@?A@@AEXHH@ZAAP8UINewSkillListWnd@@AEXHH@ZPBD@Z 38f2083aa83d440a
+@ static:??$HookVirtual@$MP8UINewSkillListWnd@@AEXHH@Z1??_91@$BHA@AEP8SkillListHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8SkillListHook@?A@@AEXHH@ZAAP8UINewSkillListWnd@@AEXHH@ZPBD@Z 500856870e78ba33
+@ static:??$HookVirtual@$MP8UINewSkillListWnd@@AEXHH@Z1??_91@$BHM@AEP8SkillListHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8SkillListHook@?A@@AEXHH@ZAAP8UINewSkillListWnd@@AEXHH@ZPBD@Z b93489188f2a8142
+@ static:??$HookVirtual@$MP8UINewSkillListWnd@@AEXHH@Z1??_91@$BIE@AEP8SkillListHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8SkillListHook@?A@@AEXHH@ZAAP8UINewSkillListWnd@@AEXHH@ZPBD@Z 7a93402ff82f2c56
+@ static:??$HookVirtual@$MP8UINewSkillListWnd@@AEXXZ1??_91@$BFA@AEP8SkillListHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8SkillListHook@?A@@AEXXZAAP8UINewSkillListWnd@@AEXXZPBD@Z 6207da92b23b80f2
+@ static:??$HookVirtual@$MP8UIWindow@@AEXXZ1??_91@$BJI@AEP8WindowHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8WindowHook@?A@@AEXXZAAP8UIWindow@@AEXXZPBD@Z 90d775e7a201f431
 @ static:??0HandlerScope@?A@@QAE@XZ 49082c53e3361b0d
 @ static:??1HandlerScope@?A@@QAE@XZ 89a0270933e524bc
 @ static:??1PaintCache@?A@@QAE@XZ 42fe7e7b6d617b03

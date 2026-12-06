@@ -157,8 +157,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     }
   }
   return (!commands || ro::Hook(host, &CGameMode::ExecuteTalkType, &GameModeHook::ExecuteTalkTypeDetour, g_executeTalkType, kName)) &&
-         (!g_fps || ro::HookVirtual(host, "?Update@CGameMode@@UAEXXZ", &GameModeHook::UpdateDetour, g_update, kName)) &&
-         (!g_pingLog || ro::HookVirtual(host, "?Initialize@CLoginMode@@UAEXPBD@Z", &LoginModeHook::InitializeDetour, g_loginInitialize, kName)) &&
+         (!g_fps || ro::HookVirtual<&CGameMode::Update>(host, &GameModeHook::UpdateDetour, g_update, kName)) &&
+         (!g_pingLog || ro::HookVirtual<&CLoginMode::Initialize>(host, &LoginModeHook::InitializeDetour, g_loginInitialize, kName)) &&
          (g_resourceLog == nullptr ||
           ro::Hook(host, static_cast<CRes* (ResourceMgr::*)(const char*)>(&ResourceMgr::Load), &ResourceHook::LoadDetour, g_load, kName)) &&
          (!g_packetErrors || ro::Hook(host, &PacketLengths::Lookup, &LengthsHook::LookupDetour, g_lookup, kName));

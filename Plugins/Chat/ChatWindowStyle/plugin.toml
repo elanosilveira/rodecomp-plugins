@@ -1,6 +1,6 @@
 name = "ChatWindowStyle"
 category = "Chat"
-version = "1.0.2"
+version = "1.0.3"
 description = "Colour and opacity of the chat windows' backgrounds, and keeping the chat input focused when clicking the world."
 
 [settings.MainColor]

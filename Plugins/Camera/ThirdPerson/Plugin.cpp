@@ -310,7 +310,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_invertY = host->SettingBool(kName, "InvertY");
   g_distance = static_cast<float>(host->SettingFloat(kName, "Distance"));
   host->Log("%s: sensitivity %.2f, starting distance %.0f", kName, g_sensitivity, g_distance);
-  return ro::HookVirtual(host, "?ProcessState@CGameActor@@UAE_NXZ", &ActorHook::ProcessStateDetour, g_processState, kName) &&
+  return ro::HookVirtual<&CGameActor::ProcessState>(host, &ActorHook::ProcessStateDetour, g_processState, kName) &&
          ro::Hook(host, &CGameMode::ProcessInput, &GameModeHook::ProcessInputDetour, g_processInput, kName) &&
          ro::Hook(host, &CGameMode::ProcessRightButtonDrag, &GameModeHook::ProcessRightButtonDragDetour, g_processRightButtonDrag, kName) &&
          ro::Hook(host, &CGameMode::ProcessMouseWheel, &GameModeHook::ProcessMouseWheelDetour, g_processMouseWheel, kName) &&

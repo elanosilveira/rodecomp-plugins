@@ -9,7 +9,7 @@
 ?Notify@CReassemblyPacketImpl@@QAEHH@Z 2e1132508e3b5cc5
 ?Send@CConnection@@QAE_NHPBX@Z 56fc1ea0d0e5dff4
 ?SendExecutableDigest@CLoginMode@@QAEXXZ 4746ec7f147f0548
-# source d97d3f546a6457d0
+# source 9de974c0c82940e3
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CConnection@@AE_NABUConnectionEndpoint@@@Z@ro@@YAPAXP8CConnection@@AE_NABUConnectionEndpoint@@@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CLoginMode@@AEXXZ@ro@@YAPAXP8CLoginMode@@AEXXZ@Z 93e56a5b52f24625
@@ -116,11 +116,11 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init a9bc724fbc8fa4f6
+@ _RoPlugin_Init 4ca9d28e7c7788d3
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CLoginMode@@AEXXZP8LoginModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CLoginMode@@AEXXZP8LoginModeHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CReassemblyPacketImpl@@AEHH@ZP8ReassemblyHook@?A@@AEHH@Z@ro@@YA_NPBURoHostApi@@P8CReassemblyPacketImpl@@AEHH@ZP8ReassemblyHook@?A@@AEHH@ZAAP82@AEHH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8CConnection@@AE_NABUConnectionEndpoint@@@ZP8ConnectionHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@PBDP8ConnectionHook@?A@@AE_NABUConnectionEndpoint@@@ZAAP8CConnection@@AE_N2@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CConnection@@AE_NABUConnectionEndpoint@@@Z1??_91@$B3AEP8ConnectionHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8ConnectionHook@?A@@AE_NABUConnectionEndpoint@@@ZAAP8CConnection@@AE_N1@ZPBD@Z e352dc37281f7bf8
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z e817faae58fe5e94
 @ static:?EndpointPort@?A@@YAHABUConnectionEndpoint@@@Z c36c8fc180f20df7

@@ -1,6 +1,6 @@
 name = "ApBarAllJobs"
 category = "Interface"
-version = "1.1.0"
+version = "1.1.1"
 description = "Shows the AP bar in the basic info window and the player gauge for every job, or for none; the game shows it for 4th jobs only."
 
 [settings.Mode]

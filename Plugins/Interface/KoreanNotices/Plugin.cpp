@@ -75,7 +75,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   void (CRenderer::*target)() = &CRenderer::DrawOverlays;
   return ro::Hook(host, target, &RendererHook::DrawOverlaysDetour, g_drawOverlays, kName) &&
          (help || (ro::Hook(host, &CGameMode::InitializeState, &GameModeHook::InitializeStateDetour, g_initializeState, kName) &&
-                   ro::HookVirtual(host, "?SendMsg@CGameMode@@UAEHHHHHH@Z", &GameModeHook::SendMsgDetour, g_sendMsg, kName))) &&
+                   ro::HookVirtual<&CGameMode::SendMsg>(host, &GameModeHook::SendMsgDetour, g_sendMsg, kName))) &&
          (playTime || ro::Hook(host, &CGameMode::ProcessIncomingPackets, &GameModeHook::ProcessIncomingPacketsDetour,
                                g_processIncomingPackets, kName));
 }

@@ -196,11 +196,11 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     host->Log("%s: every setting keeps the game's look, nothing to do", kName);
     return true;
   }
-  return (!base || ro::HookVirtual(host, "??0UIBalloonText@@QAE@XZ", &BalloonHook::CtorDetour, g_balloonCtor, kName)) &&
-         (!trans || ro::HookVirtual(host, "??0UITransBalloonText@@QAE@XZ", &TransHook::CtorDetour, g_transCtor, kName)) &&
-         (!name || ro::HookVirtual(host, "??0UINameBalloonText@@QAE@XZ", &NameHook::CtorDetour, g_nameCtor, kName)) &&
+  return (!base || ro::HookNamed(host, "??0UIBalloonText@@QAE@XZ", &BalloonHook::CtorDetour, g_balloonCtor, kName)) &&
+         (!trans || ro::HookNamed(host, "??0UITransBalloonText@@QAE@XZ", &TransHook::CtorDetour, g_transCtor, kName)) &&
+         (!name || ro::HookNamed(host, "??0UINameBalloonText@@QAE@XZ", &NameHook::CtorDetour, g_nameCtor, kName)) &&
          (!vertical ||
-          ro::HookVirtual(host, "??0UIVerticalNameBalloonText@@QAE@XZ", &VerticalHook::CtorDetour, g_verticalCtor, kName)) &&
+          ro::HookNamed(host, "??0UIVerticalNameBalloonText@@QAE@XZ", &VerticalHook::CtorDetour, g_verticalCtor, kName)) &&
          (!charInfo ||
           ro::Hook(host, &UISelCharForUServerWnd::UpdateCharInfoBalloon, &SelCharHook::UpdateCharInfoBalloonDetour, g_updateCharInfo,
                    kName)) &&

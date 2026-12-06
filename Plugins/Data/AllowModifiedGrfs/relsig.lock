@@ -2,7 +2,7 @@
 # relsig-id v1-msvc14.29.30133-2bdb3db7d732
 ?VerifyBuffer@CGGHashMgr@@QAE_NPBDPBEI@Z c5695a15119e2d07
 ?VerifyPendingFiles@CGGHashMgr@@QAEXXZ 0a22d583b444a578
-# source bd94b523e203dc4b
+# source 704b0e6d1c49bda3
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CGGHashMgr@@AEXXZ@ro@@YAPAXP8CGGHashMgr@@AEXXZ@Z 93e56a5b52f24625
 @ ??$Address@P8CGGHashMgr@@AE_NPBDPBEI@Z@ro@@YAPAXP8CGGHashMgr@@AE_NPBDPBEI@Z@Z 93e56a5b52f24625

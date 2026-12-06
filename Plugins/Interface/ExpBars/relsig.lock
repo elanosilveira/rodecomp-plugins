@@ -16,7 +16,7 @@
 ?SetAlpha@CDCBitmap@@QAEXE@Z 5d2b1d992dbb1ccc
 ?SetColor@TextContext@@QAEXK@Z e45b7c81347ec533
 ?SetFont@TextContext@@QAEXHHEE@Z 4befe196abe53a37
-# source e7394b964c3639ca
+# source 3842e21af1428069
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CMapInfoMgr@@AEXXZ@ro@@YAPAXP8CMapInfoMgr@@AEXXZ@Z 93e56a5b52f24625
 @ ??$Address@P8CSession@@BEHH@Z@ro@@YAPAXP8CSession@@BEHH@Z@Z 93e56a5b52f24625
@@ -124,7 +124,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 47cee809df1e62d0
+@ _RoPlugin_Init 1f3dc5998e5d8eca
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vsnprintf_l 35357b6c05e7a4b6
 @ __vsprintf_l b21d07dc306b8679
@@ -132,7 +132,7 @@
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CMapInfoMgr@@AEXXZP8MapInfoHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CMapInfoMgr@@AEXXZP8MapInfoHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CSession@@BEHH@ZP8SessionHook@?A@@BEHH@Z@ro@@YA_NPBURoHostApi@@P8CSession@@BEHH@ZP8SessionHook@?A@@BEHH@ZAAP82@BEHH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8UIBasicInfoWnd@@AEXXZP8BasicInfoHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8BasicInfoHook@?A@@AEXXZAAP8UIBasicInfoWnd@@AEXXZ1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8UIBasicInfoWnd@@AEXXZ1??_91@$BFA@AEP8BasicInfoHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8BasicInfoHook@?A@@AEXXZAAP8UIBasicInfoWnd@@AEXXZPBD@Z 4a193483751fa81b
 @ static:??$_Copy_memmove@PAULimit@?A@@PAU12@@std@@YAPAULimit@?A@@PAU12@00@Z b935f3b100ac084b
 @ static:??$_Destroy_range@V?$allocator@ULimit@?A@@@std@@@std@@YAXPAULimit@?A@@QAU12@AAV?$allocator@ULimit@?A@@@0@@Z a1e928dac7d269cb
 @ static:??$_Emplace_back@ULimit@?A@@@?$_Uninitialized_backout_al@V?$allocator@ULimit@?A@@@std@@@std@@QAEX$$QAULimit@?A@@@Z 3d44e2911bd31f61

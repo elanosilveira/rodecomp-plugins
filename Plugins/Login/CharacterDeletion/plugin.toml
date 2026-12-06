@@ -1,6 +1,6 @@
 name = "CharacterDeletion"
 category = "Login"
-version = "1.0.0"
+version = "1.0.1"
 description = "Character deletion on the selection screen: confirm with the account e-mail on every service type, and show the wait as a countdown."
 
 [dependencies]

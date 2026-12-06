@@ -1,6 +1,6 @@
 name = "KoreanNotices"
 category = "Interface"
-version = "1.2.0"
+version = "1.2.1"
 description = "Removes the Korean hourly play-time banner and, optionally, the hourly play-time notice and the help messages printed in chat after login on Korea."
 libs = ["winmm.lib"]
 

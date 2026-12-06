@@ -110,8 +110,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
             g_monsters[0].width, g_monsters[0].height, g_monsters[1].width, g_monsters[1].height, g_monsters[2].width,
             g_monsters[2].height);
   return (!player ||
-          (ro::HookVirtual(host, "?SendMsg@CGameMode@@UAEHHHHHH@Z", &GameModeHook::SendMsgDetour, g_originalGameModeSendMsg, kName) &&
+          (ro::HookVirtual<&CGameMode::SendMsg>(host, &GameModeHook::SendMsgDetour, g_originalGameModeSendMsg, kName) &&
            ro::Hook(host, &CGameMode::UpdateBalloons, &GameModeHook::UpdateBalloons, g_originalUpdateBalloons, kName))) &&
-         (!monsters || ro::HookVirtual(host, "?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z",
-                                       &GameActorHook::SendMsgDetour, g_originalActorSendMsg, kName));
+         (!monsters || ro::HookVirtual<&CGameActor::SendMsg>(host, &GameActorHook::SendMsgDetour, g_originalActorSendMsg, kName));
 }

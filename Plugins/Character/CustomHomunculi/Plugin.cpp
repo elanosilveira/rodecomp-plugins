@@ -71,5 +71,5 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_maxId = static_cast<int>(host->SettingInt(kName, "MaxId"));
   return ro::Hook(host, &CSession::InitJobNameTable, &SessionHook::InitJobNameTable, g_initJobNameTable, kName) &&
          ro::Hook(host, &CSession::IsCompanionJob, &SessionHook::IsCompanionJob, g_isCompanionJob, kName) &&
-         ro::HookVirtual(host, "?SetSprJob@CNpc@@UAEXH@Z", &NpcHook::SetSprJobDetour, g_setSprJob, kName);
+         ro::HookVirtual<&CNpc::SetSprJob>(host, &NpcHook::SetSprJobDetour, g_setSprJob, kName);
 }

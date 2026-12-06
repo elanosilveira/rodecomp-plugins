@@ -12,7 +12,7 @@
 ?SendMsg@UICashShopWnd@@UAEHPAVUIWindow@@HHHHH@Z d3b9cc378afa2bc4
 ?Text@UIEditCtrl@@QAEPBDXZ 732e8d2572078e9d
 ?UpdateItemNames@UIItemStoreFindWnd@@QAE_NXZ 68407a693fc20348
-# source 5062ce2d5aba88b3
+# source 59e186b0e2c639da
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0ABUITEM_INFO@@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@1@ABUITEM_INFO@@@Z fac77974c6dedd26
 @ ??$?0UITEM_INFO@@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@1@$$QAUITEM_INFO@@@Z fac77974c6dedd26
@@ -219,10 +219,10 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init db9fe0be140fd99d
+@ _RoPlugin_Init d8d8407c8b352e02
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8UIItemStoreFindWnd@@AE_NV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8FindWndHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8UIItemStoreFindWnd@@AE_NV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8FindWndHook@?A@@AE_N1@ZAAP82@AE_N1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8UICashShopWnd@@AEHPAVUIWindow@@HHHHH@ZP8CashShopHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8CashShopHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UICashShopWnd@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8UICashShopWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8CashShopHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8CashShopHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UICashShopWnd@@AEH1HHHHH@ZPBD@Z 510188077f3aa733
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?FilterByNameDetour@FindWndHook@?A@@QAE_NV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z a2bc011c6c1a26e5
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7

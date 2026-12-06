@@ -12,7 +12,7 @@
 ?SendMsg@UINewSelectCharWnd@@UAEHPAVUIWindow@@HHHHH@Z a566029129c69f9d
 ?SetBitmap@UIBitmapButton@@QAE_NPBDHE@Z 4a03e8b4eedfd93a
 ?SetSize@UIWindow@@QAEXHH@Z 70127c9b5401140a
-# source 594896a66085a020
+# source 7e597c47f8257d50
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0V?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@$$QAV?$allocator@D@1@@Z 489ac091883789ae
 @ ??$?HDU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@ABV10@QBD@Z 888c97e0f953df7b
@@ -140,13 +140,13 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init cad9515f008c30d2
+@ _RoPlugin_Init 230a27f482bed72b
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CGameMode@@AEXPBE@ZP8GameModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXPBE@ZP8GameModeHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8CGameMode@@AEHHHHHH@ZP8GameModeHook@?A@@AEHHHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8GameModeHook@?A@@AEHHHHHH@ZAAP8CGameMode@@AEHHHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UILoginWnd@@AEHPAVUIWindow@@HHHHH@ZP8LoginHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8LoginHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UILoginWnd@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UINewSelectCharWnd@@AEHPAVUIWindow@@HHHHH@ZP8SelectCharHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8SelectCharHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UINewSelectCharWnd@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UISelectServerWnd@@AEXHH@ZP8SelectServerHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8SelectServerHook@?A@@AEXHH@ZAAP8UISelectServerWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CGameMode@@AEHHHHHH@Z1??_91@$BBI@AEP8GameModeHook@?A@@AEHHHHHH@Z@ro@@YA_NPBURoHostApi@@P8GameModeHook@?A@@AEHHHHHH@ZAAP8CGameMode@@AEHHHHHH@ZPBD@Z dc55e8a572490cec
+@ static:??$HookVirtual@$MP8UILoginWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8LoginHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8LoginHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UILoginWnd@@AEH1HHHHH@ZPBD@Z b12273072509c43d
+@ static:??$HookVirtual@$MP8UINewSelectCharWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8SelectCharHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8SelectCharHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UINewSelectCharWnd@@AEH1HHHHH@ZPBD@Z 7bea2540e5180419
+@ static:??$HookVirtual@$MP8UISelectServerWnd@@AEXHH@Z1??_91@$BDM@AEP8SelectServerHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8SelectServerHook@?A@@AEXHH@ZAAP8UISelectServerWnd@@AEXHH@ZPBD@Z 0d6503ec060033b0
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?OnCreateDetour@SelectServerHook@?A@@QAEXHH@Z 27ca3ad9b6e80ab4

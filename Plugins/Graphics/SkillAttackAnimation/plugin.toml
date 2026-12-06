@@ -1,6 +1,6 @@
 name = "SkillAttackAnimation"
 category = "Graphics"
-version = "1.0.1"
+version = "1.0.2"
 description = "Gives Sonic Blow and/or Arrow Vulcan back the attacker's attack animation on each hit, the way Chain Crush Combo still plays it."
 
 [settings.SonicBlow]

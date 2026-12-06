@@ -112,7 +112,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
 
   bool ok = true;
   if (host->SettingBool(kName, "AuraSprites")) {
-    ok = ok && ro::HookVirtual(host, "?Open@CLevel99Effect@@UAEXXZ", &Level99Hook::OpenDetour, g_open, kName);
+    ok = ok && ro::HookVirtual<&CLevel99Effect::Open>(host, &Level99Hook::OpenDetour, g_open, kName);
   }
   if (!g_limits.empty()) {
     ok = ok && ro::Hook(host, &CGameActor::UpdateMaxLevelAura, &ActorHook::UpdateMaxLevelAura, g_updateMaxLevelAura, kName);

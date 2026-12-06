@@ -110,11 +110,11 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_whisper = Color(host, "WhisperColor", "WhisperAlpha");
   const bool keepFocus = host->SettingBool(kName, "KeepFocus");
   return (g_main == kDefault ||
-          ro::HookVirtual(host, "?DrawTransBox@UINewChatWnd@@UAEXXZ", &ChatWindowStyleMainHook::DrawTransBoxDetour, g_mainDraw, kName)) &&
+          ro::HookVirtual<&UINewChatWnd::DrawTransBox>(host, &ChatWindowStyleMainHook::DrawTransBoxDetour, g_mainDraw, kName)) &&
          (g_detached == kDefault ||
-          ro::HookVirtual(host, "?DrawTransBox@UISubChatHisWnd@@UAEXXZ", &DetachedHook::DrawTransBoxDetour, g_detachedDraw, kName)) &&
+          ro::HookVirtual<&UISubChatHisWnd::DrawTransBox>(host, &DetachedHook::DrawTransBoxDetour, g_detachedDraw, kName)) &&
          (g_whisper == kDefault ||
-          ro::HookVirtual(host, "?DrawTransBox@UIWhisperWnd@@UAEXXZ", &WhisperHook::DrawTransBoxDetour, g_whisperDraw, kName)) &&
+          ro::HookVirtual<&UIWhisperWnd::DrawTransBox>(host, &WhisperHook::DrawTransBoxDetour, g_whisperDraw, kName)) &&
          (!keepFocus || (ro::Hook(host, &CGameMode::ProcessInput, &GameModeHook::ProcessInputDetour, g_processInput, kName) &&
                          ro::Hook(host, &UIWindowMgr::SetFocus, &WindowMgrHook::SetFocusDetour, g_setFocus, kName)));
 }

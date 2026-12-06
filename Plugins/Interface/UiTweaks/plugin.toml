@@ -1,6 +1,6 @@
 name = "UiTweaks"
 category = "Interface"
-version = "1.6.0"
+version = "1.6.1"
 description = "Adjusts small UI rules: RoDEx tax per item, guild exp donation limit, adventurer agency level range, English hotkey arrows and identified MVP drop names, a blank guild last login for members never seen, Esc closing the NPC cutin, AltGr characters in chat and a higher vending price limit."
 libs = ["user32.lib"]
 

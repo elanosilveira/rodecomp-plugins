@@ -1,6 +1,6 @@
 name = "ShortcutWindow"
 category = "Interface"
-version = "1.2.0"
+version = "1.2.1"
 description = "Shortcut bar tweaks: restore the saved bar after loading, accept every item type, hide the item bar open/close buttons, change the slot highlight colour and repeat shortcuts while a key is held."
 
 [settings.RestoreAfterLoad]

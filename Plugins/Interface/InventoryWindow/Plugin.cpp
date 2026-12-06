@@ -134,7 +134,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_maxHeight = static_cast<int>(host->SettingInt(kName, "MaxHeight"));
   g_expandLimit = static_cast<int>(host->SettingInt(kName, "ExpandLimit"));
   return ((g_maxWidth == 320 && g_maxHeight == 240) ||
-          ro::HookVirtual(host, "?SendMsg@UIItemWnd@@UAEHPAVUIWindow@@HHHHH@Z", &ItemWndHook::SendMsgDetour, g_sendMsg, kName)) &&
+          ro::HookVirtual<&UIItemWnd::SendMsg>(host, &ItemWndHook::SendMsgDetour, g_sendMsg, kName)) &&
          (g_expandLimit == 100 ||
           (ro::Hook(host, &CGameMode::ReceiveExtraInventorySlots, &GameModeHook::ReceiveSlotsDetour, g_receiveSlots, kName) &&
            ro::Hook(host, &CLoginMode::PollNetworkStatus, &LoginModeHook::PollNetworkStatusDetour, g_pollNetworkStatus, kName) &&

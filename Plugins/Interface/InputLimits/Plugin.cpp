@@ -204,14 +204,14 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   }
   return ((!login && !g_characterName) ||
           ro::Hook(host, &UIEditCtrl::Length, &EditHook::LengthDetour, g_length, kName)) &&
-         (!login || ro::HookVirtual(host, "?SendMsg@UILoginWnd@@UAEHPAVUIWindow@@HHHHH@Z", &LoginHook::SendMsgDetour,
+         (!login || ro::HookVirtual<&UILoginWnd::SendMsg>(host, &LoginHook::SendMsgDetour,
                                     g_loginSendMsg, kName)) &&
          (!g_characterName ||
-          (ro::HookVirtual(host, "?SendMsg@UINewMakeCharWnd@@UAEHPAVUIWindow@@HHHHH@Z", &MakeCharHook::SendMsgDetour,
+          (ro::HookVirtual<&UINewMakeCharWnd::SendMsg>(host, &MakeCharHook::SendMsgDetour,
                            g_makeCharSendMsg, kName) &&
-           ro::HookVirtual(host, "?SendMsg@UIChangeNameWnd@@UAEHPAVUIWindow@@HHHHH@Z", &ChangeNameHook::SendMsgDetour,
+           ro::HookVirtual<&UIChangeNameWnd::SendMsg>(host, &ChangeNameHook::SendMsgDetour,
                            g_changeNameSendMsg, kName))) &&
-         (!g_guildNameSpaces || ro::HookVirtual(host, "?SendMsg@CGameMode@@UAEHHHHHH@Z", &GameModeHook::SendMsgDetour,
+         (!g_guildNameSpaces || ro::HookVirtual<&CGameMode::SendMsg>(host, &GameModeHook::SendMsgDetour,
                                                 g_gameModeSendMsg, kName)) &&
          (!nonAscii || ro::Hook(host, &CSession::ValidateCharacterName, &SessionHook::ValidateCharacterNameDetour,
                                 g_validateCharacterName, kName));

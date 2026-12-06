@@ -1,6 +1,6 @@
 name = "NpcDialogLayout"
 category = "Interface"
-version = "1.2.0"
+version = "1.2.1"
 description = "Centres the NPC dialog, keeps the NPC choice menu attached just below it (moving both together when either is dragged) and lets the dialog text scroll while a choice menu is shown, and keeps their saved positions."
 
 [settings.CenterDialog]

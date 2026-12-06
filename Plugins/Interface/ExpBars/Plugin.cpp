@@ -235,6 +235,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   return (g_limits.empty() ||
           (ro::Hook(host, &CSession::GetMaxBaseLevel, &SessionHook::GetMaxBaseLevelDetour, g_getMaxBaseLevel, kName) &&
            ro::Hook(host, &CSession::GetMaxJobLevel, &SessionHook::GetMaxJobLevelDetour, g_getMaxJobLevel, kName))) &&
-         (!numbers || ro::HookVirtual(host, "?Paint@UIBasicInfoWnd@@UAEXXZ", &BasicInfoHook::PaintDetour, g_paint, kName)) &&
+         (!numbers || ro::HookVirtual<&UIBasicInfoWnd::Paint>(host, &BasicInfoHook::PaintDetour, g_paint, kName)) &&
          (!bottom || ro::Hook(host, &CMapInfoMgr::DrawMapName, &MapInfoHook::DrawMapNameDetour, g_drawMapName, kName));
 }

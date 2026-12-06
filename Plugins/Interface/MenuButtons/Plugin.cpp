@@ -241,8 +241,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     host->Log("%s: Battleground and Booking are off and Hide and Custom are empty, nothing to do", kName);
     return true;
   }
-  return ro::HookVirtual(host, "?OnCreate@UIMenuIconWnd@@UAEXHH@Z", &MenuHook::OnCreateDetour, g_onCreate, kName) &&
+  return ro::HookVirtual<&UIMenuIconWnd::OnCreate>(host, &MenuHook::OnCreateDetour, g_onCreate, kName) &&
          ((!g_battle && !g_booking && g_custom.empty()) ||
-          ro::HookVirtual(host, "?SendMsg@UIMenuIconWnd@@UAEHPAVUIWindow@@HHHHH@Z", &MenuHook::SendMsgDetour, g_sendMsg,
+          ro::HookVirtual<&UIMenuIconWnd::SendMsg>(host, &MenuHook::SendMsgDetour, g_sendMsg,
                           kName));
 }

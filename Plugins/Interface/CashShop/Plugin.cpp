@@ -243,11 +243,11 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   }
   return (!moveIcon ||
           ro::Hook(host, &UIWindowMgr::EnsureWindow, &WindowMgrHook::EnsureWindowDetour, g_ensureWindow, kName)) &&
-         (!zero || ro::HookVirtual(host, "?Paint@UICashShopWnd@@UAEXXZ", &CashShopHook::PaintDetour, g_paint, kName)) &&
+         (!zero || ro::HookVirtual<&UICashShopWnd::Paint>(host, &CashShopHook::PaintDetour, g_paint, kName)) &&
          (!previewShop || ro::Hook(host, &CGameMode::ReceiveTypedItemList, &GameModeHook::ReceiveTypedItemListDetour,
                                    g_receiveTypedItemList, kName)) &&
          (!previewTrader || ro::Hook(host, &CGameMode::ReceivePendingItem1718List,
                                      &GameModeHook::ReceivePendingItem1718ListDetour, g_receivePendingItem1718List, kName)) &&
-         (!buyLimit || ro::HookVirtual(host, "?SendMsg@UICashShopWnd_Cart@@UAEHPAVUIWindow@@HHHHH@Z", &CartHook::SendMsgDetour,
+         (!buyLimit || ro::HookVirtual<&UICashShopWnd_Cart::SendMsg>(host, &CartHook::SendMsgDetour,
                                        g_cartSendMsg, kName));
 }

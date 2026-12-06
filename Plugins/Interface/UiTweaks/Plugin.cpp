@@ -538,16 +538,16 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   const bool emoteCoin = g_emoteCoin > 0 && g_emoteCoin != ITEMID_NYANGVINE_FRUIT;
 
   return (g_rodexTax == kClientRodexTax ||
-          ro::HookVirtual<void (UIRodexComposeWnd::*)()>(host, "?Paint@UIRodexComposeWnd@@UAEXXZ", &RodexHook::PaintDetour, g_rodexPaint, kName)) &&
+          ro::HookVirtual<&UIRodexComposeWnd::Paint>(host, &RodexHook::PaintDetour, g_rodexPaint, kName)) &&
          (g_guildExpLimit == kClientGuildExpLimit ||
-          ro::HookVirtual(host, "?SendMsg@UIGuildPositionManageWnd@@UAEHPAVUIWindow@@HHHHH@Z", &GuildPositionHook::SendMsgDetour, g_guildSendMsg, kName)) &&
+          ro::HookVirtual<&UIGuildPositionManageWnd::SendMsg>(host, &GuildPositionHook::SendMsgDetour, g_guildSendMsg, kName)) &&
          (!agency ||
-          (ro::HookVirtual(host, "?OnCreate@UIRegisterPartyWnd@@UAEXHH@Z", &RegisterPartyHook::OnCreateDetour, g_registerOnCreate, kName) &&
-           ro::HookVirtual(host, "?NormalizeLevels@UIRegisterPartyWnd@@AAEXXZ", &RegisterPartyHook::NormalizeLevelsDetour, g_normalizeLevels, kName) &&
-           ro::HookVirtual(host, "?OnCreate@UIAdvenPartyBoardWnd@@UAEXHH@Z", &PartyBoardHook::OnCreateDetour, g_boardOnCreate, kName) &&
-           ro::HookVirtual(host, "?SendMsg@UIAdvenPartyBoardWnd@@UAEHPAVUIWindow@@HHHHH@Z", &PartyBoardHook::SendMsgDetour, g_boardSendMsg, kName))) &&
+          (ro::HookVirtual<&UIRegisterPartyWnd::OnCreate>(host, &RegisterPartyHook::OnCreateDetour, g_registerOnCreate, kName) &&
+           ro::Hook(host, &UIRegisterPartyWnd::NormalizeLevels, &RegisterPartyHook::NormalizeLevelsDetour, g_normalizeLevels, kName) &&
+           ro::HookVirtual<&UIAdvenPartyBoardWnd::OnCreate>(host, &PartyBoardHook::OnCreateDetour, g_boardOnCreate, kName) &&
+           ro::HookVirtual<&UIAdvenPartyBoardWnd::SendMsg>(host, &PartyBoardHook::SendMsgDetour, g_boardSendMsg, kName))) &&
          (!arrows ||
-          ro::HookVirtual(host, "?OnCreate@UIHotkeyGuideWnd@@UAEXHH@Z", &HotkeyGuideHook::OnCreateDetour, g_hotkeyOnCreate, kName)) &&
+          ro::HookVirtual<&UIHotkeyGuideWnd::OnCreate>(host, &HotkeyGuideHook::OnCreateDetour, g_hotkeyOnCreate, kName)) &&
          ((!g_mvp && !zeroDate) || ro::Hook(host, &LookupMessage, &LookupMessageDetour, g_lookupMessage, kName)) &&
          (!g_mvp || ro::Hook(host, &ITEM_INFO::DisplayName, &ItemInfoHook::DisplayNameDetour, g_displayName, kName)) &&
          (!zeroDate || ro::Hook(host, GuildMemberHook::Target(), &GuildMemberHook::DrawMemberDetour, g_drawMember, kName)) &&
@@ -556,15 +556,15 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
           (ro::Hook(host, &UIWindowMgr::ProcessKeyDown, &WindowMgrHook::ProcessKeyDownDetour, g_processKeyDown, kName) &&
            ro::Hook(host, &UIWindowMgr::ProcessShortcutKey, &WindowMgrHook::ProcessShortcutKeyDetour, g_processShortcutKey, kName))) &&
          (!vending ||
-          (ro::HookVirtual(host, "?OnProcess@UIMerchantShopMakeWnd@@UAEXXZ", &ShopHook::OnProcessDetour, g_shopOnProcess, kName) &&
+          (ro::HookVirtual<&UIMerchantShopMakeWnd::OnProcess>(host, &ShopHook::OnProcessDetour, g_shopOnProcess, kName) &&
            ro::Hook(host, &UIMerchantShopMakeWnd::CommitPrice, &ShopHook::CommitPriceDetour, g_commitPrice, kName) &&
            ro::Hook(host, &UIMerchantShopMakeWnd::PrintSellList, &ShopHook::PrintSellListDetour, g_printSellList, kName))) &&
          (!plainBrackets ||
-          ro::HookVirtual(host, "?SetName@UINameBalloonText@@UAEXABVCActorNameCard@@_NE@Z", &NameBalloonHook::SetNameDetour,
+          ro::HookVirtual<&UINameBalloonText::SetName>(host, &NameBalloonHook::SetNameDetour,
                           g_setName, kName)) &&
          (!skillShout ||
-          (ro::HookVirtual(host, "?SendMsg@CGameMode@@UAEHHHHHH@Z", &SkillShoutModeHook::SendMsgDetour, g_modeSendMsg, kName) &&
-           ro::HookVirtual(host, "?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z", &SkillShoutActorHook::SendMsgDetour,
+          (ro::HookVirtual<&CGameMode::SendMsg>(host, &SkillShoutModeHook::SendMsgDetour, g_modeSendMsg, kName) &&
+           ro::HookVirtual<&CGameActor::SendMsg>(host, &SkillShoutActorHook::SendMsgDetour,
                            g_actorSendMsg, kName))) &&
          (!emoteCoin || ro::Hook(host, &CCashEmotionMgr::Initialize, &InitializeEmotionsDetour, g_initializeEmotions, kName));
 }

@@ -17,7 +17,7 @@
 ?ShowWindowById@UIWindowMgr@@QAE_NHH@Z 221552517928da69
 ?TranslateHotkey@UIWindowMgr@@QAEHHH@Z 863e3e736d5d8dbf
 ?isNull@Value@Json@@QBE_NXZ 4e9c5e4ec17eae03
-# source bdae42787e45cb4e
+# source bfa5c56cbe59ea8c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CCharacterLinkedUserDataMgr@@AEXAAVValue@Json@@@Z@ro@@YAPAXP8CCharacterLinkedUserDataMgr@@AEXAAVValue@Json@@@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CSession@@BE?AUITEM_INFO@@I@Z@ro@@YAPAXP8CSession@@BE?AUITEM_INFO@@I@Z@Z 93e56a5b52f24625
@@ -137,18 +137,18 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 703e8ec61b0387af
+@ _RoPlugin_Init bd766b38e935739a
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CCharacterLinkedUserDataMgr@@AEXAAVValue@Json@@@ZP8UserDataHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CCharacterLinkedUserDataMgr@@AEXAAVValue@Json@@@ZP8UserDataHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CSession@@BE?AUITEM_INFO@@I@ZP8SessionHook@?A@@BE?AU2@I@Z@ro@@YA_NPBURoHostApi@@P8CSession@@BE?AUITEM_INFO@@I@ZP8SessionHook@?A@@BE?AU3@I@ZAAP82@BE?AU3@I@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CSkinMgr@@AEIABUSkinPaletteCell@@_N@ZP8SkinHook@?A@@AEI01@Z@ro@@YA_NPBURoHostApi@@P8CSkinMgr@@AEIABUSkinPaletteCell@@_N@ZP8SkinHook@?A@@AEI12@ZAAP82@AEI12@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8UIWindowMgr@@AE_NHHH@ZP8KeyHook@?A@@AE_NHHH@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AE_NHHH@ZP8KeyHook@?A@@AE_NHHH@ZAAP82@AE_NHHH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8UIQuickSlotWnd@@AEXHHH@ZP8QuickSlotHook@?A@@AEXHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8QuickSlotHook@?A@@AEXHHH@ZAAP8UIQuickSlotWnd@@AEXHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIQuickSlotWnd@@AEXXZP8QuickSlotPaintHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8QuickSlotPaintHook@?A@@AEXXZAAP8UIQuickSlotWnd@@AEXXZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIShortCutWnd@@AEHPAVUIWindow@@HHHHH@ZP8ShortcutHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8ShortcutHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIShortCutWnd@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIShortCutWnd@@AEXHH@ZP8ShortcutHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8ShortcutHook@?A@@AEXHH@ZAAP8UIShortCutWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIShortCutWnd@@AEXHHH@ZP8ShortcutHook@?A@@AEXHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8ShortcutHook@?A@@AEXHHH@ZAAP8UIShortCutWnd@@AEXHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIShortCutWnd@@AEXXZP8ShortcutPaintHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8ShortcutPaintHook@?A@@AEXXZAAP8UIShortCutWnd@@AEXXZ1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8UIQuickSlotWnd@@AEXHHH@Z1??_91@$BCI@AEP8QuickSlotHook@?A@@AEXHHH@Z@ro@@YA_NPBURoHostApi@@P8QuickSlotHook@?A@@AEXHHH@ZAAP8UIQuickSlotWnd@@AEXHHH@ZPBD@Z 8f4147422a31f57d
+@ static:??$HookVirtual@$MP8UIQuickSlotWnd@@AEXXZ1??_91@$BFA@AEP8QuickSlotPaintHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8QuickSlotPaintHook@?A@@AEXXZAAP8UIQuickSlotWnd@@AEXXZPBD@Z 8737e6763f941fed
+@ static:??$HookVirtual@$MP8UIShortCutWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8ShortcutHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8ShortcutHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIShortCutWnd@@AEH1HHHHH@ZPBD@Z 493e667bf44f4174
+@ static:??$HookVirtual@$MP8UIShortCutWnd@@AEXHH@Z1??_91@$BDM@AEP8ShortcutHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8ShortcutHook@?A@@AEXHH@ZAAP8UIShortCutWnd@@AEXHH@ZPBD@Z 1d6694cd36869b9b
+@ static:??$HookVirtual@$MP8UIShortCutWnd@@AEXHHH@Z1??_91@$BCI@AEP8ShortcutHook@?A@@AEXHHH@Z@ro@@YA_NPBURoHostApi@@P8ShortcutHook@?A@@AEXHHH@ZAAP8UIShortCutWnd@@AEXHHH@ZPBD@Z c28a16a71af46bd2
+@ static:??$HookVirtual@$MP8UIShortCutWnd@@AEXXZ1??_91@$BFA@AEP8ShortcutPaintHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ShortcutPaintHook@?A@@AEXXZAAP8UIShortCutWnd@@AEXXZPBD@Z 5b2bd45be94eba25
 @ static:??0PaintScope@?A@@QAE@XZ 0933b98c059d9e1f
 @ static:??1PaintScope@?A@@QAE@XZ 3ffcb4b4c131e8cf
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0

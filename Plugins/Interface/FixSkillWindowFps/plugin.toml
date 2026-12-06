@@ -1,5 +1,5 @@
 name = "FixSkillWindowFps"
 category = "Interface"
-version = "1.1.0"
+version = "1.1.1"
 description = "Stops the skill (Alt+S) and equipment (Alt+Q) windows from repainting themselves on every frame: only the character in them is redrawn on its own, the rest only when something in the window changes."
 libs = ["winmm.lib"]

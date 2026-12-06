@@ -1,6 +1,6 @@
 name = "ThirdPerson"
 category = "Camera"
-version = "1.0.0"
+version = "1.0.1"
 description = "A third-person camera behind your character, as in most 3D online games: hold the right mouse button to turn the camera, walk with the keys in the W A S D position (Z Q S D on AZERTY), mouse wheel to zoom. Clicking works as usual."
 conflicts = ["CamAngle", "Zoom", "FreeIndoorCamera"]
 libs = ["user32.lib"]

@@ -1,6 +1,6 @@
 name = "WindowButtons"
 category = "Interface"
-version = "1.2.0"
+version = "1.2.1"
 description = "Party, equipment and status window tweaks: party size shown, no Adventurer Agency, swap, title tab or attribute button in the equipment window, and a disabled or hidden trait status button."
 
 [dependencies]

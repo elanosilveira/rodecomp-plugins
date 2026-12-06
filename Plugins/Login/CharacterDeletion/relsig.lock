@@ -4,7 +4,7 @@
 ?Paint@UIEmailAddressWnd@@UAEXXZ 21ae93cd48d33a7d
 ?Paint@UISlotBmpButton@@UAEXXZ c774b816d064cc9b
 ?ToSqlTimestamp@Timestamp@@QAE?AUtagTIMESTAMP_STRUCT@@XZ e3ec0e8153fa820f
-# source 7f98be54b6fa46dc
+# source df0d15fa9ae883d9
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CLoginMode@@AEXH@Z@ro@@YAPAXP8CLoginMode@@AEXH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8Timestamp@@AE?AUtagTIMESTAMP_STRUCT@@XZ@ro@@YAPAXP8Timestamp@@AE?AUtagTIMESTAMP_STRUCT@@XZ@Z 93e56a5b52f24625
@@ -111,12 +111,12 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 5774590669baf6e7
+@ _RoPlugin_Init b680a6c7278f1ec8
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8Timestamp@@AE?AUtagTIMESTAMP_STRUCT@@XZP8TimestampHook@?A@@AE?AU2@XZ@ro@@YA_NPBURoHostApi@@P8Timestamp@@AE?AUtagTIMESTAMP_STRUCT@@XZP8TimestampHook@?A@@AE?AU3@XZAAP82@AE?AU3@XZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8CLoginMode@@AEXH@ZP8LoginModeHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@PBDP8LoginModeHook@?A@@AEXH@ZAAP8CLoginMode@@AEXH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIEmailAddressWnd@@AEXXZP8EmailHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8EmailHook@?A@@AEXXZAAP8UIEmailAddressWnd@@AEXXZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UISlotBmpButton@@AEXXZP8SlotHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8SlotHook@?A@@AEXXZAAP8UISlotBmpButton@@AEXXZ1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CLoginMode@@AEXH@Z1??_91@$BBM@AEP8LoginModeHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@P8LoginModeHook@?A@@AEXH@ZAAP8CLoginMode@@AEXH@ZPBD@Z 2b4d7484fa22182a
+@ static:??$HookVirtual@$MP8UIEmailAddressWnd@@AEXXZ1??_91@$BFA@AEP8EmailHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8EmailHook@?A@@AEXXZAAP8UIEmailAddressWnd@@AEXXZPBD@Z a53bfca95fdd6ab8
+@ static:??$HookVirtual@$MP8UISlotBmpButton@@AEXXZ1??_91@$BFA@AEP8SlotHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8SlotHook@?A@@AEXXZAAP8UISlotBmpButton@@AEXXZPBD@Z 05d30d7bb6080aea
 @ static:??0ServiceTypeScope@?A@@QAE@XZ a835b31165250d32
 @ static:??1ServiceTypeScope@?A@@QAE@XZ 5fcad2c2c97a9a5e
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0

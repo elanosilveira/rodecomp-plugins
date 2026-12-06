@@ -9,7 +9,7 @@
 ?RefreshLayout@UIBasicInfoWnd@@QAEXXZ bee9d39406c80634
 ?SendMsg@CGameMode@@UAEHHHHHH@Z 6d7ead8e1bb58fe9
 ?SetHeight@UIBasicInfoWnd@@QAEXH@Z 80d48ee65c09a230
-# source 5f0f08b6991d33b9
+# source 0ab030f124d4a178
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8BasicInfoWndInfo@@AEHXZ@ro@@YAPAXP8BasicInfoWndInfo@@AEHXZ@Z 93e56a5b52f24625
 @ ??$Address@P8CGameMode@@AEHHHHHH@Z@ro@@YAPAXP8CGameMode@@AEHHHHHH@Z@Z 93e56a5b52f24625
@@ -119,7 +119,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init cfb5b96e7953e3c3
+@ _RoPlugin_Init 5a12215b98361aca
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8BasicInfoWndInfo@@AEHXZP8InfoHook@?A@@AEHXZ@ro@@YA_NPBURoHostApi@@P8BasicInfoWndInfo@@AEHXZP8InfoHook@?A@@AEHXZAAP82@AEHXZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CSession@@BEHH@ZP8SessionHook@?A@@BEHH@Z@ro@@YA_NPBURoHostApi@@P8CSession@@BEHH@ZP8SessionHook@?A@@BEHH@ZAAP82@BEHH@ZPBD@Z bf1e15ab2fb76d08
@@ -127,8 +127,8 @@
 @ static:??$Hook@P8UIBasicInfoWnd@@AEXH@ZP8BasicInfoHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@P8UIBasicInfoWnd@@AEXH@ZP8BasicInfoHook@?A@@AEXH@ZAAP82@AEXH@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8UIBasicInfoWnd@@AEXXZP8BasicInfoHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8UIBasicInfoWnd@@AEXXZP8BasicInfoHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8UIWindowMgr@@AEPAVUIWindow@@H@ZP8WindowMgrHook@?A@@AEPAV2@H@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AEPAVUIWindow@@H@ZP8WindowMgrHook@?A@@AEPAV3@H@ZAAP82@AEPAV3@H@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8CGameMode@@AEHHHHHH@ZP8GameModeHook@?A@@AEHHHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8GameModeHook@?A@@AEHHHHHH@ZAAP8CGameMode@@AEHHHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIBasicInfoWnd@@AEXXZP8BasicInfoHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8BasicInfoHook@?A@@AEXXZAAP8UIBasicInfoWnd@@AEXXZ1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CGameMode@@AEHHHHHH@Z1??_91@$BBI@AEP8GameModeHook@?A@@AEHHHHHH@Z@ro@@YA_NPBURoHostApi@@P8GameModeHook@?A@@AEHHHHHH@ZAAP8CGameMode@@AEHHHHHH@ZPBD@Z dc55e8a572490cec
+@ static:??$HookVirtual@$MP8UIBasicInfoWnd@@AEXXZ1??_91@$BFA@AEP8BasicInfoHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8BasicInfoHook@?A@@AEXXZAAP8UIBasicInfoWnd@@AEXXZPBD@Z 4a193483751fa81b
 @ static:??0Force@?A@@QAE@XZ 2d1789eee11607cf
 @ static:??0Suspend@?A@@QAE@XZ eb25bc7d8b0dc655
 @ static:??1Force@?A@@QAE@XZ 32acd6b6b754283d

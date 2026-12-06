@@ -453,13 +453,11 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   }
   return (!(g_center || g_hideBackdrop) ||
           ro::Hook(host, &UIWindowMgr::EnsureWindow, &WindowMgrHook::EnsureWindowDetour, g_ensureWindow, kName)) &&
-         (!onCreate || ro::HookVirtual(host, "?OnCreate@UINewMakeCharWnd@@UAEXHH@Z", &MakeCharHook::OnCreateDetour,
+         (!onCreate || ro::HookVirtual<&UINewMakeCharWnd::OnCreate>(host, &MakeCharHook::OnCreateDetour,
                                        g_onCreate, kName)) &&
-         (!sendMsg || ro::HookVirtual(host, "?SendMsg@UINewMakeCharWnd@@UAEHPAVUIWindow@@HHHHH@Z",
-                                      &MakeCharHook::SendMsgDetour, g_sendMsg, kName)) &&
-         (!g_styleHook || ro::HookVirtual(host, "?SendMsg@UIHairStyleButton@@UAEHPAVUIWindow@@HHHHH@Z",
-                                          &HairButtonHook::SendMsgDetour, g_buttonSendMsg, kName)) &&
-         (!secondJob || ro::HookVirtual(host, "?Paint@UIDescriptRace@@UAEXXZ", &RaceHook::PaintDetour, g_racePaint, kName)) &&
-         (g_jobId < 0 || ro::HookVirtual(host, "?OnChangeState@CLoginMode@@UAEXH@Z", &LoginModeHook::OnChangeStateDetour,
+         (!sendMsg || ro::HookVirtual<&UINewMakeCharWnd::SendMsg>(host, &MakeCharHook::SendMsgDetour, g_sendMsg, kName)) &&
+         (!g_styleHook || ro::HookVirtual<&UIHairStyleButton::SendMsg>(host, &HairButtonHook::SendMsgDetour, g_buttonSendMsg, kName)) &&
+         (!secondJob || ro::HookVirtual<&UIDescriptRace::Paint>(host, &RaceHook::PaintDetour, g_racePaint, kName)) &&
+         (g_jobId < 0 || ro::HookVirtual<&CLoginMode::OnChangeState>(host, &LoginModeHook::OnChangeStateDetour,
                                          g_onChangeState, kName));
 }

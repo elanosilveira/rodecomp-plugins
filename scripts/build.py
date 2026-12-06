@@ -30,8 +30,9 @@ installed plugins/<Name>.toml: each user `value` still valid under the new decla
 dropped and printed; a leftover <Name>.plugin of the old format is deleted.
 
 Change detection: each plugin has a committed Plugins/<Category>/<Name>/relsig.lock (scripts/relsig.py) with the relsig
-of every exe function it uses (the exe symbols its objects reference, plus the decorated names its sources pass as
-string literals to ro::HookVirtual / Resolve / GetProcAddress), and the relsig of every function the plugin itself
+of every exe function it uses (the exe symbols its objects reference, the functions its ro::HookVirtual<&C::F>
+calls resolve to through C's vtable, plus the decorated names its sources pass as string literals to ro::HookNamed /
+Resolve / GetProcAddress), and the relsig of every function the plugin itself
 compiles with a hash of its sources. Each build prints a warning per exe function changed or gone since the lock
 (functions the plugin starts or stops using are only noted), and per own function that compiles differently while
 its sources are unchanged, i.e. a rodecomp header changed under it. Then it rewrites the lock, so git shows the change.
@@ -53,6 +54,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -98,6 +100,53 @@ def object_symbols(tc, objects):
         elif name.startswith("??_9"):
             thunks.add(line.split("| ", 1)[1])
     return undefined, thunks
+
+
+# The symbol ro::VirtualTarget<&Class::Virtual>::target, whose template argument MSVC writes as the member pointer
+# (`$MP8<class>@@<signature>`) to the vcall thunk `??_9<back-references>@$B<vtable byte offset>A<convention>`.
+VIRTUAL_TARGET = "?target@?$VirtualTarget@"
+VIRTUAL_MEMBER = re.compile(r"^\?target@\?\$VirtualTarget@\$MP8(.+?@@).*1\?\?_9\d+@\$B(\d|[A-P]+@)A[A-Z]@ro@@2DB$")
+
+
+def mangled_number(text: str) -> int:
+    """An MSVC encoded number: a digit d is d + 1, otherwise hex digits A-P (0-15) closed by `@`."""
+    if text[0].isdigit():
+        return int(text) + 1
+    return int("".join("0123456789ABCDEF"["ABCDEFGHIJKLMNOP".index(c)] for c in text.rstrip("@")), 16)
+
+
+class VirtualResolver:
+    """Finds the exe function ro::HookVirtual<&Class::Virtual> designates: the entry of Class's vtable (`??_7Class@@6B@`
+    in the plugin exe's map) at the vcall thunk's offset, read from the patched exe."""
+
+    def __init__(self, exe: Path, exe_relsigs: dict):
+        self.vtables = {}
+        functions = {}
+        for text in exe.with_suffix(".map").read_text(encoding="utf-8", errors="replace").splitlines():
+            parts = text.split()
+            if len(parts) < 4 or ":" not in parts[0] or ":" in parts[2]:
+                continue
+            if parts[1].startswith("??_7") and parts[1].endswith("@@6B@"):
+                self.vtables[parts[1][4:-3]] = int(parts[2], 16)
+            elif len(parts) > 3 and parts[3] == "f":
+                functions.setdefault(int(parts[2], 16), []).append(parts[1])
+        # A function has several names when /OPT:ICF folded it or it has an access alias: the one with a relsig.
+        self.functions = {va: next((n for n in names if n in exe_relsigs), names[0]) for va, names in functions.items()}
+        self.pe = postprocess.pefile.PE(str(exe), fast_load=True)
+        self.base = self.pe.OPTIONAL_HEADER.ImageBase
+
+    def resolve(self, symbol: str):
+        """(VA, linker symbol of the function) for a VirtualTarget symbol, or an error text."""
+        match = VIRTUAL_MEMBER.match(symbol)
+        if not match:
+            return f"{symbol}: not a virtual function of a single-inheritance class (use ro::Hook)"
+        owner, offset = match[1], mangled_number(match[2])
+        if owner not in self.vtables:
+            return f"{symbol}: no vtable ??_7{owner}6B@ in the exe"
+        va = self.pe.get_dword_at_rva(self.vtables[owner] + offset - self.base)
+        if va not in self.functions:
+            return f"{symbol}: vtable ??_7{owner}6B@ + {offset} holds {va:08x}, not an exe function"
+        return va, self.functions[va]
 
 
 def globals_object(globals_: dict, out: Path):
@@ -530,6 +579,7 @@ def main():
     shutil.copy2(exe_dir / "Ragexe.lib", sdk / "Ragexe.lib")
     listing = exe_dir / "Ragexe.globals"
     exe_globals = dict(reversed(line.split(" ", 1)) for line in listing.read_text(encoding="ascii").splitlines())
+    virtuals = VirtualResolver(exe_dir / "Ragexe.exe", exe_relsigs)
 
     # MinHook is C: the exe's flags force C++ (/TP), so its sources build as C (/TC) with the same CRT.
     minhook = HOST_DIR / "minhook" / "src"
@@ -554,16 +604,27 @@ def main():
         if thunks:
             sys.exit(f"{plugin.name}: vcall thunk (a detour named after the virtual it hooks? name it e.g. "
                      f"SendMsgDetour):\n  " + "\n  ".join(sorted(thunks)))
-        referenced = undefined & exe_globals.keys()
+        referenced = {name: int(exe_globals[name], 16) for name in undefined & exe_globals.keys()}
+        # ro::HookVirtual<&Class::Virtual>: each VirtualTarget symbol becomes the function in Class's vtable slot.
+        hooked, errors = set(), []
+        for name in sorted(n for n in undefined if n.startswith(VIRTUAL_TARGET)):
+            found = virtuals.resolve(name)
+            if isinstance(found, str):
+                errors.append(found)
+            else:
+                referenced[name] = found[0]
+                hooked.add(found[1])
+        if errors:
+            sys.exit(f"{plugin.name}: ro::HookVirtual target not found:\n  " + "\n  ".join(errors))
         # A private/protected member is referenced by its public-form alias; its relsig is the real symbol's.
-        used = {public_aliases.get(name, name) for name in undefined | relsig.decorated_literals(sources)}
+        used = {public_aliases.get(name, name) for name in undefined | hooked | relsig.decorated_literals(sources)}
         used &= exe_relsigs.keys()
         headers = [*directory.glob("*.h"), *SDK_DIR.glob("*.h"), *(h for d in dependencies for h in d.directory.glob("*.h"))]
         own_files = [*sources, *headers]
         warns = update_lock(tc, plugin, exe_relsig_id, {name: exe_relsigs[name] for name in used}, exe_relsigs,
                             relsig.source_hash(own_files), relsig.own_relsigs(objects), args.strict)
         globals_obj = out / "obj" / plugin.name / "RagexeGlobals.obj"
-        globals_object({name: int(exe_globals[name], 16) for name in referenced}, globals_obj)
+        globals_object(referenced, globals_obj)
         import_libs = [out / "plugins" / f"{d.name}.lib" for d in dependencies]
         resources = compile_resources(tc, sorted(directory.glob("*.rc")), out / "obj" / plugin.name)
         # Ragexe.exe is delay-loaded and bound by RoPluginDelayLoad.cpp to the running exe, whatever its file name

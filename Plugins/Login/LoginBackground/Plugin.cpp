@@ -59,7 +59,7 @@ namespace {
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
-  return ro::HookVirtual(host, "?Update@CLoginMode@@UAEXXZ", &LoginModeHook::UpdateDetour, g_update, kName) &&
-         ro::HookVirtual(host, "?OnUpdateEx@CLoginMode@@UAEXH@Z", &LoginModeHook::UpdateExDetour, g_updateEx, kName) &&
+  return ro::HookVirtual<&CLoginMode::Update>(host, &LoginModeHook::UpdateDetour, g_update, kName) &&
+         ro::HookVirtual<&CLoginMode::OnUpdateEx>(host, &LoginModeHook::UpdateExDetour, g_updateEx, kName) &&
          ro::Hook(host, &UIWindowMgr::DrawCenteredBackground, &WindowMgrHook::DrawCenteredDetour, g_drawCentered, kName);
 }

@@ -170,7 +170,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     return true;
   }
   return (!(g_noNagle || g_proxy) ||
-          ro::HookVirtual(host, "?Connect@CConnection@@UAE_NABUConnectionEndpoint@@@Z", &ConnectionHook::ConnectDetour, g_connect, kName)) &&
+          ro::HookVirtual<&CConnection::Connect>(host, &ConnectionHook::ConnectDetour, g_connect, kName)) &&
          (!sendMd5Hash || ro::Hook(host, &CLoginMode::SendExecutableDigest, &LoginModeHook::SendExecutableDigestDetour, g_sendExecutableDigest, kName)) &&
          (!packetKeys || ro::Hook(host, &CReassemblyPacketImpl::Notify, &ReassemblyHook::NotifyDetour, g_notify, kName));
 }

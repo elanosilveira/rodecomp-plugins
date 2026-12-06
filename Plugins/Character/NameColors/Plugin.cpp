@@ -142,7 +142,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     ok = ok && ro::Hook(host, &CGameMode::PlaceWindowAtActor, &ModeHook::PlaceWindowAtActorDetour, g_placeWindowAtActor, kName);
   }
   if (overHead) {
-    ok = ok && ro::HookVirtual(host, "?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z", &ActorHook::SendMsgDetour, g_actorSendMsg,
+    ok = ok && ro::HookVirtual<&CGameActor::SendMsg>(host, &ActorHook::SendMsgDetour, g_actorSendMsg,
                                kName);
   }
   host->Log("%s: colouring %s", kName, overHead && foot ? "chat bubbles and names" : overHead ? "chat bubbles" : "names");

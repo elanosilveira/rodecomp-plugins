@@ -51,6 +51,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     host->Log("%s: every setting is off, nothing to do", kName);
     return true;
   }
-  return ro::HookVirtual(host, "?OnCreate@UIItemCollectionWnd@@UAEXHH@Z", &CollectionHook::OnCreateDetour, g_onCreate, kName) &&
-         ro::HookVirtual(host, "?SendMsg@UIItemCollectionWnd@@UAEHPAVUIWindow@@HHHHH@Z", &CollectionHook::SendMsgDetour, g_sendMsg, kName);
+  return ro::HookVirtual<&UIItemCollectionWnd::OnCreate>(host, &CollectionHook::OnCreateDetour, g_onCreate, kName) &&
+         ro::HookVirtual<&UIItemCollectionWnd::SendMsg>(host, &CollectionHook::SendMsgDetour, g_sendMsg, kName);
 }

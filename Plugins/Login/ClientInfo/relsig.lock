@@ -31,7 +31,7 @@
 ?SetSize@UIWindow@@QAEXHH@Z 70127c9b5401140a
 ?Text@XmlNode@@QAEABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ 1eb17f7416c3cec1
 ?WindowPolicy@UIWindowMgr@@QBEHHH@Z 6afe42e9458bbd1b
-# source 9507ae4cfcb354b9
+# source 2d0a75b963b93bc5
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0AAV?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@AAV?$allocator@D@1@@Z 489ac091883789ae
 @ ??$?0ABV?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@ABV?$allocator@D@1@@Z 489ac091883789ae
@@ -362,7 +362,7 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _ClientInfo_LoginServer cc75f61537aa1492
-@ _RoPlugin_Init 7dc97a89d047ffd1
+@ _RoPlugin_Init d85030ceecee0a25
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vsprintf_s_l 862b47106529c4bd
 @ _sprintf_s d0ed2abd08f7642b
@@ -371,12 +371,12 @@
 @ static:??$Hook@P8CLoginMode@@AEXPBULoginErrorDetailPacket@@@ZP8LoginModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CLoginMode@@AEXPBULoginErrorDetailPacket@@@ZP8LoginModeHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CLoginMode@@AEXPBULoginErrorPacket@@@ZP8LoginModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CLoginMode@@AEXPBULoginErrorPacket@@@ZP8LoginModeHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CLoginMode@@AEXXZP8LoginModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CLoginMode@@AEXXZP8LoginModeHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8CConnection@@AE_NABUConnectionEndpoint@@@ZP8ConnectionHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@PBDP8ConnectionHook@?A@@AE_NABUConnectionEndpoint@@@ZAAP8CConnection@@AE_N2@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8CLoginMode@@AEHHHHHH@ZP8LoginModeHook@?A@@AEHHHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8LoginModeHook@?A@@AEHHHHHH@ZAAP8CLoginMode@@AEHHHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8CLoginMode@@AEXH@ZP8LoginModeHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@PBDP8LoginModeHook@?A@@AEXH@ZAAP8CLoginMode@@AEXH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIButton@@AEXHH@ZP8ButtonHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8ButtonHook@?A@@AEXHH@ZAAP8UIButton@@AEXHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UILoginWnd@@AEXHH@ZP8LoginWndHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8LoginWndHook@?A@@AEXHH@ZAAP8UILoginWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIStylingShopButton@@AEXHH@ZP8StylingButtonHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8StylingButtonHook@?A@@AEXHH@ZAAP8UIStylingShopButton@@AEXHH@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CConnection@@AE_NABUConnectionEndpoint@@@Z1??_91@$B3AEP8ConnectionHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8ConnectionHook@?A@@AE_NABUConnectionEndpoint@@@ZAAP8CConnection@@AE_N1@ZPBD@Z e352dc37281f7bf8
+@ static:??$HookVirtual@$MP8CLoginMode@@AEHHHHHH@Z1??_91@$BBI@AEP8LoginModeHook@?A@@AEHHHHHH@Z@ro@@YA_NPBURoHostApi@@P8LoginModeHook@?A@@AEHHHHHH@ZAAP8CLoginMode@@AEHHHHHH@ZPBD@Z 0b318efbb4904634
+@ static:??$HookVirtual@$MP8CLoginMode@@AEXH@Z1??_91@$BBM@AEP8LoginModeHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@P8LoginModeHook@?A@@AEXH@ZAAP8CLoginMode@@AEXH@ZPBD@Z 2b4d7484fa22182a
+@ static:??$HookVirtual@$MP8UIButton@@AEXHH@Z1??_91@$BHM@AEP8ButtonHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8ButtonHook@?A@@AEXHH@ZAAP8UIButton@@AEXHH@ZPBD@Z 5575837192b33957
+@ static:??$HookVirtual@$MP8UILoginWnd@@AEXHH@Z1??_91@$BDM@AEP8LoginWndHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8LoginWndHook@?A@@AEXHH@ZAAP8UILoginWnd@@AEXHH@ZPBD@Z 8932e8d9023edbf1
+@ static:??$HookVirtual@$MP8UIStylingShopButton@@AEXHH@Z1??_91@$BHM@AEP8StylingButtonHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8StylingButtonHook@?A@@AEXHH@ZAAP8UIStylingShopButton@@AEXHH@ZPBD@Z 71f92c836f884a5d
 @ static:??__Eg_address@?A@@YAXXZ 86dff6108c88c04f
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:??__Eg_domain@?A@@YAXXZ 86dff6108c88c04f

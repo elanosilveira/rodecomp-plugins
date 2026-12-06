@@ -117,13 +117,12 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     host->Log("%s: every setting is off, nothing to do", kName);
     return true;
   }
-  return (!cancel || ro::HookVirtual(host, "?SendMsg@UINewSelectCharWnd@@UAEHPAVUIWindow@@HHHHH@Z",
-                                     &SelectCharHook::SendMsgDetour, g_selectCharSendMsg, kName)) &&
-         (!reg || ro::HookVirtual(host, "?SendMsg@UILoginWnd@@UAEHPAVUIWindow@@HHHHH@Z", &LoginHook::SendMsgDetour,
+  return (!cancel || ro::HookVirtual<&UINewSelectCharWnd::SendMsg>(host, &SelectCharHook::SendMsgDetour, g_selectCharSendMsg, kName)) &&
+         (!reg || ro::HookVirtual<&UILoginWnd::SendMsg>(host, &LoginHook::SendMsgDetour,
                                   g_loginSendMsg, kName)) &&
-         (!replay || ro::HookVirtual(host, "?OnCreate@UISelectServerWnd@@UAEXHH@Z", &SelectServerHook::OnCreateDetour,
+         (!replay || ro::HookVirtual<&UISelectServerWnd::OnCreate>(host, &SelectServerHook::OnCreateDetour,
                                      g_selectServerOnCreate, kName)) &&
          (!disconnect ||
           (ro::Hook(host, &CGameMode::ReceiveNotifyBan, &GameModeHook::ReceiveNotifyBanDetour, g_receiveNotifyBan, kName) &&
-           ro::HookVirtual(host, "?SendMsg@CGameMode@@UAEHHHHHH@Z", &GameModeHook::SendMsgDetour, g_gameModeSendMsg, kName)));
+           ro::HookVirtual<&CGameMode::SendMsg>(host, &GameModeHook::SendMsgDetour, g_gameModeSendMsg, kName)));
 }

@@ -278,8 +278,8 @@ namespace enhanced {
     LARGE_INTEGER frequency;
     if (!QueryPerformanceFrequency(&frequency)) return false;
     g_secondsPerCount = 1.0 / frequency.QuadPart;
-    return ro::HookVirtual(host, "?UpdateWater@GroundGeometry@@UAEXXZ", &GroundHook::UpdateDetour, g_update, kName) &&
+    return ro::HookVirtual<&GroundGeometry::UpdateWater>(host, &GroundHook::UpdateDetour, g_update, kName) &&
            ro::Hook(host, &GroundGeometry::DrawWaterCell, &GroundHook::DrawDetour, g_draw, kName) &&
-           ro::HookVirtual(host, "?DrawPrimitive@CRendererDX9@@UAEXPAURenderCommand@@@Z", &RendererHook::DrawPrimitiveDetour, g_drawPrimitive, kName);
+           ro::HookVirtual<&CRendererDX9::DrawPrimitive>(host, &RendererHook::DrawPrimitiveDetour, g_drawPrimitive, kName);
   }
 }

@@ -6,7 +6,7 @@
 ??0UIVerticalNameBalloonText@@QAE@XZ 160224ac4a7237c8
 ?InitializeServiceStrings@@YAXPAD@Z 604a119f1a99fd0f
 ?UpdateCharInfoBalloon@UISelCharForUServerWnd@@QAEXHHI@Z e72480834c480353
-# source bb78efb0db59e37e
+# source b4c9c327a56ced14
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0V?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@$$QAV?$allocator@D@1@@Z 489ac091883789ae
 @ ??$?HDU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@ABV10@QBD@Z 888c97e0f953df7b
@@ -127,10 +127,10 @@
 @ _RoPlugin_Init fafbbd6d5be5e7b5
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8UISelCharForUServerWnd@@AEXHHI@ZP8SelCharHook@?A@@AEXHHI@Z@ro@@YA_NPBURoHostApi@@P8UISelCharForUServerWnd@@AEXHHI@ZP8SelCharHook@?A@@AEXHHI@ZAAP82@AEXHHI@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8UIBalloonText@@AEPAV1@XZP8BalloonHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8BalloonHook@?A@@AEPAVUIBalloonText@@XZAAP84@AEPAV4@XZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UINameBalloonText@@AEPAV1@XZP8NameHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8NameHook@?A@@AEPAVUINameBalloonText@@XZAAP84@AEPAV4@XZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UITransBalloonText@@AEPAV1@XZP8TransHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8TransHook@?A@@AEPAVUITransBalloonText@@XZAAP84@AEPAV4@XZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIVerticalNameBalloonText@@AEPAV1@XZP8VerticalHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8VerticalHook@?A@@AEPAVUIVerticalNameBalloonText@@XZAAP84@AEPAV4@XZ1@Z 8e91c3d762e32e15
+@ static:??$HookNamed@P8UIBalloonText@@AEPAV1@XZP8BalloonHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8BalloonHook@?A@@AEPAVUIBalloonText@@XZAAP84@AEPAV4@XZ1@Z 8e91c3d762e32e15
+@ static:??$HookNamed@P8UINameBalloonText@@AEPAV1@XZP8NameHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8NameHook@?A@@AEPAVUINameBalloonText@@XZAAP84@AEPAV4@XZ1@Z 8e91c3d762e32e15
+@ static:??$HookNamed@P8UITransBalloonText@@AEPAV1@XZP8TransHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8TransHook@?A@@AEPAVUITransBalloonText@@XZAAP84@AEPAV4@XZ1@Z 8e91c3d762e32e15
+@ static:??$HookNamed@P8UIVerticalNameBalloonText@@AEPAV1@XZP8VerticalHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8VerticalHook@?A@@AEPAVUIVerticalNameBalloonText@@XZAAP84@AEPAV4@XZ1@Z 8e91c3d762e32e15
 @ static:??0Look@?A@@QAE@XZ ba7b5cba2893904c
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?ApplyBase@?A@@YAXPAVUIBalloonText@@ABULook@1@@Z 17b2b2442daccfdd

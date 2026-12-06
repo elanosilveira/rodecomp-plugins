@@ -2,7 +2,7 @@
 # relsig-id v1-msvc14.29.30133-2bdb3db7d732
 ?PlaceWindowAtActor@CGameMode@@QAEXPAVUIWindow@@PAVCRenderObject@@@Z f1292f6bf32a296f
 ?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z 0d1cbf2c62804ff3
-# source dc1c0b40df7bc88f
+# source c4af269802b25821
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?8DU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@QBD@Z 5144e286e5834d27
 @ ??$Address@P8CGameActor@@AEXPAVCGameObject@@_J111111@Z@ro@@YAPAXP8CGameActor@@AEXPAVCGameObject@@_J111111@Z@Z 93e56a5b52f24625
@@ -117,10 +117,10 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 0fc58ed7ab4321a1
+@ _RoPlugin_Init c1c5bd39cb12db99
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CGameMode@@AEXPAVUIWindow@@PAVCRenderObject@@@ZP8ModeHook@?A@@AEX01@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXPAVUIWindow@@PAVCRenderObject@@@ZP8ModeHook@?A@@AEX12@ZAAP82@AEX12@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8CGameActor@@AEXPAVCGameObject@@_J111111@ZP8ActorHook@?A@@AEX01111111@Z@ro@@YA_NPBURoHostApi@@PBDP8ActorHook@?A@@AEXPAVCGameObject@@_J333333@ZAAP8CGameActor@@AEX23333333@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CGameActor@@AEXPAVCGameObject@@_J111111@Z1??_91@$B7AEP8ActorHook@?A@@AEX01111111@Z@ro@@YA_NPBURoHostApi@@P8ActorHook@?A@@AEXPAVCGameObject@@_J222222@ZAAP8CGameActor@@AEX12222222@ZPBD@Z d69109fed360561e
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?HasColor@?A@@YA_NI@Z 565661ffb2596c9b
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7

@@ -87,7 +87,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_startScreen = std::strcmp(start, "Skip") == 0 ? LOGIN_STATE_SELECT_ACCOUNT : std::strcmp(start, "License") == 0 ? LOGIN_STATE_LICENSE : -1;
   return (g_message == nullptr ||
           ro::Hook(host, static_cast<int (*)(const char*, UINT)>(&ShowErrorDialog), &ShowErrorDialogDetour, g_showErrorDialog, kName)) &&
-         (!opening || ro::HookVirtual(host, "?SendMsg@UILoginWnd@@UAEHPAVUIWindow@@HHHHH@Z", &LoginWndHook::SendMsgDetour, g_sendMsg, kName)) &&
-         (!autoSelect || ro::HookVirtual(host, "?OnChangeState@CLoginMode@@UAEXH@Z", &LoginModeHook::OnChangeStateDetour, g_onChangeState, kName)) &&
-         (g_startScreen < 0 || ro::HookVirtual(host, "?Initialize@CLoginMode@@UAEXPBD@Z", &LoginModeHook::InitializeDetour, g_initialize, kName));
+         (!opening || ro::HookVirtual<&UILoginWnd::SendMsg>(host, &LoginWndHook::SendMsgDetour, g_sendMsg, kName)) &&
+         (!autoSelect || ro::HookVirtual<&CLoginMode::OnChangeState>(host, &LoginModeHook::OnChangeStateDetour, g_onChangeState, kName)) &&
+         (g_startScreen < 0 || ro::HookVirtual<&CLoginMode::Initialize>(host, &LoginModeHook::InitializeDetour, g_initialize, kName));
 }

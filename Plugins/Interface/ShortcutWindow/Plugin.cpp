@@ -188,14 +188,14 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   }
   return (!restore || ro::Hook(host, &CCharacterLinkedUserDataMgr::LoadNormalItemSlots, &UserDataHook::LoadNormalItemSlotsDetour,
                                g_loadNormalItemSlots, kName)) &&
-         (!all || (ro::HookVirtual(host, "?DragAndDrop@UIShortCutWnd@@UAEXHHH@Z", &ShortcutHook::DragAndDropDetour, g_dragAndDrop, kName) &&
-                   ro::HookVirtual(host, "?DragAndDrop@UIQuickSlotWnd@@UAEXHHH@Z", &QuickSlotHook::DragAndDropDetour, g_quickDragAndDrop,
+         (!all || (ro::HookVirtual<&UIShortCutWnd::DragAndDrop>(host, &ShortcutHook::DragAndDropDetour, g_dragAndDrop, kName) &&
+                   ro::HookVirtual<&UIQuickSlotWnd::DragAndDrop>(host, &QuickSlotHook::DragAndDropDetour, g_quickDragAndDrop,
                                    kName) &&
                    ro::Hook(host, &CSession::LookupClientItemByIdentity, &SessionHook::LookupDetour, g_lookup, kName))) &&
-         (!hide || (ro::HookVirtual(host, "?OnCreate@UIShortCutWnd@@UAEXHH@Z", &ShortcutHook::OnCreateDetour, g_onCreate, kName) &&
-                    ro::HookVirtual(host, "?SendMsg@UIShortCutWnd@@UAEHPAVUIWindow@@HHHHH@Z", &ShortcutHook::SendMsgDetour, g_sendMsg, kName))) &&
+         (!hide || (ro::HookVirtual<&UIShortCutWnd::OnCreate>(host, &ShortcutHook::OnCreateDetour, g_onCreate, kName) &&
+                    ro::HookVirtual<&UIShortCutWnd::SendMsg>(host, &ShortcutHook::SendMsgDetour, g_sendMsg, kName))) &&
          (!color || (ro::Hook(host, &CSkinMgr::PaletteColor, &SkinHook::PaletteColorDetour, g_paletteColor, kName) &&
-                     ro::HookVirtual(host, "?Paint@UIShortCutWnd@@UAEXXZ", &ShortcutPaintHook::PaintDetour, g_paint, kName) &&
-                     ro::HookVirtual(host, "?Paint@UIQuickSlotWnd@@UAEXXZ", &QuickSlotPaintHook::PaintDetour, g_quickPaint, kName))) &&
+                     ro::HookVirtual<&UIShortCutWnd::Paint>(host, &ShortcutPaintHook::PaintDetour, g_paint, kName) &&
+                     ro::HookVirtual<&UIQuickSlotWnd::Paint>(host, &QuickSlotPaintHook::PaintDetour, g_quickPaint, kName))) &&
          (!repeat || ro::Hook(host, &UIWindowMgr::ProcessKeyDown, &KeyHook::ProcessKeyDownDetour, g_processKeyDown, kName));
 }

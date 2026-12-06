@@ -115,7 +115,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
          ro::Hook(host, &UIWindowMgr::EnsureWindow, &WindowMgrHook::EnsureWindow, g_ensureWindow, kName) &&
          ro::Hook(host, &UIBasicInfoWnd::SetHeight, &BasicInfoHook::SetHeight, g_setHeight, kName) &&
          ro::Hook(host, &UIBasicInfoWnd::RefreshLayout, &BasicInfoHook::RefreshLayout, g_refreshLayout, kName) &&
-         ro::HookVirtual(host, "?Paint@UIBasicInfoWnd@@UAEXXZ", &BasicInfoHook::PaintDetour, g_paint, kName) &&
-         ro::HookVirtual(host, "?SendMsg@CGameMode@@UAEHHHHHH@Z", &GameModeHook::SendMsgDetour, g_sendMsg, kName) &&
+         ro::HookVirtual<&UIBasicInfoWnd::Paint>(host, &BasicInfoHook::PaintDetour, g_paint, kName) &&
+         ro::HookVirtual<&CGameMode::SendMsg>(host, &GameModeHook::SendMsgDetour, g_sendMsg, kName) &&
          ro::Hook(host, &BasicInfoWndInfo::IsValid, &InfoHook::IsValidDetour, g_isValid, kName);
 }

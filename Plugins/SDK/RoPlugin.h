@@ -149,13 +149,45 @@ namespace ro {
     return true;
   }
 
-  // Typed Hook of a virtual function. &Class::Virtual is a vcall thunk in the plugin, not the exe function, so the
-  // target is found by its decorated name (Ragexe.map), e.g. "?SendMsg@CGameMode@@UAEHHHHHH@Z". `Target` still
-  // checks the detour's signature at compile time; a wrong or renamed name fails at run time (logged, false).
+  // The exe function a virtual's member pointer designates. Never defined in C++: the address of `target` is a
+  // symbol named after the member pointer (&Class::Virtual, in its vcall-thunk form), which scripts/build.py finds
+  // among the plugin's undefined symbols, resolves through the class's vtable in the exe to the function in that
+  // slot, and defines in RagexeGlobals.obj as an absolute symbol at that function's address.
+  template <auto Member>
+  struct VirtualTarget {
+    static const char target;
+  };
+
+  // Typed Hook of a virtual function: ro::HookVirtual<&UIStatusWnd::Paint>(host, &StatusHook::PaintDetour, g_paint,
+  // kName). &Class::Virtual is a vcall thunk in the plugin, not the exe function, so it is only used as a name: the
+  // build resolves it at link time through Class's vtable (VirtualTarget). A misspelt member fails to compile, a
+  // non-virtual one fails the build (use ro::Hook), and `original` must have the member's type, so a signature
+  // change in rodecomp stops the build. An overloaded virtual is named with static_cast<Type>(&Class::Virtual).
   // The detour must not share the virtual's name (SendMsgDetour, not SendMsg): an override's address is a vcall
   // thunk too, which would loop back to the chain's head; build.py refuses a plugin that defines one.
+  template <auto Member, class Detour>
+  bool HookVirtual(const RoHostApi* host, Detour detour, decltype(Member)& original, const char* plugin) {
+    using Target = decltype(Member);
+    static_assert(sizeof(Target) == sizeof(void*), "only single-inheritance member functions");
+    if (host->version < 4) {
+      host->Log("%s: needs RoPluginHost API 4 for Hook, found %u", plugin, host->version);
+      return false;
+    }
+    void* next = nullptr;
+    if (!host->Hook(const_cast<char*>(&VirtualTarget<Member>::target), Address(static_cast<Target>(detour)), &next,
+                    plugin)) {
+      return false;
+    }
+    std::memcpy(&original, &next, sizeof(next));
+    return true;
+  }
+
+  // Typed Hook of a function C++ cannot take the address of (a constructor), found by its decorated name
+  // (Ragexe.map), e.g. "??0UIBalloonText@@QAE@XZ". `Target` still checks the detour's signature at compile time; a
+  // wrong or renamed name is reported by the build (relsig.lock) and fails at run time (logged, false). Anything
+  // with an address uses Hook or HookVirtual instead.
   template <class Target, class Detour>
-  bool HookVirtual(const RoHostApi* host, const char* decorated, Detour detour, Target& original, const char* plugin) {
+  bool HookNamed(const RoHostApi* host, const char* decorated, Detour detour, Target& original, const char* plugin) {
     static_assert(sizeof(Target) == sizeof(void*), "only single-inheritance member functions");
     if (host->version < 4) {
       host->Log("%s: needs RoPluginHost API 4 for Hook, found %u", plugin, host->version);

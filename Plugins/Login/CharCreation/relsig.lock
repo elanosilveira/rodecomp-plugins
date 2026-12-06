@@ -32,7 +32,7 @@
 ?SetBitmap@UIBmpRadioBtn@@QAE_NPBDH@Z d222bd08c3890be7
 ?UpdatePreviewResources@UINewMakeCharWnd@@QAEXXZ 5cea484b7dc20a30
 ?WrapPlainText@@YAXPBDAAV?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@H@Z 1acbc4a6325264ae
-# source 5c4bc82a617f1156
+# source 49c42a2b80559e1b
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@std@@V?$_Vector_val@U?$_Simple_types@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$Address@P8CLoginMode@@AEXH@Z@ro@@YAPAXP8CLoginMode@@AEXH@Z@Z 93e56a5b52f24625
@@ -198,17 +198,17 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 20a61557d8fd775f
+@ _RoPlugin_Init b9eeed066aaec167
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vsprintf_s_l 862b47106529c4bd
 @ _vsprintf_s 30712569de81ba36
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8UIWindowMgr@@AEPAVUIWindow@@H@ZP8WindowMgrHook@?A@@AEPAV2@H@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AEPAVUIWindow@@H@ZP8WindowMgrHook@?A@@AEPAV3@H@ZAAP82@AEPAV3@H@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8CLoginMode@@AEXH@ZP8LoginModeHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@PBDP8LoginModeHook@?A@@AEXH@ZAAP8CLoginMode@@AEXH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIDescriptRace@@AEXXZP8RaceHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8RaceHook@?A@@AEXXZAAP8UIDescriptRace@@AEXXZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIHairStyleButton@@AEHPAVUIWindow@@HHHHH@ZP8HairButtonHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8HairButtonHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIHairStyleButton@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UINewMakeCharWnd@@AEHPAVUIWindow@@HHHHH@ZP8MakeCharHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@PBDP8MakeCharHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UINewMakeCharWnd@@AEH2HHHHH@Z1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UINewMakeCharWnd@@AEXHH@ZP8MakeCharHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@PBDP8MakeCharHook@?A@@AEXHH@ZAAP8UINewMakeCharWnd@@AEXHH@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CLoginMode@@AEXH@Z1??_91@$BBM@AEP8LoginModeHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@P8LoginModeHook@?A@@AEXH@ZAAP8CLoginMode@@AEXH@ZPBD@Z 2b4d7484fa22182a
+@ static:??$HookVirtual@$MP8UIDescriptRace@@AEXXZ1??_91@$BFA@AEP8RaceHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8RaceHook@?A@@AEXXZAAP8UIDescriptRace@@AEXXZPBD@Z 8a9ff45b36d0258a
+@ static:??$HookVirtual@$MP8UIHairStyleButton@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8HairButtonHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8HairButtonHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIHairStyleButton@@AEH1HHHHH@ZPBD@Z 8c5d6fd0113a2ccb
+@ static:??$HookVirtual@$MP8UINewMakeCharWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8MakeCharHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8MakeCharHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UINewMakeCharWnd@@AEH1HHHHH@ZPBD@Z 7e1c7a8267057844
+@ static:??$HookVirtual@$MP8UINewMakeCharWnd@@AEXHH@Z1??_91@$BDM@AEP8MakeCharHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8MakeCharHook@?A@@AEXHH@ZAAP8UINewMakeCharWnd@@AEXHH@ZPBD@Z dca3ae5e74cc15d6
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?Button@MakeCharHook@?A@@QAEPAUHairButtonHook@2@H@Z b79a2b6581b0507d
 @ static:?ColourPages@?A@@YAHXZ 22b7758d11b27a87

@@ -94,6 +94,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     host->Log("%s: FixedHeight and IgnoreColorCodes are off, nothing to do", kName);
     return true;
   }
-  return ro::HookVirtual(host, "?SendMsg@UIChoose3Wnd@@UAEHPAVUIWindow@@HHHHH@Z", &ChooseHook::SendMsgDetour, g_sendMsg, kName) &&
-         (!g_ignoreColors || ro::HookVirtual(host, "?AddLine@UIListBox@@UAEXPBD@Z", &ListHook::AddLineDetour, g_addLine, kName));
+  return ro::HookVirtual<&UIChoose3Wnd::SendMsg>(host, &ChooseHook::SendMsgDetour, g_sendMsg, kName) &&
+         (!g_ignoreColors || ro::HookVirtual<&UIListBox::AddLine>(host, &ListHook::AddLineDetour, g_addLine, kName));
 }

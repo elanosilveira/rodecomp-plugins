@@ -73,7 +73,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (g_max == 300) {
     return true;
   }
-  return ro::HookVirtual(host, "?Paint@UIMileageWnd@@UAEXXZ", &MileageHook::PaintDetour, g_paint, kName) &&
-         ro::HookVirtual(host, "?OnProcess@UIMileageWnd@@UAEXXZ", &MileageHook::OnProcessDetour, g_onProcess, kName) &&
-         ro::HookVirtual(host, "?OnCreate@UIMileageWnd@@UAEXHH@Z", &MileageHook::OnCreateDetour, g_onCreate, kName);
+  return ro::HookVirtual<&UIMileageWnd::Paint>(host, &MileageHook::PaintDetour, g_paint, kName) &&
+         ro::HookVirtual<&UIMileageWnd::OnProcess>(host, &MileageHook::OnProcessDetour, g_onProcess, kName) &&
+         ro::HookVirtual<&UIMileageWnd::OnCreate>(host, &MileageHook::OnCreateDetour, g_onCreate, kName);
 }

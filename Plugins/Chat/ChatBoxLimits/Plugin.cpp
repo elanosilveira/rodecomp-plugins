@@ -175,13 +175,13 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     host->Log("%s: every limit is the game's, nothing to do", kName);
     return true;
   }
-  return (!chat || ro::HookVirtual(host, "?OnCreate@UINewChatWnd@@UAEXHH@Z", &NewChatHook::OnCreateDetour,
+  return (!chat || ro::HookVirtual<&UINewChatWnd::OnCreate>(host, &NewChatHook::OnCreateDetour,
                                    g_newChatOnCreate, kName)) &&
-         (!chatRoom || ro::HookVirtual(host, "?OnCreate@UIChatRoomWnd@@UAEXHH@Z", &ChatRoomHook::OnCreateDetour,
+         (!chatRoom || ro::HookVirtual<&UIChatRoomWnd::OnCreate>(host, &ChatRoomHook::OnCreateDetour,
                                        g_chatRoomOnCreate, kName)) &&
-         (!whisper || ro::HookVirtual(host, "?OnCreate@UIWhisperWnd@@UAEXHH@Z", &WhisperHook::OnCreateDetour,
+         (!whisper || ro::HookVirtual<&UIWhisperWnd::OnCreate>(host, &WhisperHook::OnCreateDetour,
                                       g_whisperOnCreate, kName)) &&
-         (!npcInput || ro::HookVirtual(host, "?OnCreate@UINpcTextEditDialogWnd@@UAEXHH@Z", &NpcInputHook::OnCreateDetour,
+         (!npcInput || ro::HookVirtual<&UINpcTextEditDialogWnd::OnCreate>(host, &NpcInputHook::OnCreateDetour,
                                        g_npcInputOnCreate, kName)) &&
          (!dialog || ro::Hook(host, static_cast<bool (CConnection::*)(void*, unsigned short*, const PacketLengths&)>(
                                         &CConnection::ReadPacket),

@@ -7,14 +7,14 @@
 ?ProcessInput@CGameMode@@QAEXXZ 0eede09aba40471f
 ?SetFocus@UIWindowMgr@@QAEXPAVUIWindow@@@Z caa4307fc21b4364
 ?ToScreen@UIWindow@@QBEXAAH0@Z 15f4fd638ecfe281
-# source 164955a54427b78b
+# source 461c106e4322232c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CGameMode@@AEXXZ@ro@@YAPAXP8CGameMode@@AEXXZ@Z 93e56a5b52f24625
 @ ??$Address@P8UINewChatWnd@@AEXXZ@ro@@YAPAXP8UINewChatWnd@@AEXXZ@Z 93e56a5b52f24625
 @ ??$Address@P8UISubChatHisWnd@@AEXXZ@ro@@YAPAXP8UISubChatHisWnd@@AEXXZ@Z 93e56a5b52f24625
 @ ??$Address@P8UIWhisperWnd@@AEXXZ@ro@@YAPAXP8UIWhisperWnd@@AEXXZ@Z 93e56a5b52f24625
 @ ??$Address@P8UIWindowMgr@@AEXPAVUIWindow@@@Z@ro@@YAPAXP8UIWindowMgr@@AEXPAVUIWindow@@@Z@Z 93e56a5b52f24625
-@ ??$HookVirtual@P8UINewChatWnd@@AEXXZP8ChatWindowStyleMainHook@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8ChatWindowStyleMainHook@@AEXXZAAP8UINewChatWnd@@AEXXZ1@Z 8e91c3d762e32e15
+@ ??$HookVirtual@$MP8UINewChatWnd@@AEXXZ1??_91@$BKM@AEP8ChatWindowStyleMainHook@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ChatWindowStyleMainHook@@AEXXZAAP8UINewChatWnd@@AEXXZPBD@Z f9c22d992324185b
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
 @ ??$_Allocate_manually_vector_aligned@U_Default_allocate_traits@std@@@std@@YAPAXI@Z bdedce37a59133e9
 @ ??$_Construct_in_place@PADABQAD@std@@YAXAAPADABQAD@Z 074ae1766f7197f8
@@ -118,12 +118,12 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 7efc25cfb53950c3
+@ _RoPlugin_Init ed22107235b25f07
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8UIWindowMgr@@AEXPAVUIWindow@@@ZP8WindowMgrHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AEXPAVUIWindow@@@ZP8WindowMgrHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8UISubChatHisWnd@@AEXXZP8DetachedHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8DetachedHook@?A@@AEXXZAAP8UISubChatHisWnd@@AEXXZ1@Z 8e91c3d762e32e15
-@ static:??$HookVirtual@P8UIWhisperWnd@@AEXXZP8WhisperHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8WhisperHook@?A@@AEXXZAAP8UIWhisperWnd@@AEXXZ1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8UISubChatHisWnd@@AEXXZ1??_91@$BKM@AEP8DetachedHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8DetachedHook@?A@@AEXXZAAP8UISubChatHisWnd@@AEXXZPBD@Z b237d8b6465c8add
+@ static:??$HookVirtual@$MP8UIWhisperWnd@@AEXXZ1??_91@$BKM@AEP8WhisperHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8WhisperHook@?A@@AEXXZAAP8UIWhisperWnd@@AEXXZPBD@Z 007fba8f2714ecc3
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?Color@?A@@YAIPBURoHostApi@@PBD1@Z 0ff7f9f86d5635bd
 @ static:?DrawTransBoxDetour@DetachedHook@?A@@QAEXXZ 0d61cdac8762c355

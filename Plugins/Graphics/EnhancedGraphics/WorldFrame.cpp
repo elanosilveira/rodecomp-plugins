@@ -68,6 +68,6 @@ namespace enhanced {
       host->Log("%s: GetRenderSystemHolder not found", kName);
       return false;
     }
-    return ro::HookVirtual(host, "?Render@CView@@UAEXXZ", &ViewHook::RenderDetour, g_render, kName);
+    return ro::HookVirtual<&CView::Render>(host, &ViewHook::RenderDetour, g_render, kName);
   }
 }

@@ -45,5 +45,5 @@ namespace {
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   return TextDrawHooks_AddRewriter(&Rewrite, nullptr) &&
-         ro::HookVirtual(host, "?Paint@UINewSelectCharWnd@@UAEXXZ", &SelectCharHook::PaintDetour, g_paint, kName);
+         ro::HookVirtual<&UINewSelectCharWnd::Paint>(host, &SelectCharHook::PaintDetour, g_paint, kName);
 }

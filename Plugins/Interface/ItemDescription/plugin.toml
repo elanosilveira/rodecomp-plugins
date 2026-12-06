@@ -1,6 +1,6 @@
 name = "ItemDescription"
 category = "Interface"
-version = "1.0.0"
+version = "1.0.1"
 description = "Removes buttons from the item description window: the equipment preview and the probability (help) button."
 
 [settings.NoEquipPreview]

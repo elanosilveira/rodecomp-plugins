@@ -8,7 +8,7 @@
 ?SetActionName@CRenderObject@@QAEXPBD@Z ff8b51dc3f184cd5
 ?SetSprJob@CNpc@@UAEXH@Z 938c860c00365870
 ?SetSpriteName@CRenderObject@@QAEXPBD@Z a55d457983ff6707
-# source 5230d4a07ed9ad0a
+# source e73d761e0cc2184a
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@std@@V?$_Deque_val@U?$_Deque_simple_types@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 113e28e0f932cf34
 @ ??$?0V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@?$allocator@PAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@std@@QAE@ABV?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@1@@Z 6af8cd187de10a5b
@@ -213,7 +213,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 45cd861b4663825c
+@ _RoPlugin_Init c072100c4a694135
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vsnprintf_l 35357b6c05e7a4b6
 @ __vsprintf_l b21d07dc306b8679
@@ -221,7 +221,7 @@
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CSession@@BEHI@ZP8SessionHook@?A@@BEHI@Z@ro@@YA_NPBURoHostApi@@P8CSession@@BEHI@ZP8SessionHook@?A@@BEHI@ZAAP82@BEHI@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@P8CNpc@@AEXH@ZP8NpcHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@PBDP8NpcHook@?A@@AEXH@ZAAP8CNpc@@AEXH@Z1@Z 8e91c3d762e32e15
+@ static:??$HookVirtual@$MP8CNpc@@AEXH@Z1??_91@$BFE@AEP8NpcHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@P8NpcHook@?A@@AEXH@ZAAP8CNpc@@AEXH@ZPBD@Z 05b88cd727073f33
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:??__Eg_names@?A@@YAXXZ 92de47bf9f9d8113
 @ static:??__Fg_names@?A@@YAXXZ 6da85c34f2d9c2e6
