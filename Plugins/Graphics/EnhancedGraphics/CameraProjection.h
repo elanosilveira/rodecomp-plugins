@@ -34,14 +34,6 @@ namespace enhanced {
       for (auto& row : out.m) for (double& value : row) value /= det;
       return true;
     }
-
-    void Compose(const PlaneProjection& inverse, float (&result)[3][3]) const {
-      for (int i = 0; i < 3; ++i) {
-        for (int j = 0; j < 3; ++j) {
-          result[i][j] = static_cast<float>(m[i][0]*inverse.m[0][j] + m[i][1]*inverse.m[1][j] + m[i][2]*inverse.m[2][j]);
-        }
-      }
-    }
   };
 }
 

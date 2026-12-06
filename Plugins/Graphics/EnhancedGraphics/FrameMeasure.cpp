@@ -21,7 +21,6 @@ namespace enhanced {
   namespace {
     // The previous frame's camera, to tell motion from a cut.
     struct LastView {
-      float view[12];
       unsigned frame;
       int width, height;
       char mapName[16];
@@ -113,16 +112,6 @@ namespace enhanced {
     const bool continuous = plane && g_last.valid && g_last.frame + 1 == g_renderer->frame && dt > 0.0 && dt < 0.2 && g_last.width == vp.width &&
                             g_last.height == vp.height && dx * dx + dy * dy + dz * dz < 100.0f * 100.0f && mode &&
                             std::memcmp(g_last.mapName, mode->mapName, sizeof(g_last.mapName)) == 0;
-    if (g_settings.motionBlur > 0.0f && continuous) {
-      // The same plane in both cameras, even while walking uphill.
-      PlaneProjection::FromView(g_last.view, target.y, sx, sy, vp.centerX, vp.centerY).Compose(inverse, g_frame.motion);
-      g_frame.shutter = static_cast<float>(std::clamp(1.0 / (30.0 * dt), 0.25, 4.0));
-    } else {
-      constexpr float identity[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-      std::memcpy(g_frame.motion, identity, sizeof(identity));
-      g_frame.shutter = 0.0f;
-    }
-
     MeasureFocus(view, matrix);
     MeasureGray(view, continuous, dt);
 
@@ -132,7 +121,6 @@ namespace enhanced {
     g_last.width = vp.width;
     g_last.height = vp.height;
     g_last.target = target;
-    std::memcpy(g_last.view, matrix, sizeof(g_last.view));
     if (mode) std::memcpy(g_last.mapName, mode->mapName, sizeof(g_last.mapName));
   }
 }

@@ -5,13 +5,22 @@
 // while the fraction is past a step it shows an in-between: for the length of the original call the sprite's image
 // table entry and the frame's cell are replaced by a generated image and its position, then put back, so nothing else
 // in the game ever sees them. The game draws the in-between like any frame (its own atlas caches the texture).
+// CNpc::Render passes IsMonsterClass(job) as `seasonal`, so every monster's call has it set; it only matters (the
+// sprite is swapped for a seasonal one) when g_session.guildLeader is 1, and only then is the call left alone.
 //
 // Only what can be followed exactly is interpolated; everything else keeps the game's animation:
+// - game actors (monsters, NPCs, players), whose frame CRenderObject::ProcessMotion chooses; not effects such as
+//   emote bubbles, which choose their own;
 // - looping motions and one-shot motions, not scripted sequences, frozen or finished motions;
 // - frames made of one palette image, unscaled and unrotated, whose next frame is another such image;
 // - pairs of images that move into each other (SpriteMorph refuses the rest).
-// Players are not interpolated: their body, head and equipment are separate sprites tied by per-frame anchor points
-// that this does not move.
+//
+// Players (CPc::DrawLayers -> SpriteLayerRenderer::Render -> DrawLayer per body, head and equipment layer) use the
+// same images: SpriteLayerRenderer::Render (hooked) chooses one step for the whole character, and DrawLayer (hooked)
+// shows each layer's in-between at that step. Layers are tied by per-frame anchors (ResolveCell: the head and
+// headgear are offset by the body frame's anchor minus their own); for the call the anchors of the drawn frames are
+// moved the same share of the way to the next frame's, so body, head and gear stay together. A layer whose frame
+// is not the body's (synced headgear with more frames, replaced stances) keeps the game's frame.
 #include "SpriteInterpolation.h"
 
 #include "Settings.h"
@@ -20,9 +29,14 @@
 
 #include "RoPlugin.h"
 
+#include "Client/Session/Session.h"
 #include "Contents/Actors/ActorEnums.h"
 #include "Contents/Actors/GameActor.h"
+#include "Contents/Actors/GrannyGameActor.h"
+#include "Contents/Actors/Pc.h"
 #include "Contents/Actors/RenderObject.h"
+#include "Contents/Sprites/SpriteLayerDrawing.h"
+#include "Contents/Sprites/SpriteLayerOrder.h"
 #include "Render/Renderer.h"
 #include "Resource/Sprites/ActionResource.h"
 #include "Resource/Sprites/SpriteResource.h"
@@ -38,7 +52,7 @@
 
 namespace enhanced {
   namespace {
-    constexpr int kBuildsPerFrame = 2;  // new pairs prepared per rendered frame: a crowd fills in over a few frames
+    constexpr int kBuildsPerFrame = 4;  // new pairs prepared per rendered frame: a crowd fills in over a few frames
 
     struct Step {
       SpriteRleImage image;             // what the game draws; runs point into `runs`
@@ -56,28 +70,38 @@ namespace enhanced {
       const CSprRes* sprite;
       const CActRes* action;
       std::uint32_t frames;  // animation << 16 | frame; the next frame follows from the motion type
+      int cell;              // the frame's cell that is interpolated
       bool looping;
       bool operator==(const Key& other) const {
-        return sprite == other.sprite && action == other.action && frames == other.frames && looping == other.looping;
+        return sprite == other.sprite && action == other.action && frames == other.frames && cell == other.cell && looping == other.looping;
       }
     };
     struct KeyHash {
       std::size_t operator()(const Key& key) const {
-        return std::hash<const void*>()(key.sprite) * 31u ^ std::hash<const void*>()(key.action) * 17u ^ key.frames * 2u ^ (key.looping ? 1u : 0u);
+        return std::hash<const void*>()(key.sprite) * 31u ^ std::hash<const void*>()(key.action) * 17u ^ key.frames * 2u ^
+               static_cast<std::size_t>(key.cell) * 7u ^ (key.looping ? 1u : 0u);
       }
     };
 
     std::unordered_map<Key, std::unique_ptr<Pair>, KeyHash> g_pairs;
+
     unsigned g_frame;
     int g_builtThisFrame;
 
     void (CRenderObject::*g_drawSprite)(int, bool, float);
     void (CSprRes::*g_unload)();
+    void (SpriteLayerRenderer::*g_renderLayers)(const float*, int, char);
+    void (SpriteLayerRenderer::*g_drawLayer)(int, int, const ActionFrame*, SpriteLayerResources, int, int, bool);
 
-    // A frame this can interpolate from or to: one unscaled, unrotated palette image.
-    const SpriteFrameCell* PlainCell(const CSprRes& sprite, const ActionFrame& frame) {
-      if (frame.cellCount != 1 || frame.cells.size() != 1) return nullptr;
-      const SpriteFrameCell& cell = frame.cells[0];
+    // The player being drawn by SpriteLayerRenderer::Render and the step all its layers show (-1: none).
+    const CPc* g_layerPc;
+    int g_layerNext = -1;
+    int g_layerStep = -1;
+
+    // A cell this can interpolate from or to: an unscaled, unrotated palette image.
+    const SpriteFrameCell* PlainCell(const CSprRes& sprite, const ActionFrame& frame, unsigned index) {
+      if (index >= frame.cells.size() || static_cast<int>(index) >= frame.cellCount) return nullptr;
+      const SpriteFrameCell& cell = frame.cells[index];
       if (cell.imageType != 0 || cell.image < 0 || static_cast<std::size_t>(cell.image) >= sprite.images[0].size()) return nullptr;
       if (cell.scaleX != 1.0f || cell.scaleY != 1.0f || cell.rotation != 0) return nullptr;
       const SpriteRleImage* image = sprite.images[0][cell.image];
@@ -124,79 +148,214 @@ namespace enhanced {
       return pair;
     }
 
-    struct RenderObjectHook : CRenderObject {
-      // Where the motion is between its current frame and the next: the next frame's index (or -1) and how far, 0..1.
-      // The same clock and arithmetic as CRenderObject::ProcessMotion, which chose render.curMotion.
-      int NextFrame(const CActRes& action, float& fraction) const {
-        const RenderObjectState& r = this->render;
-        if (r.animationSequenceActive != 0 || r.isMotionFinished || r.isMotionFreezed || !(r.speed > 0.0f)) return -1;
-        if (r.motionType != MT_LOOP && r.motionType != MT_ONETIME) return -1;
-        const int count = static_cast<int>(action.FrameCount(r.previousAnimation));
-        if (count < 2) return -1;
-        float position = static_cast<float>(static_cast<double>(timeGetTime() - r.motionStartTime) / 24.0) / r.speed;
-        int whole = static_cast<int>(position);
-        if (whole % count != r.curMotion) {
-          // Not the clock's frame: a walking actor's comes from the distance covered (ProcessMotionWithDist).
-          const auto* actor = dynamic_cast<const CGameActor*>(static_cast<const CRenderObject*>(this));
-          if (!actor || r.motionType != MT_LOOP) return -1;
-          position = actor->dist * 0.37f * 4.0f / r.speed;
-          whole = static_cast<int>(position);
-          // Neither: the frame was set some other way, or the clock moved on since; nothing to add.
-          if (!(position >= 0.0f) || whole % count != r.curMotion) return -1;
+    // The pair for `cell` of frame `current` of `animation` and the same cell of frame `next`: cached, or built
+    // within this frame's budget; null when there is none (yet) and the game's frame is shown.
+    const Pair* FindPair(CSprRes& sprite, const CActRes& action, unsigned animation, unsigned current, int next, unsigned cellIndex, bool looping) {
+      if (animation >= 0x10000u || current >= 0x10000u) return nullptr;
+      const std::vector<ActionFrame>& frames = action.Animation(animation);
+      const SpriteFrameCell* from = current < frames.size() ? PlainCell(sprite, frames[current], cellIndex) : nullptr;
+      const SpriteFrameCell* to = from && static_cast<unsigned>(next) < frames.size() ? PlainCell(sprite, frames[next], cellIndex) : nullptr;
+      if (!to) return nullptr;
+      const Key key{&sprite, &action, animation << 16 | current, static_cast<int>(cellIndex), looping};
+      auto found = g_pairs.find(key);
+      if (found == g_pairs.end()) {
+        if (g_frame != g_renderer->frame) {
+          g_frame = g_renderer->frame;
+          g_builtThisFrame = 0;
         }
-        fraction = position - static_cast<float>(whole);
-        if (r.curMotion + 1 < count) return r.curMotion + 1;
-        return r.motionType == MT_LOOP ? 0 : -1;
+        if (g_builtThisFrame >= kBuildsPerFrame) return nullptr;
+        ++g_builtThisFrame;
+        found = g_pairs.emplace(key, Build(sprite, *from, *to)).first;
       }
+      return found->second->valid ? found->second.get() : nullptr;
+    }
 
+    // For the length of one call: the cell shows step `step` of `pair`. The image is put in the sprite's own table so
+    // the game's atlas (keyed by image and palette) caches its texture like any other frame's.
+    class ShowStep {
+    public:
+      ShowStep(CSprRes& sprite, const SpriteFrameCell& cell, const Step& step)
+          : cell_(const_cast<SpriteFrameCell&>(cell)), slot_(sprite.images[0][cell.image]), savedCell_(cell), savedImage_(slot_) {
+        slot_ = const_cast<SpriteRleImage*>(&step.image);
+        cell_.x = step.x;
+        cell_.y = step.y;
+      }
+      ~ShowStep() {
+        cell_ = savedCell_;
+        slot_ = savedImage_;
+      }
+      ShowStep(const ShowStep&) = delete;
+      ShowStep& operator=(const ShowStep&) = delete;
+
+    private:
+      SpriteFrameCell& cell_;
+      SpriteRleImage*& slot_;
+      const SpriteFrameCell savedCell_;
+      SpriteRleImage* const savedImage_;
+    };
+
+    // Where `object`'s motion is between its current frame and the next: the next frame's index (or -1) and how far,
+    // 0..1. The same clock and arithmetic as CRenderObject::ProcessMotion, which chose render.curMotion.
+    int NextFrame(const CRenderObject& object, const CActRes& action, float& fraction) {
+      // Only game actors (monsters, NPCs, players) take their frame from CRenderObject::ProcessMotion or
+      // CGameActor::ProcessMotionWithDist. Effects choose theirs in their own OnProcess: an emote bubble
+      // (CMsgEffect::OnProcess, MET_EMOTION) plays its frames once with the same clock, so it would match it while its
+      // frames are unrelated drawings and its last frame is not followed by the first. The 3D actors override
+      // ProcessMotion.
+      const auto* actor = dynamic_cast<const CGameActor*>(&object);
+      if (!actor || dynamic_cast<const C3dGrannyGameActor*>(&object) || dynamic_cast<const CGrannyPc*>(&object)) return -1;
+      const RenderObjectState& r = object.render;
+      if (r.animationSequenceActive != 0 || r.timedSequenceActive != 0 || r.frameSequenceActive != 0) return -1;
+      if (r.isMotionFinished || r.isMotionFreezed || !(r.speed > 0.0f)) return -1;
+      if (r.motionType != MT_LOOP && r.motionType != MT_ONETIME) return -1;
+      const int count = static_cast<int>(action.FrameCount(r.previousAnimation));
+      if (count < 2) return -1;
+      // A walking actor's frame comes from the distance it has covered (CGameActor::ProcessMotionWithDist), not
+      // the clock: checked first, as the clock's frame can match it by chance and would give a wrong fraction.
+      float position = -1.0f;
+      int whole = -1;
+      if (r.motionType == MT_LOOP && r.state == ST_MOVE && actor->isNeverAnimation == 0) {
+        position = actor->dist * 0.37f * 4.0f / r.speed;
+        whole = static_cast<int>(position);
+      }
+      if (!(position >= 0.0f) || whole % count != r.curMotion) {
+        position = static_cast<float>(static_cast<double>(timeGetTime() - r.motionStartTime) / 24.0) / r.speed;
+        whole = static_cast<int>(position);
+        // Neither: the frame was set some other way, or the clock moved on since; nothing to add.
+        if (!(position >= 0.0f) || whole % count != r.curMotion) return -1;
+      }
+      fraction = position - static_cast<float>(whole);
+      if (r.curMotion + 1 < count) return r.curMotion + 1;
+      return r.motionType == MT_LOOP ? 0 : -1;
+    }
+
+    // The step shown for a fraction: -1 the frame itself, else an in-between.
+    int StepFor(int next, float fraction) {
+      return next < 0 ? -1 : static_cast<int>(fraction * (kMorphSteps + 1)) - 1;
+    }
+
+    struct RenderObjectHook : CRenderObject {
       void DrawSpriteDetour(int argument, bool seasonal, float offset) {
         CSprRes* sprite = this->render.sprite;
         CActRes* action = this->render.action;
         float fraction = 0.0f;
-        const int next = g_settings.smoothSprites && InWorldRender() && !seasonal && sprite && action ? this->NextFrame(*action, fraction) : -1;
-        const int step = next < 0 ? -1 : static_cast<int>(fraction * (kMorphSteps + 1)) - 1;  // -1: the frame itself
+        // `seasonal` is true for every monster (CNpc::Render passes IsMonsterClass): it only swaps the sprite for a
+        // guild leader's seasonal costume, the one case where render.sprite/action are not what gets drawn.
+        const bool swapped = seasonal && g_session.guildLeader == 1;
+        const int next = g_settings.smoothSprites && InWorldRender() && !swapped && sprite && action ? NextFrame(*this, *action, fraction) : -1;
+        const int step = StepFor(next, fraction);
         if (step < 0) {
           (this->*g_drawSprite)(argument, seasonal, offset);
           return;
         }
         const unsigned animation = static_cast<unsigned>(this->render.previousAnimation);
-        const std::vector<ActionFrame>& frames = action->Animation(animation);
         const unsigned current = static_cast<unsigned>(this->render.curMotion);
-        const SpriteFrameCell* from = current < frames.size() ? PlainCell(*sprite, frames[current]) : nullptr;
-        const SpriteFrameCell* to = from && static_cast<unsigned>(next) < frames.size() ? PlainCell(*sprite, frames[next]) : nullptr;
-        const Pair* pair = nullptr;
-        if (to && animation < 0x10000u && current < 0x10000u) {
-          const Key key{sprite, action, animation << 16 | current, this->render.motionType == MT_LOOP};
-          auto found = g_pairs.find(key);
-          if (found == g_pairs.end()) {
-            if (g_frame != g_renderer->frame) {
-              g_frame = g_renderer->frame;
-              g_builtThisFrame = 0;
-            }
-            if (g_builtThisFrame < kBuildsPerFrame) {
-              ++g_builtThisFrame;
-              found = g_pairs.emplace(key, Build(*sprite, *from, *to)).first;
-            }
-          }
-          if (found != g_pairs.end() && found->second->valid) pair = found->second.get();
-        }
+        // DrawSprite draws every cell of the frame: only single-cell frames can be replaced as a whole.
+        const std::vector<ActionFrame>& frames = action->Animation(animation);
+        const Pair* pair = current < frames.size() && frames[current].cellCount == 1
+                             ? FindPair(*sprite, *action, animation, current, next, 0, this->render.motionType == MT_LOOP)
+                             : nullptr;
         if (!pair) {
           (this->*g_drawSprite)(argument, seasonal, offset);
           return;
         }
-        // For this call only: the frame's cell shows the in-between. The image is put in the sprite's own table so
-        // the game's atlas (keyed by image and palette) caches its texture like any other frame's.
-        const Step& shown = pair->steps[step];
-        SpriteFrameCell& cell = const_cast<SpriteFrameCell&>(*from);
-        SpriteRleImage*& slot = sprite->images[0][cell.image];
-        const SpriteFrameCell savedCell = cell;
-        SpriteRleImage* const savedImage = slot;
-        slot = const_cast<SpriteRleImage*>(&shown.image);
-        cell.x = shown.x;
-        cell.y = shown.y;
+        const ShowStep shown(*sprite, frames[current].cells[0], pair->steps[step]);
         (this->*g_drawSprite)(argument, seasonal, offset);
-        cell = savedCell;
-        slot = savedImage;
+      }
+    };
+
+    // Moves anchor 0 of up to a few frames `share` of the way to the next frame's for one call, then puts them back.
+    class MoveAnchors {
+    public:
+      void Add(const CActRes* action, unsigned animation, unsigned current, unsigned next, float share) {
+        if (!action || count_ == kMax || animation >= action->animations.size()) return;
+        const std::vector<ActionFrame>& frames = action->Animation(animation);
+        if (current >= frames.size() || next >= frames.size()) return;
+        ActionFrame& from = const_cast<ActionFrame&>(frames[current]);
+        const ActionFrame& to = frames[next];
+        if (from.anchorCount <= 0 || to.anchorCount <= 0 || from.anchors.empty() || to.anchors.empty()) return;
+        if (from.anchors[0].attachmentId != to.anchors[0].attachmentId) return;
+        ActionAnchor& anchor = from.anchors[0];
+        for (int i = 0; i < count_; ++i) {
+          if (saved_[i].anchor == &anchor) return;
+        }
+        saved_[count_++] = {&anchor, anchor};
+        anchor.x = static_cast<std::int32_t>(std::lround(anchor.x + (to.anchors[0].x - anchor.x) * share));
+        anchor.y = static_cast<std::int32_t>(std::lround(anchor.y + (to.anchors[0].y - anchor.y) * share));
+      }
+      ~MoveAnchors() {
+        while (count_ > 0) {
+          --count_;
+          *saved_[count_].anchor = saved_[count_].value;
+        }
+      }
+
+    private:
+      static constexpr int kMax = 3;
+      struct Saved {
+        ActionAnchor* anchor;
+        ActionAnchor value;
+      };
+      Saved saved_[kMax];
+      int count_ = 0;
+    };
+
+    struct LayerHook : SpriteLayerRenderer {
+      // One step for the whole character, chosen from the motion that set render.curMotion (render.action's count).
+      void RenderDetour(const float* matrix, int blendMode, char blendVariant) {
+        const CPc* pc = this->pc;
+        float fraction = 0.0f;
+        const int next = g_settings.smoothSprites && InWorldRender() && pc && pc->render.action ? NextFrame(*pc, *pc->render.action, fraction) : -1;
+        const int step = StepFor(next, fraction);
+        if (step < 0) {
+          (this->*g_renderLayers)(matrix, blendMode, blendVariant);
+          return;
+        }
+        g_layerPc = pc;
+        g_layerNext = next;
+        g_layerStep = step;
+        (this->*g_renderLayers)(matrix, blendMode, blendVariant);
+        g_layerPc = nullptr;
+        g_layerNext = -1;
+        g_layerStep = -1;
+      }
+
+      void DrawLayerDetour(int index, int layer, const ActionFrame* frame, SpriteLayerResources resources, int animation, int frameIndex, bool replaced) {
+        CPc* pc = this->pc;
+        CSprRes* sprite = resources.sprite;
+        const CActRes* action = resources.action;
+        if (g_layerStep < 0 || pc != g_layerPc || replaced || !frame || !sprite || !action) {
+          (this->*g_drawLayer)(index, layer, frame, resources, animation, frameIndex, replaced);
+          return;
+        }
+        // Only the layer's own frame for render.curMotion (not a synced or substituted one) has a known next frame,
+        // and only when the layer has as many frames as the motion that is followed.
+        const unsigned anim = static_cast<unsigned>(pc->render.previousAnimation);
+        const unsigned current = static_cast<unsigned>(pc->render.curMotion);
+        const unsigned next = static_cast<unsigned>(g_layerNext);
+        if (anim >= action->animations.size() || action->FrameCount(anim) != pc->render.action->FrameCount(anim) ||
+            &action->Frame(anim, current) != frame) {
+          (this->*g_drawLayer)(index, layer, frame, resources, animation, frameIndex, replaced);
+          return;
+        }
+        const float share = static_cast<float>(g_layerStep + 1) / (kMorphSteps + 1);
+        // ResolveCell offsets a layer by the body frame's anchor (GetEquipAction(0) for the head, (1) for the rest)
+        // minus the layer's own: all three move the same share so the offset is the in-between one.
+        MoveAnchors anchors;
+        anchors.Add(action, anim, current, next, share);
+        anchors.Add(static_cast<const CActRes*>(pc->GetEquipAction(0)), anim, current, next, share);
+        anchors.Add(static_cast<const CActRes*>(pc->GetEquipAction(1)), anim, current, next, share);
+        // The cell DrawLayer draws: GetSlotLayer gives 1 for the head (and for every layer of a special monster
+        // costume), 0 otherwise; the shield draws them all.
+        const unsigned cellIndex = layer == SPRITE_LAYER_HEAD || g_session.IsSpecialMonsterJob(this->layerViews[layer]) ? 1u : 0u;
+        const bool whole = layer != SPRITE_LAYER_SHIELD || frame->cellCount == 1;
+        const Pair* pair = whole ? FindPair(*sprite, *action, anim, current, g_layerNext, cellIndex, pc->render.motionType == MT_LOOP) : nullptr;
+        if (!pair) {
+          (this->*g_drawLayer)(index, layer, frame, resources, animation, frameIndex, replaced);
+          return;
+        }
+        const ShowStep shown(*sprite, frame->cells[cellIndex], pair->steps[g_layerStep]);
+        (this->*g_drawLayer)(index, layer, frame, resources, animation, frameIndex, replaced);
       }
     };
 
@@ -218,6 +377,8 @@ namespace enhanced {
 
   bool InstallSpriteInterpolation(const RoHostApi* host) {
     return ro::Hook(host, &CRenderObject::DrawSprite, &RenderObjectHook::DrawSpriteDetour, g_drawSprite, kName) &&
+           ro::Hook(host, &SpriteLayerRenderer::Render, &LayerHook::RenderDetour, g_renderLayers, kName) &&
+           ro::Hook(host, &SpriteLayerRenderer::DrawLayer, &LayerHook::DrawLayerDetour, g_drawLayer, kName) &&
            ro::HookVirtual(host, "?Unload@CSprRes@@UAEXXZ", &SpriteHook::UnloadDetour, g_unload, kName);
   }
 }

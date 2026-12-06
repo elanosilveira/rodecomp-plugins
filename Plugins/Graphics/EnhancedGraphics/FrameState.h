@@ -1,5 +1,4 @@
-// What the world pass needs to know about this frame, measured from the camera in CView::Render: how the ground moved
-// on screen since the last frame (motion blur), how far the ground is (fog), where the player is (motion blur leaves
+// What the world pass needs to know about this frame, measured from the camera in CView::Render: how far the ground is (fog), where the player is (motion blur leaves
 // the followed character sharp; the tilt-shift is focused at its distance) and how grey the picture is.
 #ifndef RAGEXE_PLUGIN_ENHANCEDGRAPHICS_FRAMESTATE_H
 #define RAGEXE_PLUGIN_ENHANCEDGRAPHICS_FRAMESTATE_H
@@ -8,11 +7,6 @@ class CView;
 
 namespace enhanced {
   struct FrameState {
-    // Row-major projective map taking a pixel of this frame to where the same ground point was on the previous frame;
-    // identity when the camera did not move or the last frame is not comparable (map change, teleport, resize).
-    float motion[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-    // Reference exposure (1/30 s) / this frame's duration; 0 without a comparable previous frame.
-    float shutter = 0.0f;
     // dot(float3(u, v, 1), groundDepth) = 1 / view depth of the ground plane at screen (u, v).
     float groundDepth[3] = {0.0f, 0.0f, 1.0f / 300.0f};
     // The player's character: centre (u, v) and radius in screen heights; radius 0 when there is none on screen.

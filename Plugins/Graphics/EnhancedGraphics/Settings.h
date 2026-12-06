@@ -16,7 +16,6 @@ namespace enhanced {
     // Post-processing.
     float sharpen = 0.0f;
     float diffusion = 0.0f;
-    float motionBlur = 0.0f;
     float vignette = 0.0f;
     float tiltShift = 0.0f;
     Grade grade = Grade::Off;
@@ -47,7 +46,7 @@ namespace enhanced {
     const char* const* names;   // Choice: the stored names
     int count;
   };
-  constexpr int kSettingCount = 15;
+  constexpr int kSettingCount = 14;
   extern const SettingInfo kSettingInfo[kSettingCount];
   // An Amount's value, a Choice's index, or a Toggle's 0 / 1.
   float GetSetting(const Settings& settings, int index);

@@ -19,7 +19,6 @@ namespace enhanced {
     // so the same setting looks the same at any size.
     constants.k[1][0] = s.sharpen * std::clamp(720.0f / static_cast<float>(height), 0.5f, 1.5f);
     constants.k[1][1] = s.diffusion;
-    constants.k[1][2] = s.motionBlur;
     constants.k[1][3] = s.vignette;
     constants.k[2][0] = g_frame.gray;
     constants.k[2][2] = s.tiltShift;
@@ -27,12 +26,9 @@ namespace enhanced {
     std::copy_n(g_frame.focusAlong, 4, constants.k[10]);
     static const ULONGLONG start = GetTickCount64();
     constants.k[2][1] = static_cast<float>(GetTickCount64() - start) * 0.001f;
-    for (int row = 0; row < 3; ++row)
-      std::copy_n(g_frame.motion[row], 3, constants.k[5 + row]);
     constants.k[4][3] = g_frame.groundDepth[0];
     constants.k[5][3] = g_frame.groundDepth[1];
     constants.k[6][3] = g_frame.groundDepth[2];
-    constants.k[7][3] = g_frame.shutter;
     std::copy_n(g_frame.focus, 3, constants.k[9]);
     float fog = 0.0f;
     float fogColor[3] = {0.0f, 0.0f, 0.0f};
@@ -75,7 +71,6 @@ namespace enhanced {
     constants.k[3][1] = fogColor[1];
     constants.k[3][2] = fogColor[2];
     constants.k[3][3] = fog * s.weatherStrength;
-    constants.k[4][2] = s.weather == Weather::Sunny ? 0.55f : 0.65f;  // bright-pass threshold
   }
 
   void FillPassConstants(Constants& constants, unsigned width, unsigned height, float stepU, float stepV) {

@@ -15,20 +15,19 @@ namespace enhanced {
     const char* const kWeathers[] = {"Off", "Sunny", "Sunrise", "Sunset", "Overcast", "Fog", "Rain", "Snow", "Night", "Moonlight"};
     const char* const kGrays[] = {"Off", "Always", "WhenDead"};
 
-    enum Index { kGrade = 5, kWeather = 7, kGray = 9, kSmoothAnimations = 13, kSmoothSprites = 14 };
+    enum Index { kGrade = 4, kWeather = 6, kGray = 8, kSmoothAnimations = 12, kSmoothSprites = 13 };
 
     // The Amount settings' fields, by index.
     float Settings::* const kAmounts[kSettingCount] = {
-      &Settings::sharpen,  &Settings::diffusion,     &Settings::motionBlur, &Settings::vignette,        &Settings::tiltShift,
-      nullptr,             &Settings::gradeStrength, nullptr,               &Settings::weatherStrength, nullptr,
-      &Settings::shadows,  &Settings::shadowSoftness, &Settings::water,     nullptr,                    nullptr,
+      &Settings::sharpen, &Settings::diffusion,       &Settings::vignette, &Settings::tiltShift, nullptr,
+      &Settings::gradeStrength, nullptr,             &Settings::weatherStrength, nullptr, &Settings::shadows,
+      &Settings::shadowSoftness, &Settings::water,   nullptr,             nullptr,
     };
   }
 
   const SettingInfo kSettingInfo[kSettingCount] = {
     {"Sharpen", "Sharpening", Kind::Amount, 1.0f, 0.05f, nullptr, 0},
     {"LightDiffusion", "Light diffusion", Kind::Amount, 1.0f, 0.05f, nullptr, 0},
-    {"MotionBlur", "Motion blur", Kind::Amount, 1.0f, 0.05f, nullptr, 0},
     {"Vignette", "Vignette", Kind::Amount, 1.0f, 0.05f, nullptr, 0},
     {"TiltShift", "Tilt-shift", Kind::Amount, 1.0f, 0.05f, nullptr, 0},
     {"Grade", "Colour grade", Kind::Choice, 0.0f, 0.0f, kGrades, 7},
@@ -71,7 +70,7 @@ namespace enhanced {
   }
 
   bool Settings::PostProcessing() const {
-    return sharpen > 0.0f || diffusion > 0.0f || motionBlur > 0.0f || vignette > 0.0f || tiltShift > 0.0f || (grade != Grade::Off && gradeStrength > 0.0f) ||
+    return sharpen > 0.0f || diffusion > 0.0f || vignette > 0.0f || tiltShift > 0.0f || (grade != Grade::Off && gradeStrength > 0.0f) ||
            (weather != Weather::Off && weatherStrength > 0.0f) || gray != Gray::Off;
   }
 
@@ -100,9 +99,9 @@ namespace enhanced {
 
   void LogSettings() {
     const Settings& s = g_settings;
-    g_host->Log("%s: sharpen %.2f, diffusion %.2f, motion blur %.2f, vignette %.2f, tilt-shift %.2f, grade %s, weather %s, gray %s, shadows %.2f "
+    g_host->Log("%s: sharpen %.2f, diffusion %.2f, vignette %.2f, tilt-shift %.2f, grade %s, weather %s, gray %s, shadows %.2f "
                 "(softness %.2f), water %.2f, smooth animations %s, smooth sprites %s",
-                kName, s.sharpen, s.diffusion, s.motionBlur, s.vignette, s.tiltShift, kGrades[static_cast<int>(s.grade)],
+                kName, s.sharpen, s.diffusion, s.vignette, s.tiltShift, kGrades[static_cast<int>(s.grade)],
                 kWeathers[static_cast<int>(s.weather)], kGrays[static_cast<int>(s.gray)], s.shadows, s.shadowSoftness, s.water,
                 s.smoothAnimations ? "on" : "off", s.smoothSprites ? "on" : "off");
   }

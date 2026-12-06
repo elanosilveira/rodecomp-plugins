@@ -29,8 +29,11 @@ namespace enhanced {
       IDirect3DTexture9* texture = nullptr;
       IDirect3DSurface9* surface = nullptr;
 
-      bool Create(IDirect3DDevice9* device, UINT width, UINT height) {
-        return SUCCEEDED(device->CreateTexture(width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT, &texture, nullptr)) &&
+      UINT width = 0, height = 0;
+
+      bool Create(IDirect3DDevice9* device, UINT w, UINT h, D3DFORMAT format) {
+        width = w, height = h;
+        return SUCCEEDED(device->CreateTexture(w, h, 1, D3DUSAGE_RENDERTARGET, format, D3DPOOL_DEFAULT, &texture, nullptr)) &&
                SUCCEEDED(texture->GetSurfaceLevel(0, &surface));
       }
       void Drop() {
@@ -46,19 +49,22 @@ namespace enhanced {
       bool failed = false;
       unsigned revision = 0;  // g_settingsRevision the colour transforms were built for
       Target copy;
-      Target bloom[2];
+      // Light diffusion: the downsampled levels, then the levels merged back up (up[0] is what the final pass reads).
+      Target down[BloomLevels];
+      Target up[BloomLevels - 1];
       IDirect3DVolumeTexture9* luts[2] = {};
       IDirect3DVertexShader9* vertex = nullptr;
-      IDirect3DPixelShader9* bright = nullptr;
-      IDirect3DPixelShader9* blur = nullptr;
+      IDirect3DPixelShader9* prefilter = nullptr;
+      IDirect3DPixelShader9* downsample = nullptr;
+      IDirect3DPixelShader9* upsample = nullptr;
       IDirect3DPixelShader9* final = nullptr;
       IDirect3DStateBlock9* saved = nullptr;
     } g_state;
 
     void DropSized() {
       g_state.copy.Drop();
-      g_state.bloom[0].Drop();
-      g_state.bloom[1].Drop();
+      for (Target& level : g_state.down) level.Drop();
+      for (Target& level : g_state.up) level.Drop();
       g_state.width = g_state.height = 0;
     }
 
@@ -128,12 +134,13 @@ namespace enhanced {
       }
       if (!g_state.final) {
         g_state.vertex = CompileVertexShader(device);
-        g_state.bright = CompilePixelShader(device, "PSBright");
-        g_state.blur = CompilePixelShader(device, "PSBlur");
+        g_state.prefilter = CompilePixelShader(device, "PSBloomPrefilter");
+        g_state.downsample = CompilePixelShader(device, "PSBloomDown");
+        g_state.upsample = CompilePixelShader(device, "PSBloomUp");
         g_state.final = CompilePixelShader(device, "PSFinal");
         g_state.luts[0] = CreateLut(device, Lut::Weather);
         g_state.luts[1] = CreateLut(device, Lut::Grade);
-        if (!g_state.vertex || !g_state.bright || !g_state.blur || !g_state.final || !g_state.luts[0] || !g_state.luts[1] ||
+        if (!g_state.vertex || !g_state.prefilter || !g_state.downsample || !g_state.upsample || !g_state.final || !g_state.luts[0] || !g_state.luts[1] ||
             FAILED(device->CreateStateBlock(D3DSBT_ALL, &g_state.saved))) {
           g_host->Log("%s: Direct3D 9 post-processing unavailable (shader model 3 shaders or textures could not be created)", kName);
           ReleasePostDX9();
@@ -159,12 +166,16 @@ namespace enhanced {
           return false;
         }
       }
-      if (g_state.width != width || g_state.height != height || (g_settings.Bloom() && !g_state.bloom[0].texture)) {
+      if (g_state.width != width || g_state.height != height || (g_settings.Bloom() && !g_state.down[0].texture)) {
         DropSized();
-        const UINT bw = (width + BloomDivisor - 1) / BloomDivisor;
-        const UINT bh = (height + BloomDivisor - 1) / BloomDivisor;
-        if (!g_state.copy.Create(device, width, height) || (g_settings.Bloom() &&
-            (!g_state.bloom[0].Create(device, bw, bh) || !g_state.bloom[1].Create(device, bw, bh)))) {
+        bool created = g_state.copy.Create(device, width, height, D3DFMT_X8R8G8B8);
+        // Half-float levels: the glow is kept in a range above 1 until the final pass.
+        for (UINT i = 0; created && g_settings.Bloom() && i < BloomLevels; ++i) {
+          const UINT w = BloomLevelSize(width, i), h = BloomLevelSize(height, i);
+          created = g_state.down[i].Create(device, w, h, D3DFMT_A16B16G16R16F) &&
+                    (i + 1 == BloomLevels || g_state.up[i].Create(device, w, h, D3DFMT_A16B16G16R16F));
+        }
+        if (!created) {
           DropSized();
           return false;
         }
@@ -194,8 +205,9 @@ namespace enhanced {
     Release(g_state.luts[0]);
     Release(g_state.luts[1]);
     Release(g_state.vertex);
-    Release(g_state.bright);
-    Release(g_state.blur);
+    Release(g_state.prefilter);
+    Release(g_state.downsample);
+    Release(g_state.upsample);
     Release(g_state.final);
     Release(g_state.saved);
     g_state.device = nullptr;
@@ -250,20 +262,25 @@ namespace enhanced {
       device->SetSamplerState(stage, D3DSAMP_SRGBTEXTURE, FALSE);
     }
 
-    const UINT bw = (desc.Width + BloomDivisor - 1) / BloomDivisor;
-    const UINT bh = (desc.Height + BloomDivisor - 1) / BloomDivisor;
     Constants constants;
     bool ready = true;
     if (g_settings.Bloom()) {
-      FillPassConstants(constants, bw, bh, 1.0f / desc.Width, 1.0f / desc.Height);
-      ready = Pass(device, g_state.bloom[0].surface, g_state.copy.texture, g_state.bright, constants);
-      FillPassConstants(constants, bw, bh, 1.0f / bw, 0.0f);
-      ready = ready && Pass(device, g_state.bloom[1].surface, g_state.bloom[0].texture, g_state.blur, constants);
-      FillPassConstants(constants, bw, bh, 0.0f, 1.0f / bh);
-      ready = ready && Pass(device, g_state.bloom[0].surface, g_state.bloom[1].texture, g_state.blur, constants);
+      FillPassConstants(constants, g_state.down[0].width, g_state.down[0].height, 1.0f / desc.Width, 1.0f / desc.Height);
+      ready = Pass(device, g_state.down[0].surface, g_state.copy.texture, g_state.prefilter, constants);
+      for (UINT i = 1; ready && i < BloomLevels; ++i) {
+        const Target& from = g_state.down[i - 1];
+        FillPassConstants(constants, g_state.down[i].width, g_state.down[i].height, 1.0f / from.width, 1.0f / from.height);
+        ready = Pass(device, g_state.down[i].surface, from.texture, g_state.downsample, constants);
+      }
+      for (UINT i = BloomLevels - 1; ready && i-- > 0;) {
+        const Target& from = i + 2 == BloomLevels ? g_state.down[i + 1] : g_state.up[i + 1];
+        FillPassConstants(constants, g_state.up[i].width, g_state.up[i].height, 1.0f / from.width, 1.0f / from.height);
+        constants.k[4][2] = BloomScatter;
+        ready = SUCCEEDED(device->SetTexture(1, g_state.down[i].texture)) && Pass(device, g_state.up[i].surface, from.texture, g_state.upsample, constants);
+      }
     }
 
-    if (ready && SUCCEEDED(device->SetRenderTarget(0, backBuffer)) && SUCCEEDED(device->SetTexture(1, g_state.bloom[0].texture)) &&
+    if (ready && SUCCEEDED(device->SetRenderTarget(0, backBuffer)) && SUCCEEDED(device->SetTexture(1, g_state.up[0].texture)) &&
         SUCCEEDED(device->SetTexture(2, g_state.luts[0])) && SUCCEEDED(device->SetTexture(3, g_state.luts[1]))) {
       FillFinalConstants(constants, desc.Width, desc.Height);
       // The tilt-shift reads the world's depth buffer when this frame was drawn into the readable one.

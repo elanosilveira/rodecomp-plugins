@@ -2,7 +2,7 @@
 
 namespace enhanced {
   // DX12: VSMain draws a full-screen triangle from SV_VertexID and k[] are root constants. DX9 (ps_3_0 needs vs_3_0):
-  // VSMain takes a clip-space quad and k[] are c0-c9 of both shaders.
+  // VSMain takes a clip-space quad and k[] are c0-c10 of both shaders.
   const char kShaderSource[] = R"(
 #ifdef DX12
 cbuffer PassConstants : register(b0) { float4 k[11]; };
@@ -59,23 +59,56 @@ float Hash(float2 p) {
   h += dot(h, h.yzx + 33.33);
   return frac((h.x + h.y) * h.z);
 }
-// Screen -> bloom target: 4 bilinear taps (a 4x4 box) keeping what is brighter than the threshold.
-float4 PSBright(PSIn i) : TARGET {
+// Light diffusion, built like Unreal Engine 5's and Call of Duty: Advanced Warfare's bloom (Jimenez, "Next Generation
+// Post Processing", SIGGRAPH 2014): a chain of half-size levels made with a 13-tap filter, then merged back up with a
+// 3x3 tent, so the glow is wide and smooth. The game's image is low dynamic range: it is expanded with a bounded
+// inverse tonemap whose white is 4 times the scene's mid range (ToLdr undoes it exactly), so a pixel keeps its own
+// energy. An unbounded expansion (inverse Reinhard) turns a pale stone ground into a light 10 to 50 times brighter than
+// it is, and the whole floor glows.
+static const float HdrWhite = 4.0;
+float3 ToHdr(float3 c) { return c / (1.0 - saturate(c) * (1.0 - 1.0 / HdrWhite)); }
+float3 ToLdr(float3 h) { return h / (1.0 + h * (1.0 - 1.0 / HdrWhite)); }
+
+// 13 taps around uv, k[4].xy the source's texel size; `karis` weighs each group of 4 by 1 / (1 + luma) so a single
+// bright pixel (a sprite's sparkle) does not flicker into a blob.
+float3 Down13(float2 uv, bool karis) {
   float2 d = k[4].xy;
-  float3 c = S0(i.uv + d * float2(-1, -1)).rgb + S0(i.uv + d * float2(1, -1)).rgb + S0(i.uv + d * float2(-1, 1)).rgb + S0(i.uv + d * float2(1, 1)).rgb;
-  c *= 0.25;
-  float y = Luma(c);
-  float keep = saturate((y - k[4].z) / max(1.0 - k[4].z, 0.001));
+  float3 a = S0(uv + d * float2(-2, -2)).rgb, b = S0(uv + d * float2(0, -2)).rgb, c = S0(uv + d * float2(2, -2)).rgb;
+  float3 e = S0(uv + d * float2(-1, -1)).rgb, f = S0(uv + d * float2(1, -1)).rgb;
+  float3 g = S0(uv + d * float2(-2, 0)).rgb, h = S0(uv).rgb, l = S0(uv + d * float2(2, 0)).rgb;
+  float3 m = S0(uv + d * float2(-1, 1)).rgb, n = S0(uv + d * float2(1, 1)).rgb;
+  float3 o = S0(uv + d * float2(-2, 2)).rgb, p = S0(uv + d * float2(0, 2)).rgb, q = S0(uv + d * float2(2, 2)).rgb;
+  float3 g0 = (e + f + m + n) * 0.25, g1 = (a + b + g + h) * 0.25, g2 = (b + c + h + l) * 0.25;
+  float3 g3 = (g + h + o + p) * 0.25, g4 = (h + l + p + q) * 0.25;
+  if (!karis) return g0 * 0.5 + (g1 + g2 + g3 + g4) * 0.125;
+  float w0 = 0.5 / (1.0 + Luma(g0)), w1 = 0.125 / (1.0 + Luma(g1)), w2 = 0.125 / (1.0 + Luma(g2));
+  float w3 = 0.125 / (1.0 + Luma(g3)), w4 = 0.125 / (1.0 + Luma(g4));
+  return (g0 * w0 + g1 * w1 + g2 * w2 + g3 * w3 + g4 * w4) / (w0 + w1 + w2 + w3 + w4);
+}
+
+// World -> first level: expanded, then a quadratic soft knee around a threshold of 2 (0.8 on screen). Only the
+// energy above it glows: a pale ground adds a little, white sparks and spell effects at the top of the range add most.
+float4 PSBloomPrefilter(PSIn i) : TARGET {
+  float3 c = ToHdr(Down13(i.uv, true));
+  float bright = max(c.r, max(c.g, c.b));
+  const float threshold = 2.0, knee = 1.0;
+  float soft = clamp(bright - threshold + knee, 0.0, 2.0 * knee);
+  soft = soft * soft / (4.0 * knee + 0.00001);
+  float keep = max(soft, bright - threshold) / max(bright, 0.00001);
   return float4(c * keep, 1.0);
 }
 
-// 9-tap gaussian along k[4].xy, with bilinear taps between texels.
-float4 PSBlur(PSIn i) : TARGET {
+// One level -> the next, half its size.
+float4 PSBloomDown(PSIn i) : TARGET { return float4(Down13(i.uv, false), 1.0); }
+
+// The smaller level (s0, k[4].xy its texel) blown up with a 3x3 tent onto this level (s1); k[4].z how far the light
+// spreads to the wider levels.
+float4 PSBloomUp(PSIn i) : TARGET {
   float2 d = k[4].xy;
-  float3 c = S0(i.uv).rgb * 0.227027;
-  c += (S0(i.uv + d * 1.384615).rgb + S0(i.uv - d * 1.384615).rgb) * 0.316216;
-  c += (S0(i.uv + d * 3.230769).rgb + S0(i.uv - d * 3.230769).rgb) * 0.070270;
-  return float4(c, 1.0);
+  float3 c = S0(i.uv).rgb * 4.0;
+  c += (S0(i.uv + float2(d.x, 0)).rgb + S0(i.uv - float2(d.x, 0)).rgb + S0(i.uv + float2(0, d.y)).rgb + S0(i.uv - float2(0, d.y)).rgb) * 2.0;
+  c += S0(i.uv + d).rgb + S0(i.uv - d).rgb + S0(i.uv + float2(d.x, -d.y)).rgb + S0(i.uv + float2(-d.x, d.y)).rgb;
+  return float4(lerp(S1(i.uv).rgb, c / 16.0, k[4].z), 1.0);
 }
 
 // Distance from the player's character in units of its radius (k[9]); the shape is taller than wide, like a sprite.
@@ -101,7 +134,12 @@ float ViewDepth(float2 uv) {
 // through the player, across the view: what counts is how far along the ground a thing is before or behind that
 // plane (k[10]), not its distance from the camera, which changes with its height. A tree beside the player is sharp
 // from foot to top. Nothing within a slab around the plane, then growing with the distance from it.
+// Overlays that stand in no place of the world (emotes, skill names, damage numbers: render.flatDepth, drawn at a fixed
+// reciprocal depth of about 0.1 by CRenderObject::CalcDepth) write the depth buffer at the near plane (k[8].w). Read as
+// a place, they would be the nearest and most out-of-focus thing on screen and spread a wide blur over everything
+// around them; they are sharp and spread nothing.
 float Confusion(float2 uv, float depth) {
+  if (depth < k[8].w * 2.0) return 0.0;
   float along = depth * dot(float3(uv, 1), k[10].xyz) + k[10].w;
   float off = max(abs(along) / k[2].w - 0.10, 0.0);
   return min(off * 0.05, 0.022) * k[0].w * k[2].z;
@@ -115,31 +153,6 @@ float4 PSFinal(PSIn i) : TARGET {
   float2 p = uv * float2(k[0].z * px.y, 1);
   float3 base = S0(uv).rgb;
   float3 scene = base;
-  if (k[1].z > 0) {
-    float3 pos = float3(i.uv * k[0].zw, 1);
-    float w = dot(pos, k[7].xyz);
-    if (w > 0.0001) {
-      float2 delta = (float2(dot(pos, k[5].xyz), dot(pos, k[6].xyz)) / w - pos.xy) * (k[7].w * k[1].z);
-      float len2;
-      // Fade the blur out on the followed character: it stays still on screen while the ground moves.
-      // The followed character stays still on screen while the ground moves: it is not blurred, and blur taps landing on
-      // it are dropped so its colours do not smear into a ghost around it.
-      float aspect = k[0].z * px.y;
-      delta *= k[9].z > 0 ? smoothstep(1.0, 1.4, FocusDistance(i.uv, aspect)) : 1.0;
-      len2 = dot(delta, delta);
-      if (len2 > 0.0625) {
-        delta *= min(1.0, k[0].w * 0.032 * rsqrt(len2)) * px;
-        float weight = 1.0;
-        [unroll] for (int j = 1; j <= 6; ++j) {
-          float2 tap = uv + delta * (j / 6.0);
-          float keep = k[9].z > 0 ? smoothstep(0.9, 1.15, FocusDistance(tap, aspect)) : 1.0;
-          scene += S0(tap).rgb * keep;
-          weight += keep;
-        }
-        scene /= weight;
-      }
-    }
-  }
   // Tilt-shift: a lens focused on the player's row of the ground. Each pixel is blurred by where the thing drawn
   // there stands in the world, so a roof, the ground behind it and a tree in front each get their own blur.
   float soft = 0.0;
@@ -204,16 +217,19 @@ float4 PSFinal(PSIn i) : TARGET {
     c = lerp(c, k[3].rgb, f);
   }
 
-  // Light diffusion: the blurred highlights added back, screen-blended so whites stay white.
+  // Light diffusion: the glow added in the expanded range, like a lens scattering a fraction of the light (Unreal
+  // Engine's bloom intensity), and compressed back: where nothing glows the picture is exactly the same.
   if (k[1].y > 0.0) {
-    float3 b = S1(uv).rgb * k[1].y * 1.6;
-    c = 1.0 - (1.0 - saturate(c)) * (1.0 - b);
+    c = ToLdr(ToHdr(c) + S1(uv).rgb * (k[1].y * 0.3));
   }
 
   if (k[8].z > 0) {
     float2 ray = k[8].xy - uv;
     float illumination = 0;
-    [unroll] for (int j = 1; j <= 6; ++j) illumination += Luma(S1(uv + ray * (j * 0.095)).rgb);
+    [unroll] for (int j = 1; j <= 6; ++j) {
+      float y = Luma(S1(uv + ray * (j * 0.095)).rgb);
+      illumination += y / (1.0 + y);
+    }
     float halo = saturate(1 - length(ray * float2(k[0].z * px.y, 1)));
     c += (1 - saturate(c)) * k[3].rgb * k[8].z * (illumination * 0.10 + halo * halo * 0.06);
   }

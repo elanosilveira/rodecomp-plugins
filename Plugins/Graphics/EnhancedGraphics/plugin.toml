@@ -1,7 +1,7 @@
 name = "EnhancedGraphics"
 category = "Graphics"
-version = "3.1.0"
-description = "Modern rendering for the DirectX 9 and DirectX 12 renderers: colour grading, weather and time-of-day looks, sharpening, light diffusion (bloom), camera motion blur, a tilt-shift lens, a grey screen when dead, real-time shadows of the ground, buildings, trees and characters, water with depth, reflections and shore foam, and smoother map and monster animations. The interface is never affected. A balanced look is on by default; type /graphics in the chat to change every setting while playing."
+version = "4.0.0"
+description = "Modern rendering for the DirectX 9 and DirectX 12 renderers: colour grading, weather and time-of-day looks, sharpening, light diffusion (bloom), a tilt-shift lens, a grey screen when dead, real-time shadows of the ground, buildings, trees and characters, water with depth, reflections and shore foam, and smoother map and monster animations. The interface is never affected. A balanced look is on by default; type /graphics in the chat to change every setting while playing."
 libs = ["d3d9.lib", "d3d12.lib", "d3dcompiler.lib", "winmm.lib"]
 
 [settings.Sharpen]
@@ -16,17 +16,8 @@ step = 0.05
 [settings.LightDiffusion]
 type = "float"
 label = "Light diffusion"
-description = "Bright areas (sun, spell effects, lamps) glow softly into their surroundings. 0 is off, 0.35 is subtle."
+description = "Only the brightest light (sun glints, spell effects, lamps) glows softly into its surroundings; the rest of the picture keeps its brightness. 0 is off, 0.35 is subtle."
 default = 0.35
-min = 0.0
-max = 1.0
-step = 0.05
-
-[settings.MotionBlur]
-type = "float"
-label = "Motion blur"
-description = "Blurs the world along the camera's movement while you walk, turn or zoom, like a film camera; the image stays sharp when the camera is still. 0 is off, 0.5 is natural."
-default = 0.3
 min = 0.0
 max = 1.0
 step = 0.05

@@ -436,13 +436,11 @@ DisableEffects.Hallucination.label=Sem ecrã de alucinação
 DisableEffects.Hallucination.description=A alucinação deixa de fazer o ecrã ondular e virar ao contrário. Os números de dano continuam a mostrar valores baralhados.
 
 # EnhancedGraphics
-EnhancedGraphics.description=Renderização moderna para DirectX 9 e DirectX 12: gradação de cor, ambientes de clima e hora do dia, nitidez, difusão de luz (bloom), desfoque de movimento da câmara, uma lente tilt-shift, ecrã cinzento ao morrer, sombras em tempo real do chão, edifícios, árvores e personagens, água com profundidade, reflexos e espuma na margem, e animações do mapa e dos monstros mais suaves. A interface nunca é afetada. Um aspeto equilibrado vem ativado por predefinição; escreve /graphics no chat para alterar todas as definições enquanto jogas.
+EnhancedGraphics.description=Renderização moderna para DirectX 9 e DirectX 12: gradação de cor, ambientes de clima e hora do dia, nitidez, difusão de luz (bloom), uma lente tilt-shift, ecrã cinzento ao morrer, sombras em tempo real do chão, edifícios, árvores e personagens, água com profundidade, reflexos e espuma na margem, e animações do mapa e dos monstros mais suaves. A interface nunca é afetada. Um aspeto equilibrado vem ativado por predefinição; escreve /graphics no chat para alterar todas as definições enquanto jogas.
 EnhancedGraphics.Sharpen.label=Nitidez
 EnhancedGraphics.Sharpen.description=Realça os detalhes de texturas e sprites sem halos; ajustada à resolução da ecrã. 0 é a imagem do jogo, 0.4 é um bom começo.
 EnhancedGraphics.LightDiffusion.label=Difusão de luz
-EnhancedGraphics.LightDiffusion.description=Áreas claras (sol, efeitos de magias, lâmpadas) brilham suavemente ao redor. 0 desativa, 0.35 é sutil.
-EnhancedGraphics.MotionBlur.label=Desfoque de movimento
-EnhancedGraphics.MotionBlur.description=Desfoca o mundo acompanhando o movimento da câmara ao andar, girar ou fazer zoom, como uma câmara de cinema; a imagem fica nítida com a câmara parada. 0 desativa, 0.5 é natural.
+EnhancedGraphics.LightDiffusion.description=Só a luz mais intensa (reflexos do sol, efeitos de magias, candeeiros) brilha suavemente sobre o que a rodeia; o resto da imagem mantém o brilho. 0 desativa, 0.35 é subtil.
 EnhancedGraphics.Vignette.label=Vinheta
 EnhancedGraphics.Vignette.description=Escurece os cantos da vista 3D, como a lente de uma câmera. 0 desativa.
 EnhancedGraphics.TiltShift.label=Tilt-shift

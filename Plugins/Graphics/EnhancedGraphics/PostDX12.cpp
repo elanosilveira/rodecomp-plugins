@@ -29,8 +29,32 @@ namespace enhanced {
       UINT rtv = UINT(-1);
     };
 
-    enum Slot { Copy, Bloom0, Bloom1, TextureCount };
-    enum Table { TableFinal, TableCopy, TableBloom0, TableBloom1, TableCount };
+    // Textures: the world's copy, then light diffusion's downsampled levels, then its merged levels (Up(0) is what the
+    // final pass reads).
+    constexpr UINT Copy = 0;
+    constexpr UINT Down(UINT level) { return 1 + level; }
+    constexpr UINT Up(UINT level) { return 1 + BloomLevels + level; }
+    constexpr UINT TextureCount = 2 * BloomLevels;  // no merged smallest level: Down(BloomLevels - 1) stands for it
+    // Descriptor tables, one per pass: t0 its source, t1 its second source, t2-t3 the colour transforms.
+    constexpr UINT TableFinal = 0;
+    constexpr UINT TableDown(UINT level) { return 1 + level; }  // level 0: the prefilter, from the copy
+    constexpr UINT TableUp(UINT level) { return 1 + BloomLevels + level; }
+    constexpr UINT TableCount = 2 * BloomLevels;
+    // What a merge pass reads below its level: the smallest level as downsampled, then the merged ones.
+    constexpr UINT Below(UINT level) { return level + 2 == BloomLevels ? Down(level + 1) : Up(level + 1); }
+    // The textures each table's pass reads as t0 and t1.
+    constexpr UINT TableSource(UINT table) {
+      if (table == TableFinal || table == TableDown(0)) return Copy;
+      return table < TableUp(0) ? Down(table - TableDown(1)) : Below(table - TableUp(0));
+    }
+    constexpr UINT TableSecond(UINT table) {
+      return table == TableFinal ? Up(0) : table >= TableUp(0) ? Down(table - TableUp(0)) : Copy;
+    }
+    // A texture's width or height, from the screen's.
+    constexpr UINT SlotSize(UINT size, UINT slot) {
+      return slot == Copy ? size : BloomLevelSize(size, slot >= Up(0) ? slot - Up(0) : slot - Down(0));
+    }
+    constexpr DXGI_FORMAT kBloomFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
     constexpr UINT kSrvsPerTable = 4;
     // LUT rows padded to D3D12's 256-byte row pitch; each LUT starts on a 512-byte placement boundary.
     constexpr UINT kLutRowPitch = (LutSize * 4 + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) & ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
@@ -54,8 +78,9 @@ namespace enhanced {
       UINT height = 0;
       DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
       ComPtr<ID3D12RootSignature> root;
-      ComPtr<ID3D12PipelineState> bright;
-      ComPtr<ID3D12PipelineState> blur;
+      ComPtr<ID3D12PipelineState> prefilter;
+      ComPtr<ID3D12PipelineState> downsample;
+      ComPtr<ID3D12PipelineState> upsample;
       ComPtr<ID3D12PipelineState> final;
       ComPtr<ID3D12Resource> luts[2];
       ComPtr<ID3D12Resource> lutUpload;
@@ -139,8 +164,14 @@ namespace enhanced {
       if (FAILED(CompileShader("VSMain", "vs_5_0", vertex))) {
         return false;
       }
-      const std::pair<const char*, ComPtr<ID3D12PipelineState>*> pixels[] = {{"PSBright", &g_state.bright}, {"PSBlur", &g_state.blur}, {"PSFinal", &g_state.final}};
-      for (const auto& [entry, pipeline] : pixels) {
+      // Light diffusion's levels are half-float: the glow is kept in a range above 1 until the final pass.
+      const struct {
+        const char* entry;
+        ComPtr<ID3D12PipelineState>* pipeline;
+        DXGI_FORMAT target;
+      } pixels[] = {{"PSBloomPrefilter", &g_state.prefilter, kBloomFormat}, {"PSBloomDown", &g_state.downsample, kBloomFormat},
+                    {"PSBloomUp", &g_state.upsample, kBloomFormat}, {"PSFinal", &g_state.final, format}};
+      for (const auto& [entry, pipeline, target] : pixels) {
         ComPtr<ID3DBlob> pixel;
         if (FAILED(CompileShader(entry, "ps_5_0", pixel))) {
           return false;
@@ -160,7 +191,7 @@ namespace enhanced {
         desc.RasterizerState.DepthClipEnable = TRUE;
         desc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
         desc.NumRenderTargets = 1;
-        desc.RTVFormats[0] = format;
+        desc.RTVFormats[0] = target;
         desc.SampleDesc.Count = 1;
         if (FAILED(device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&*pipeline)))) {
           return false;
@@ -263,26 +294,24 @@ namespace enhanced {
       const UINT tables = needsBloom ? TableCount : 1;
       D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, tables * kSrvsPerTable, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, 0};
       if (FAILED(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&g_state.srvHeap)))) return false;
-      heapDesc = {D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 2, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 0};
+      heapDesc = {D3D12_DESCRIPTOR_HEAP_TYPE_RTV, TextureCount - 1, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 0};
       if (needsBloom && FAILED(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&g_state.rtvHeap)))) return false;
 
-      const UINT bloomWidth = (context.width + BloomDivisor - 1) / BloomDivisor;
-      const UINT bloomHeight = (context.height + BloomDivisor - 1) / BloomDivisor;
       const D3D12_HEAP_PROPERTIES defaultHeap = Heap(D3D12_HEAP_TYPE_DEFAULT);
       const UINT rtvSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-      for (UINT slot = 0; slot < (needsBloom ? UINT(TextureCount) : 1u); ++slot) {
-        const bool bloom = slot == Bloom0 || slot == Bloom1;
+      for (UINT slot = 0; slot < (needsBloom ? TextureCount : 1u); ++slot) {
+        const bool bloom = slot != Copy;
         D3D12_RESOURCE_DESC desc = {};
         desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-        desc.Width = bloom ? bloomWidth : context.width;
-        desc.Height = bloom ? bloomHeight : context.height;
+        desc.Width = SlotSize(context.width, slot);
+        desc.Height = SlotSize(context.height, slot);
         desc.DepthOrArraySize = 1;
         desc.MipLevels = 1;
-        desc.Format = context.format;
+        desc.Format = bloom ? kBloomFormat : context.format;
         desc.SampleDesc.Count = 1;
         desc.Flags = bloom ? D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET : D3D12_RESOURCE_FLAG_NONE;
         D3D12_CLEAR_VALUE clear = {};
-        clear.Format = context.format;
+        clear.Format = desc.Format;
         Texture& texture = g_state.textures[slot];
         texture.state = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
         if (FAILED(device->CreateCommittedResource(&defaultHeap, D3D12_HEAP_FLAG_NONE, &desc, texture.state, bloom ? &clear : nullptr,
@@ -290,7 +319,7 @@ namespace enhanced {
           return false;
         }
         if (bloom) {
-          texture.rtv = slot - Bloom0;
+          texture.rtv = slot - Down(0);
           D3D12_CPU_DESCRIPTOR_HANDLE handle = g_state.rtvHeap->GetCPUDescriptorHandleForHeapStart();
           handle.ptr += SIZE_T(texture.rtv) * rtvSize;
           device->CreateRenderTargetView(texture.resource.Get(), nullptr, handle);
@@ -298,10 +327,10 @@ namespace enhanced {
       }
 
       const UINT srvSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-      const Slot firsts[TableCount] = {Copy, Copy, Bloom0, Bloom1};
       for (UINT table = 0; table < tables; ++table) {
-        ID3D12Resource* sources[kSrvsPerTable] = {g_state.textures[firsts[table]].resource.Get(),
-          g_state.textures[table == TableFinal && needsBloom ? Bloom0 : Copy].resource.Get(), g_state.luts[0].Get(), g_state.luts[1].Get()};
+        const UINT second = table == TableFinal && !needsBloom ? Copy : TableSecond(table);
+        ID3D12Resource* sources[kSrvsPerTable] = {g_state.textures[TableSource(table)].resource.Get(),
+          g_state.textures[second].resource.Get(), g_state.luts[0].Get(), g_state.luts[1].Get()};
         for (UINT i = 0; i < kSrvsPerTable; ++i) {
           D3D12_CPU_DESCRIPTOR_HANDLE handle = g_state.srvHeap->GetCPUDescriptorHandleForHeapStart();
           handle.ptr += SIZE_T(table * kSrvsPerTable + i) * srvSize;
@@ -352,14 +381,14 @@ namespace enhanced {
       return true;
     }
 
-    D3D12_GPU_DESCRIPTOR_HANDLE TableHandle(ID3D12Device* device, Table table) {
+    D3D12_GPU_DESCRIPTOR_HANDLE TableHandle(ID3D12Device* device, UINT table) {
       D3D12_GPU_DESCRIPTOR_HANDLE handle = g_state.srvHeap->GetGPUDescriptorHandleForHeapStart();
       handle.ptr += UINT64(table) * kSrvsPerTable * device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
       return handle;
     }
 
     void Pass(const RendererDX12WorldContext& context, D3D12_CPU_DESCRIPTOR_HANDLE target, UINT width, UINT height, ID3D12PipelineState* pipeline,
-              Table table, const Constants& constants) {
+              UINT table, const Constants& constants) {
       ID3D12GraphicsCommandList* list = context.list;
       list->OMSetRenderTargets(1, &target, FALSE, nullptr);
       const D3D12_VIEWPORT viewport = {0.0f, 0.0f, float(width), float(height), 0.0f, 1.0f};
@@ -373,7 +402,7 @@ namespace enhanced {
       list->DrawInstanced(3, 1, 0, 0);
     }
 
-    D3D12_CPU_DESCRIPTOR_HANDLE BloomRtv(ID3D12Device* device, Slot slot) {
+    D3D12_CPU_DESCRIPTOR_HANDLE BloomRtv(ID3D12Device* device, UINT slot) {
       D3D12_CPU_DESCRIPTOR_HANDLE handle = g_state.rtvHeap->GetCPUDescriptorHandleForHeapStart();
       handle.ptr += SIZE_T(g_state.textures[slot].rtv) * device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
       return handle;
@@ -411,22 +440,22 @@ namespace enhanced {
 
       Constants constants;
       if (g_settings.Bloom()) {
-        const UINT bw = (context.width + BloomDivisor - 1) / BloomDivisor;
-        const UINT bh = (context.height + BloomDivisor - 1) / BloomDivisor;
-        Texture& bloom0 = g_state.textures[Bloom0];
-        Texture& bloom1 = g_state.textures[Bloom1];
-        Transition(list, bloom0, D3D12_RESOURCE_STATE_RENDER_TARGET);
-        FillPassConstants(constants, bw, bh, 1.0f / context.width, 1.0f / context.height);
-        Pass(context, BloomRtv(context.device, Bloom0), bw, bh, g_state.bright.Get(), TableCopy, constants);
-        Transition(list, bloom0, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-        Transition(list, bloom1, D3D12_RESOURCE_STATE_RENDER_TARGET);
-        FillPassConstants(constants, bw, bh, 1.0f / bw, 0.0f);
-        Pass(context, BloomRtv(context.device, Bloom1), bw, bh, g_state.blur.Get(), TableBloom0, constants);
-        Transition(list, bloom1, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-        Transition(list, bloom0, D3D12_RESOURCE_STATE_RENDER_TARGET);
-        FillPassConstants(constants, bw, bh, 0.0f, 1.0f / bh);
-        Pass(context, BloomRtv(context.device, Bloom0), bw, bh, g_state.blur.Get(), TableBloom1, constants);
-        Transition(list, bloom0, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        // Each pass renders one level from the previous ones: a level is a render target while written, read after.
+        const auto pass = [&](UINT slot, UINT table, ID3D12PipelineState* pipeline, UINT from, float scatter) {
+          const UINT width = SlotSize(context.width, slot), height = SlotSize(context.height, slot);
+          const UINT fromWidth = SlotSize(context.width, from), fromHeight = SlotSize(context.height, from);
+          Texture& target = g_state.textures[slot];
+          Transition(list, target, D3D12_RESOURCE_STATE_RENDER_TARGET);
+          FillPassConstants(constants, width, height, 1.0f / fromWidth, 1.0f / fromHeight);
+          constants.k[4][2] = scatter;
+          Pass(context, BloomRtv(context.device, slot), width, height, pipeline, table, constants);
+          Transition(list, target, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        };
+        pass(Down(0), TableDown(0), g_state.prefilter.Get(), Copy, 0.0f);
+        for (UINT i = 1; i < BloomLevels; ++i) pass(Down(i), TableDown(i), g_state.downsample.Get(), Down(i - 1), 0.0f);
+        for (UINT i = BloomLevels - 1; i-- > 0;) {
+          pass(Up(i), TableUp(i), g_state.upsample.Get(), Below(i), BloomScatter);
+        }
       }
 
       FillFinalConstants(constants, context.width, context.height);
