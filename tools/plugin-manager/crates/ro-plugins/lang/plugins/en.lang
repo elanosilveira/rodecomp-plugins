@@ -548,6 +548,9 @@ SkillAttackAnimation.SonicBlow.description=Restore Sonic Blow's attacker animati
 SkillAttackAnimation.ArrowVulcan.label=Arrow Vulcan
 SkillAttackAnimation.ArrowVulcan.description=Restore Arrow Vulcan's attacker animation.
 
+# UncappedFrameRate
+UncappedFrameRate.description=With DirectX 9, the game no longer waits for the screen's refresh after each frame, so the frame rate can go above the monitor's refresh rate. Lowers input lag; in fullscreen the picture can tear.
+
 # ApBarAllJobs
 ApBarAllJobs.description=Shows the AP bar in the basic info window and the player gauge for every job, or for none; the game shows it for 4th jobs only.
 ApBarAllJobs.Mode.label=AP bar

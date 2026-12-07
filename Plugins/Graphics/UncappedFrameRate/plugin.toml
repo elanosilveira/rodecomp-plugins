@@ -1,0 +1,4 @@
+name = "UncappedFrameRate"
+category = "Graphics"
+version = "1.0.0"
+description = "With DirectX 9, the game no longer waits for the screen's refresh after each frame, so the frame rate can go above the monitor's refresh rate. Lowers input lag; in fullscreen the picture can tear."

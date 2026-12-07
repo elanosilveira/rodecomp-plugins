@@ -548,6 +548,9 @@ SkillAttackAnimation.SonicBlow.description=Restaura la animación del atacante d
 SkillAttackAnimation.ArrowVulcan.label=Arrow Vulcan
 SkillAttackAnimation.ArrowVulcan.description=Restaura la animación del atacante de Arrow Vulcan.
 
+# UncappedFrameRate
+UncappedFrameRate.description=Con DirectX 9, el juego ya no espera al refresco de la pantalla tras cada fotograma, así que la tasa de fotogramas puede superar la frecuencia del monitor. Reduce el retraso de entrada; en pantalla completa la imagen puede cortarse (tearing).
+
 # ApBarAllJobs
 ApBarAllJobs.description=Muestra la barra de AP en la ventana de información básica y en el indicador del jugador para todas las clases, o para ninguna; el juego solo la muestra para las 4.ª clases.
 ApBarAllJobs.Mode.label=Barra de AP
