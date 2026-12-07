@@ -41,7 +41,7 @@
 ?Width@CTexture@@UAEIXZ 14f7f5722e261c4a
 ?Write@CFile@@QAE_NPBXI@Z 87fefc0dddbbcd29
 ?WriteOptionInteger@CSession@@QAEXAAVCFile@@PBDH@Z f4467a057e133eba
-# source 10f4aa933b1de612
+# source 1a153b40c931bdf9
 @ ??$?0$$V@?$_Compressed_pair@U?$default_delete@VCTextureDX12@@@std@@PAVCTextureDX12@@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 6c36e2d8d3aa11d5
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@E@std@@V?$_Vector_val@U?$_Simple_types@E@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -897,7 +897,7 @@
 @ ?Close@DeviceDX12@@QAEXXZ d8f36e1c4513dc46
 @ ?Close@RenderSystemDX12@@UAEJXZ 6d08f460fdef06f1
 @ ?Commit@CSurfaceDX12@@QAEXABUtagRECT@@@Z 67bcda896122e588
-@ ?Commit@CTextureDX12@@QAEXABUtagRECT@@@Z 43b00c49d4d6137c
+@ ?Commit@CTextureDX12@@QAEXABUtagRECT@@@Z f7a4108d6215c57d
 @ ?CommitAll@CTextureDX12@@QAEXXZ cc056c0e70213290
 @ ?CopyTexture@CTextureDX12@@UAE_NPAVCTexture@@HHHHHHHH@Z 2076cb263334d2d5
 @ ?CopyTexture@DeviceDX12@@QAEXAAUGpuResource@@0@Z 5664d7f795443986
@@ -1060,7 +1060,7 @@
 @ ?UpdateOption@RenderSystemDX12@@UAEXXZ a1e928dac7d269cb
 @ ?Upload@CSurfaceDX12@@UAEXHHHHPBIHH@Z ff7230d8afe15c7c
 @ ?Upload@CTextureDX12@@UAEXHHHHPBIHH@Z 3afc723564b05a1d
-@ ?UploadCopy@CTextureDX12@@QAE_NHHHHPBIEH@Z 2f6fb4a8c7420f35
+@ ?UploadCopy@CTextureDX12@@QAE_NHHHHPBIEH@Z 6288882fff577bdd
 @ ?UploadSprite@CTextureDX12@@UAEXHHHHPBUSpriteRleImage@@PBI@Z 587ed4f37767077e
 @ ?UploadTexture@DeviceDX12@@QAEXAAUGpuResource@@PBIIIIII@Z 9c4be14da16dd22e
 @ ?WaitForFence@DeviceDX12@@QAEX_K@Z 3f3e7f19f6522204
@@ -1582,8 +1582,10 @@
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:??__Fg_frameCallbacks@?A@@YAXXZ deee5aab1af41a8a
 @ static:??__Fg_worldCallbacks@?A@@YAXXZ 0d4241d1cafef582
+@ static:??__Ftables@?1??ArgbTable@?A@@YAPBIH@Z@YAXXZ 93417043e50418b3
 @ static:?AlignDimension@?A@@YAIH@Z 5eccc1d06500ebe0
 @ static:?AlphaBlend@?A@@YA?AW4D3D12_BLEND@@W42@@Z fb6450f674c91931
+@ static:?ArgbTable@?A@@YAPBIH@Z 22b74be91844a6fa
 @ static:?Before@?A@@YA_NABUDepthPrimitive@@0@Z 49d64a80118596fb
 @ static:?BufferDesc@?A@@YA?AUD3D12_RESOURCE_DESC@@_K@Z 0770ac8f950efddb
 @ static:?ClipTo@?A@@YA?AUtagRECT@@ABU2@JJ@Z cc33f82c611b62c1
@@ -1808,6 +1810,7 @@
 @ static:__ehhandler$??_Gexception@std@@UAEPAXI@Z 2a69b55f23d4da86
 @ static:__ehhandler$?Acquire@CSurfaceDX12@@QAE_NXZ d9af27cedd965ba8
 @ static:__ehhandler$?Allocate@DeviceDX12@@QAE?AUAllocation@1@_K0@Z 92c2885d57d60190
+@ static:__ehhandler$?ArgbTable@?A@@YAPBIH@Z 6745315e1780a35a
 @ static:__ehhandler$?BackBufferSurface@RenderSystemDX12@@UAE?AV?$shared_ptr@VCSurface@@@std@@XZ be04f6e1d5e64b8e
 @ static:__ehhandler$?BackBufferTexture@RenderSystemDX12@@UAEPAVCTexture@@XZ cc932a5aa5c25f61
 @ static:__ehhandler$?CaptureBackBuffer@CRendererDX12@@UAEXXZ 6cf0ef42b48654d1
@@ -2145,6 +2148,7 @@
 @ static:__unwindfunclet$?Allocate@DeviceDX12@@QAE?AUAllocation@1@_K0@Z$1 92c2885d57d60190
 @ static:__unwindfunclet$?Allocate@DeviceDX12@@QAE?AUAllocation@1@_K0@Z$3 92c2885d57d60190
 @ static:__unwindfunclet$?Allocate@DeviceDX12@@QAE?AUAllocation@1@_K0@Z$4 92c2885d57d60190
+@ static:__unwindfunclet$?ArgbTable@?A@@YAPBIH@Z$0 6745315e1780a35a
 @ static:__unwindfunclet$?BackBufferSurface@RenderSystemDX12@@UAE?AV?$shared_ptr@VCSurface@@@std@@XZ$1 be04f6e1d5e64b8e
 @ static:__unwindfunclet$?BackBufferSurface@RenderSystemDX12@@UAE?AV?$shared_ptr@VCSurface@@@std@@XZ$2 be04f6e1d5e64b8e
 @ static:__unwindfunclet$?BackBufferSurface@RenderSystemDX12@@UAE?AV?$shared_ptr@VCSurface@@@std@@XZ$3 be04f6e1d5e64b8e

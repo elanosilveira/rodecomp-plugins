@@ -129,6 +129,37 @@ namespace {
     }
   }
 
+  // ToArgb of every 16-bit pixel of one format, built on first use: the per-pixel switch, shifts and expands of
+  // ToArgb become one load. 256 KB per 16-bit format.
+  const std::uint32_t* ArgbTable(int format) {
+    static std::vector<std::uint32_t> tables[4];
+    int slot;
+    switch (format) {
+    case TextureFormat::A1R5G5B5:
+      slot = 0;
+      break;
+    case TextureFormat::X1R5G5B5:
+      slot = 1;
+      break;
+    case TextureFormat::A4R4G4B4:
+      slot = 2;
+      break;
+    case TextureFormat::R5G6B5:
+      slot = 3;
+      break;
+    default:
+      return nullptr;
+    }
+    std::vector<std::uint32_t>& table = tables[slot];
+    if (table.empty()) {
+      table.resize(65536);
+      for (std::uint32_t pixel = 0; pixel < 65536; ++pixel) {
+        table[pixel] = ToArgb(pixel, format);
+      }
+    }
+    return table.data();
+  }
+
   std::uint32_t Lerp(std::uint32_t a, std::uint32_t b, float t) {
     std::uint32_t result = 0;
     for (int shift = 0; shift < 32; shift += 8) {
@@ -252,12 +283,14 @@ void CTextureDX12::Commit(const RECT& area) {
     return;
   }
 
+  // 16-bit: each pixel to BGRA8 through the format's table.
+  const std::uint32_t* const table = ArgbTable(this->m_format);
   this->m_scratch.resize(static_cast<std::size_t>(width) * height);
   for (UINT y = 0; y < height; ++y) {
-    const std::uint8_t* row = this->Row(rectangle.top + y);
+    const auto* row = reinterpret_cast<const std::uint16_t*>(this->Row(rectangle.top + y)) + rectangle.left;
     std::uint32_t* output = this->m_scratch.data() + static_cast<std::size_t>(y) * width;
     for (UINT x = 0; x < width; ++x) {
-      output[x] = ToArgb(ReadPixel(row, rectangle.left + x, bitsPerPixel), this->m_format);
+      output[x] = table[row[x]];
     }
   }
   this->m_device->UploadTexture(this->m_gpu, this->m_scratch.data(), width, rectangle.left, rectangle.top, width, height);
@@ -409,10 +442,19 @@ bool CTextureDX12::UploadCopy(int x, int y, int width, int height, const std::ui
     return false;
   }
 
+  // One pass: each pixel goes to the CPU copy in the texture's format (what Lock and the game read back) and, for a
+  // 16-bit format, straight to the upload as BGRA8 through the format's table, instead of Commit reading the CPU copy
+  // back and converting it again.
   const int bitsPerPixel = this->BitsPerPixel();
+  const std::uint32_t* const table = ArgbTable(this->m_format);
+  const UINT uploadWidth = clipped.right - clipped.left;
+  if (table) {
+    this->m_scratch.resize(static_cast<std::size_t>(uploadWidth) * (clipped.bottom - clipped.top));
+  }
   for (LONG row = clipped.top; row < clipped.bottom; ++row) {
     std::uint8_t* output = this->Row(row);
     const std::uint32_t* input = pixels + (row - area.top) * stepY * stride;
+    std::uint32_t* upload = table ? this->m_scratch.data() + static_cast<std::size_t>(row - clipped.top) * uploadWidth : nullptr;
 
     for (LONG column = clipped.left; column < clipped.right; ++column) {
       const std::uint32_t color = input[(column - area.left) * stepX];
@@ -447,10 +489,18 @@ bool CTextureDX12::UploadCopy(int x, int y, int width, int height, const std::ui
       }
 
       WritePixel(output, column, bitsPerPixel, converted);
+      if (upload) {
+        upload[column - clipped.left] = table[converted];
+      }
     }
   }
 
-  this->Commit(clipped);
+  if (!table) {
+    this->Commit(clipped);  // 32-bit: the CPU copy is already BGRA8 and goes up as it is
+  } else if (this->m_gpu.resource) {
+    this->m_device->UploadTexture(this->m_gpu, this->m_scratch.data(), uploadWidth, clipped.left, clipped.top, uploadWidth,
+                                  clipped.bottom - clipped.top);
+  }
   return true;
 }
 
