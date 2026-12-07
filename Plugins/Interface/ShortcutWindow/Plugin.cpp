@@ -1,6 +1,12 @@
-// - RestoreAfterLoad: CCharacterLinkedUserDataMgr::LoadNormalItemSlots reads the saved shortcut bar (geometry, shown,
-//   ItemSlotActive) into g_windowMgr.m_normalItemSlotWindow but does not apply it to an open shortcut window. When the
-//   save has a NormalItemSlot list (the original returns early otherwise), the detour then does what WARP
+// - RestoreAfterLoad: the game keeps the shortcut bar's layout (geometry, shown, ItemSlotActive) in
+//   g_windowMgr.m_normalItemSlotWindow and saves it only to the server's web service (charconfig), so without one it
+//   resets on every restart. The plugin keeps it per character in plugins\ShortcutWindow.ini, section
+//   "<server name> - <character id>": CCharacterLinkedUserDataMgr::Load (entering a character, before the game UI)
+//   loads it into m_normalItemSlotWindow; UIShortCutWnd::StoreInfo (bar moved or resized) and
+//   UIWindowMgr::ShowWindowById(WID_SHORTCUTWND) write it when it changed. UIShortCutWnd::RestoreLayout checks it with
+//   NormalItemSlotWindow::IsValid as for the server's copy. When the web service answers,
+//   CCharacterLinkedUserDataMgr::LoadNormalItemSlots reads the server's copy but does not apply it to an open shortcut
+//   window; when the save has a NormalItemSlot list (the original returns early otherwise), the detour does what WARP
 //   FixSkillbarReset does: moves and resizes WID_SHORTCUTWND to the saved geometry, shows or hides it, sends it
 //   UM_SETINFO with the saved window and UM_COMMAND 588/589 (item slots on/off).
 // - AllItems: inside UIShortCutWnd::DragAndDrop, CSession::LookupClientItemByIdentity reports a non-wearable item
@@ -32,6 +38,9 @@
 #include "UI/Window/WindowId.h"
 
 #include <cstdint>
+#include <climits>
+#include <string>
+#include <windows.h>
 
 // Plugins get /I rodecomp/Source only; jsoncpp's headers include each other by relative path.
 #include "../ThirdParty/jsoncpp/include/json/value.h"
@@ -47,6 +56,93 @@ namespace {
   int (UIShortCutWnd::*g_sendMsg)(UIWindow*, int, std::intptr_t, std::intptr_t, std::intptr_t, std::intptr_t);
   ITEM_INFO (CSession::*g_lookup)(std::uint32_t) const;
   void (CCharacterLinkedUserDataMgr::*g_loadNormalItemSlots)(Json::Value&);
+  void (CCharacterLinkedUserDataMgr::*g_load)(std::uint32_t, std::uint32_t, std::string);
+  void (UIShortCutWnd::*g_storeInfo)();
+  bool (UIWindowMgr::*g_showWindowById)(int, int);
+
+  // Moves an open shortcut window to g_windowMgr.m_normalItemSlotWindow and ItemSlotActive.
+  void ApplyToOpenWindow() {
+    UIWindow* window = g_windowMgr.LookupWindow(WID_SHORTCUTWND);
+    if (!window) {
+      return;
+    }
+    NormalItemSlotWindow& saved = g_windowMgr.m_normalItemSlotWindow;
+    window->geometry.x = saved.x;
+    window->geometry.y = saved.y;
+    window->geometry.width = saved.width;
+    window->geometry.height = saved.height;
+    g_windowMgr.ShowWindowById(WID_SHORTCUTWND, saved.show);
+    window->SendMsg(nullptr, UM_SETINFO, reinterpret_cast<std::intptr_t>(&saved), 0, 0, 0);
+    window->SendMsg(nullptr, UM_COMMAND, g_session.ItemSlotActive() ? 588 : 589, 0, 0, 0);
+  }
+
+  // plugins\ShortcutWindow.ini: one section per character, "<server name> - <character id>".
+  struct Layout {
+    int x, y, height, show, itemSlots;
+    bool operator==(const Layout& other) const {
+      return x == other.x && y == other.y && height == other.height && show == other.show && itemSlots == other.itemSlots;
+    }
+  };
+  std::wstring g_file;
+  std::wstring g_section;  // empty until a character is entered
+  Layout g_written;
+  bool g_hasWritten;
+
+  Layout Current() {
+    const NormalItemSlotWindow& saved = g_windowMgr.m_normalItemSlotWindow;
+    return {saved.x, saved.y, saved.height, saved.show != 0, g_session.ItemSlotActive() ? 1 : 0};
+  }
+
+  void LoadLayout(std::uint32_t characterId) {
+    // The server name comes from the server list in the game's code page; ']' would end the section name.
+    const std::string& server = g_session.m_serverName;
+    std::wstring section(server.size(), L'\0');
+    section.resize(MultiByteToWideChar(CP_ACP, 0, server.data(), static_cast<int>(server.size()), section.data(),
+                                       static_cast<int>(section.size())));
+    for (wchar_t& c : section) {
+      if (c == L']') {
+        c = L'_';
+      }
+    }
+    g_section = section + L" - " + std::to_wstring(characterId);
+    g_hasWritten = false;
+
+    const wchar_t* name = g_section.c_str();
+    const wchar_t* file = g_file.c_str();
+    const int x = static_cast<int>(GetPrivateProfileIntW(name, L"X", INT_MIN, file));
+    if (x == INT_MIN) {
+      return;  // nothing saved for this character yet: the game's (or the server's) layout stays
+    }
+    NormalItemSlotWindow& saved = g_windowMgr.m_normalItemSlotWindow;
+    saved.x = x;
+    saved.y = static_cast<int>(GetPrivateProfileIntW(name, L"Y", 0, file));
+    saved.width = 290;
+    saved.height = static_cast<int>(GetPrivateProfileIntW(name, L"Height", 76, file));
+    saved.show = GetPrivateProfileIntW(name, L"Show", 1, file) != 0;
+    g_session.ItemSlotActive() = GetPrivateProfileIntW(name, L"ItemSlots", 1, file) != 0;
+    g_written = Current();
+    g_hasWritten = true;
+    ApplyToOpenWindow();
+  }
+
+  void SaveLayout() {
+    if (g_section.empty()) {
+      return;
+    }
+    const Layout layout = Current();
+    if (g_hasWritten && layout == g_written) {
+      return;
+    }
+    const wchar_t* name = g_section.c_str();
+    const wchar_t* file = g_file.c_str();
+    WritePrivateProfileStringW(name, L"X", std::to_wstring(layout.x).c_str(), file);
+    WritePrivateProfileStringW(name, L"Y", std::to_wstring(layout.y).c_str(), file);
+    WritePrivateProfileStringW(name, L"Height", std::to_wstring(layout.height).c_str(), file);
+    WritePrivateProfileStringW(name, L"Show", std::to_wstring(layout.show).c_str(), file);
+    WritePrivateProfileStringW(name, L"ItemSlots", std::to_wstring(layout.itemSlots).c_str(), file);
+    g_written = layout;
+    g_hasWritten = true;
+  }
 
   struct UserDataHook : CCharacterLinkedUserDataMgr {
     void LoadNormalItemSlotsDetour(Json::Value& data) {
@@ -55,18 +151,28 @@ namespace {
       if (root["NormalItemSlot"].isNull()) {
         return;
       }
-      UIWindow* window = g_windowMgr.LookupWindow(WID_SHORTCUTWND);
-      if (!window) {
-        return;
+      ApplyToOpenWindow();
+    }
+    void LoadDetour(std::uint32_t accountId, std::uint32_t characterId, std::string accountName) {
+      LoadLayout(characterId);
+      (this->*g_load)(accountId, characterId, accountName);
+    }
+  };
+
+  struct LayoutWindowMgrHook : UIWindowMgr {
+    bool ShowWindowByIdDetour(int id, int visible) {
+      const bool result = (this->*g_showWindowById)(id, visible);
+      if (id == WID_SHORTCUTWND) {
+        SaveLayout();
       }
-      NormalItemSlotWindow& saved = g_windowMgr.m_normalItemSlotWindow;
-      window->geometry.x = saved.x;
-      window->geometry.y = saved.y;
-      window->geometry.width = saved.width;
-      window->geometry.height = saved.height;
-      g_windowMgr.ShowWindowById(WID_SHORTCUTWND, saved.show);
-      window->SendMsg(nullptr, UM_SETINFO, reinterpret_cast<std::intptr_t>(&saved), 0, 0, 0);
-      window->SendMsg(nullptr, UM_COMMAND, g_session.ItemSlotActive() ? 588 : 589, 0, 0, 0);
+      return result;
+    }
+  };
+
+  struct LayoutShortcutHook : UIShortCutWnd {
+    void StoreInfoDetour() {
+      (this->*g_storeInfo)();
+      SaveLayout();
     }
   };
 
@@ -186,8 +292,26 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     host->Log("%s: every setting is off, nothing to do", kName);
     return true;
   }
-  return (!restore || ro::Hook(host, &CCharacterLinkedUserDataMgr::LoadNormalItemSlots, &UserDataHook::LoadNormalItemSlotsDetour,
-                               g_loadNormalItemSlots, kName)) &&
+  if (restore) {
+    // plugins\ShortcutWindow.ini, next to this DLL.
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&SaveLayout), &self);
+    std::wstring path(MAX_PATH, L'\0');
+    DWORD length;
+    while ((length = GetModuleFileNameW(self, path.data(), static_cast<DWORD>(path.size()))) == path.size()) {
+      path.resize(path.size() * 2);
+    }
+    path.resize(length);
+    g_file = path.substr(0, path.find_last_of(L"\\/") + 1) + L"ShortcutWindow.ini";
+  }
+  return (!restore ||
+          (ro::Hook(host, &CCharacterLinkedUserDataMgr::LoadNormalItemSlots, &UserDataHook::LoadNormalItemSlotsDetour,
+                    g_loadNormalItemSlots, kName) &&
+           ro::Hook(host, &CCharacterLinkedUserDataMgr::Load, &UserDataHook::LoadDetour, g_load, kName) &&
+           ro::Hook(host, &UIWindowMgr::ShowWindowById, &LayoutWindowMgrHook::ShowWindowByIdDetour, g_showWindowById,
+                    kName) &&
+           ro::HookVirtual<&UIShortCutWnd::StoreInfo>(host, &LayoutShortcutHook::StoreInfoDetour, g_storeInfo, kName))) &&
          (!all || (ro::HookVirtual<&UIShortCutWnd::DragAndDrop>(host, &ShortcutHook::DragAndDropDetour, g_dragAndDrop, kName) &&
                    ro::HookVirtual<&UIQuickSlotWnd::DragAndDrop>(host, &QuickSlotHook::DragAndDropDetour, g_quickDragAndDrop,
                                    kName) &&

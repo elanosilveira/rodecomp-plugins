@@ -945,7 +945,7 @@ ScreenFade.DelayMs.description=0 makes transitions instant; the game's is 255.
 # ShortcutWindow
 ShortcutWindow.description=Shortcut bar tweaks: restore the saved bar after loading, accept every item type, hide the item bar open/close buttons, change the slot highlight colour and repeat shortcuts while a key is held.
 ShortcutWindow.RestoreAfterLoad.label=Restore the shortcut bar after loading
-ShortcutWindow.RestoreAfterLoad.description=After login or a map change, the shortcut bar gets back its saved position, size, visibility and item-slot state instead of resetting.
+ShortcutWindow.RestoreAfterLoad.description=The shortcut bar keeps its position, size, visibility and item-slot state for each character, across map changes and restarts (saved in plugins\\ShortcutWindow.ini), instead of resetting.
 ShortcutWindow.AllItems.label=Any item on the shortcut bar
 ShortcutWindow.AllItems.description=Items of every type can be dropped on the shortcut bars, not only usable items and equipment.
 ShortcutWindow.HideItemBar.label=Hide the item bar buttons

@@ -1,12 +1,12 @@
 name = "ShortcutWindow"
 category = "Interface"
-version = "1.2.1"
+version = "1.3.0"
 description = "Shortcut bar tweaks: restore the saved bar after loading, accept every item type, hide the item bar open/close buttons, change the slot highlight colour and repeat shortcuts while a key is held."
 
 [settings.RestoreAfterLoad]
 type = "bool"
 label = "Restore the shortcut bar after loading"
-description = "After login or a map change, the shortcut bar gets back its saved position, size, visibility and item-slot state instead of resetting."
+description = "The shortcut bar keeps its position, size, visibility and item-slot state for each character, across map changes and restarts (saved in plugins\\ShortcutWindow.ini), instead of resetting."
 default = true
 
 [settings.AllItems]

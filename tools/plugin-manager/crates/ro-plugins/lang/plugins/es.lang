@@ -945,7 +945,7 @@ ScreenFade.DelayMs.description=0 hace las transiciones instantáneas; el del jue
 # ShortcutWindow
 ShortcutWindow.description=Ajustes de la barra de atajos: restaurar la barra guardada tras cargar, aceptar todos los tipos de objeto, ocultar los botones de abrir/cerrar de la barra de objetos, cambiar el color de resaltado de las casillas y repetir atajos mientras se mantiene una tecla.
 ShortcutWindow.RestoreAfterLoad.label=Restaurar la barra de atajos tras cargar
-ShortcutWindow.RestoreAfterLoad.description=Tras iniciar sesión o cambiar de mapa, la barra de atajos recupera su posición, tamaño, visibilidad y estado de casillas guardados en lugar de reiniciarse.
+ShortcutWindow.RestoreAfterLoad.description=La barra de atajos conserva su posición, tamaño, visibilidad y estado de casillas para cada personaje, entre cambios de mapa y reinicios (guardado en plugins\\ShortcutWindow.ini), en lugar de reiniciarse.
 ShortcutWindow.AllItems.label=Cualquier objeto en la barra de atajos
 ShortcutWindow.AllItems.description=Se pueden soltar objetos de cualquier tipo en las barras de atajos, no solo objetos usables y equipo.
 ShortcutWindow.HideItemBar.label=Ocultar los botones de la barra de objetos

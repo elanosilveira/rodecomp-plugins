@@ -945,7 +945,7 @@ ScreenFade.DelayMs.description=0 torna as transições instantâneas; o do jogo 
 # ShortcutWindow
 ShortcutWindow.description=Ajustes da barra de atalhos: repor a barra guardada após o carregamento, aceitar todos os tipos de item, ocultar os botões de abrir/fechar da barra de itens, mudar a cor de realce das ranhuras e repetir atalhos enquanto uma tecla está premida.
 ShortcutWindow.RestoreAfterLoad.label=Repor a barra de atalhos depois de carregar
-ShortcutWindow.RestoreAfterLoad.description=Depois do início de sessão ou de uma mudança de mapa, a barra de atalhos recupera a posição, o tamanho, a visibilidade e o estado dos espaços de itens guardados em vez de voltar ao início.
+ShortcutWindow.RestoreAfterLoad.description=A barra de atalhos mantém a posição, o tamanho, a visibilidade e o estado dos espaços de itens de cada personagem, entre mudanças de mapa e reinícios (guardado em plugins\\ShortcutWindow.ini), em vez de voltar ao início.
 ShortcutWindow.AllItems.label=Qualquer item na barra de atalhos
 ShortcutWindow.AllItems.description=Itens de qualquer tipo podem ser largados nas barras de atalhos, não só itens utilizáveis e equipamento.
 ShortcutWindow.HideItemBar.label=Esconder os botões da barra de itens
