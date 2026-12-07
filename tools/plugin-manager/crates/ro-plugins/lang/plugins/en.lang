@@ -1167,6 +1167,13 @@ LuaOverrides.LoadBefore.description=Original=Extra, both under Lua Files\\ witho
 LuaOverrides.LoadAfter.label=Files loaded after
 LuaOverrides.LoadAfter.description=Original=Extra, both under Lua Files\\ without extension: the extra file is loaded right after the original. A name starting with \\ is taken from the data folder instead, e.g. \\system\\OngoingQuestInfoList_True=\\system\\MyQuests for custom quests.
 
+# PerfMonitor
+PerfMonitor.description=Measures how the game performs while you play: frames per second, what each frame spends its time on, a flame graph of the game's code, its threads and the connection's latency. Open the page it serves in a browser on this computer, or connect an AI tool to it. Nothing is sent anywhere else.
+PerfMonitor.Port.label=Local port
+PerfMonitor.Port.description=The page is at http://127.0.0.1:<port>/ and AI tools connect to http://127.0.0.1:<port>/mcp. Only programs on this computer can reach it. When the port is taken, the first free one of the next nine is used.
+PerfMonitor.SampleRate.label=Flame graph samples per second
+PerfMonitor.SampleRate.description=How often the game's threads are looked at to build the flame graph. Higher is more detailed and slows the game slightly; 0 turns the flame graph off.
+
 # ProcessPriority
 ProcessPriority.description=Runs the client at the chosen process priority at startup and whenever the window becomes active, and optionally keeps normal priority while it is in the background.
 ProcessPriority.Priority.label=Process priority

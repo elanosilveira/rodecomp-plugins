@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PerfMonitor</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9; --surface: #ffffff; --border: #d9dde3; --fg: #15181d; --muted: #5d6673;
+    --accent: #2563eb; --good: #15803d; --warn: #b45309; --bad: #b91c1c; --other: #94a3b8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101216; --surface: #181b21; --border: #2b303a; --fg: #e7eaf0; --muted: #98a2b3;
+      --accent: #6ea0ff; --good: #4ade80; --warn: #fbbf24; --bad: #f87171; --other: #55606f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--border); padding: 12px 20px 0; }
+  .top { display: flex; align-items: center; gap: 12px; }
+  h1 { font-size: 16px; margin: 0; }
+  #state { color: var(--muted); flex: 1; }
+  #state.lost { color: var(--bad); }
+  button { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; min-height: 36px; padding: 0 14px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible, [role=tab]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; }
+  .kpi .label { color: var(--muted); font-size: 12px; }
+  .kpi .value { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .kpi .unit { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+  .kpi .sub { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  [role=tablist] { display: flex; gap: 4px; }
+  [role=tab] { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--muted); min-height: 40px; padding: 0 16px; }
+  [role=tab][aria-selected=true] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+  main { padding: 16px 20px 40px; max-width: 1400px; }
+  section { display: none; }
+  section.on { display: block; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 13px; font-weight: 600; margin: 0 0 2px; }
+  .card .hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+  .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  canvas { display: block; width: 100%; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+  td { padding: 5px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  .num { text-align: right; white-space: nowrap; }
+  .fn { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; word-break: break-all; }
+  .muted { color: var(--muted); }
+  .bar { height: 8px; border-radius: 4px; background: var(--accent); min-width: 1px; }
+  .bar.other { background: var(--other); }
+  .barcell { width: 32%; }
+  .zone small { display: block; color: var(--muted); font-size: 11.5px; }
+  .empty { color: var(--muted); padding: 12px 0; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  select { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; min-height: 36px; padding: 0 8px; }
+  #crumb { color: var(--muted); font-size: 12.5px; flex: 1; min-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #flame { cursor: pointer; }
+  #tip { position: fixed; z-index: 5; pointer-events: none; background: var(--fg); color: var(--bg); padding: 6px 9px; border-radius: 6px; font-size: 12.5px; max-width: 520px; display: none; }
+  #tip b { font-family: ui-monospace, Consolas, monospace; font-weight: 600; word-break: break-all; }
+  .pill { display: inline-block; padding: 0 7px; border-radius: 10px; border: 1px solid var(--border); font-size: 11.5px; color: var(--muted); margin-right: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>PerfMonitor</h1>
+    <span id="state" role="status">Connecting…</span>
+    <button id="pause" aria-pressed="false">Pause</button>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="label">Frames per second</div><div class="value" id="k-fps">–</div><div class="sub" id="k-fps-sub">&nbsp;</div></div>
+    <div class="kpi"><div class="label">Frame time</div><div class="value" id="k-frame">–</div><div class="sub" id="k-frame-sub">&nbsp;</div></div>
+    <div class="kpi"><div class="label">Latency</div><div class="value" id="k-ping">–</div><div class="sub" id="k-ping-sub">&nbsp;</div></div>
+    <div class="kpi"><div class="label">Processor</div><div class="value" id="k-cpu">–</div><div class="sub" id="k-cpu-sub">&nbsp;</div></div>
+  </div>
+  <div role="tablist" aria-label="Views">
+    <button role="tab" aria-selected="true" data-tab="frame">Frame</button>
+    <button role="tab" aria-selected="false" data-tab="flame">Flame graph</button>
+    <button role="tab" aria-selected="false" data-tab="hitches">Hitches</button>
+    <button role="tab" aria-selected="false" data-tab="threads">Threads</button>
+    <button role="tab" aria-selected="false" data-tab="network">Network</button>
+  </div>
+</header>
+<main>
+  <section id="tab-frame" class="on">
+    <div class="card">
+      <h2>Frame time</h2>
+      <p class="hint">Each bar is one frame, newest on the right. The line is the median; bars above 2.5 times it are hitches.</p>
+      <canvas id="frames" data-height="150"></canvas>
+    </div>
+    <div class="cols">
+      <div class="card">
+        <h2>Where the average frame goes</h2>
+        <p class="hint">Last 5 seconds. Each part is timed on its own; together they make the frame time.</p>
+        <table id="zones"><tbody></tbody></table>
+      </div>
+      <div>
+        <div class="card"><h2>Scene</h2><table id="scene"><tbody></tbody></table></div>
+        <div class="card"><h2>Process</h2><table id="process"><tbody></tbody></table></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Last two minutes</h2>
+      <p class="hint">Frames per second, one point per second.</p>
+      <canvas id="history" data-height="110"></canvas>
+    </div>
+  </section>
+
+  <section id="tab-flame">
+    <div class="card">
+      <div class="controls">
+        <label>Thread <select id="f-thread"></select></label>
+        <label>Window <select id="f-window"><option value="10">10 s</option><option value="30" selected>30 s</option><option value="120">2 min</option></select></label>
+        <button id="f-refresh">Refresh</button>
+        <button id="f-reset">Whole thread</button>
+        <span id="crumb"></span>
+      </div>
+      <p class="hint">Width is time. Callers are on top, what they call below. Blue is the game's own code, grey is Windows, drivers and plugins. Click a block to zoom in.</p>
+      <canvas id="flame" data-height="420"></canvas>
+      <div class="empty" id="f-empty" hidden></div>
+    </div>
+    <div class="card">
+      <h2>Hottest functions</h2>
+      <p class="hint">Self is time in the function itself; total includes what it calls.</p>
+      <table id="hot"><thead><tr><th>Function</th><th class="num">Self</th><th class="num">Total</th><th class="barcell"></th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <section id="tab-hitches">
+    <div class="card">
+      <h2>Slowest frames of the last minute</h2>
+      <p class="hint" id="h-hint"></p>
+      <table id="hitches"><thead><tr><th>When</th><th class="num">Frame</th><th>Spent in</th><th>Slow calls</th><th>Seen in</th></tr></thead><tbody></tbody></table>
+      <div class="empty" id="h-empty" hidden>No frame stood out in the last minute.</div>
+    </div>
+    <div class="card" id="loads-card" hidden>
+      <h2>Map loads</h2>
+      <table id="loads"><thead><tr><th>When</th><th>Map</th><th class="num">Time</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <section id="tab-threads">
+    <div class="card">
+      <h2>Threads</h2>
+      <p class="hint">Processor use over the last second, as a share of one core.</p>
+      <table id="threads"><thead><tr><th>Thread</th><th>Starts in</th><th class="num">Now</th><th class="barcell"></th><th class="num">Total</th><th class="num">Priority</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <section id="tab-network">
+    <div class="cols">
+      <div class="card">
+        <h2>Latency</h2>
+        <p class="hint">The game's own measure: the round trip of its time request, every 12 seconds while in game.</p>
+        <canvas id="pings" data-height="120"></canvas>
+      </div>
+      <div class="card"><h2>Connection</h2><table id="conn"><tbody></tbody></table></div>
+    </div>
+    <div class="cols">
+      <div class="card">
+        <h2>Received packets</h2>
+        <p class="hint">By the time the game spent handling them since it started.</p>
+        <table id="recv"><thead><tr><th>Packet</th><th class="num">Count</th><th class="num">Bytes</th><th class="num">Handling</th><th class="num">Average</th><th class="num">Worst</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="card">
+        <h2>Sent packets</h2>
+        <p class="hint">By count since the game started.</p>
+        <table id="sent"><thead><tr><th>Packet</th><th class="num">Count</th><th class="num">Bytes</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="tip"></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+let tab = "frame", paused = false, failures = 0, flameData = null, flameRoot = null, flameBoxes = [], flamePath = [];
+
+const fmt = (value, digits = 1) => value == null ? "–" : Number(value).toFixed(digits);
+const clock = seconds => { const s = Math.max(0, Math.round(seconds)); return s < 60 ? s + " s ago" : Math.floor(s / 60) + " min " + (s % 60) + " s ago"; };
+const bytes = value => value >= 1048576 ? fmt(value / 1048576) + " MB" : value >= 1024 ? fmt(value / 1024) + " KB" : Math.round(value) + " B";
+const micro = value => value >= 1000 ? fmt(value / 1000, 2) + " ms" : fmt(value, 0) + " µs";
+
+function el(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  for (const key in attrs || {}) { if (key === "class") node.className = attrs[key]; else if (key === "style") node.style.cssText = attrs[key]; else node.setAttribute(key, attrs[key]); }
+  for (const child of children) if (child != null) node.append(child);
+  return node;
+}
+function rows(table, list) { const body = $(table).tBodies[0]; body.replaceChildren(...list); }
+function pair(label, value) { return el("tr", null, el("td", { class: "muted" }, label), el("td", { class: "num" }, value)); }
+function setKpi(id, value, unit, sub, tone) {
+  const node = $(id); node.className = "value " + (tone || "");
+  node.replaceChildren(value, unit ? el("span", { class: "unit" }, unit) : "");
+  $(id + "-sub").textContent = sub || "\u00a0";
+}
+
+async function get(report, query) {
+  const response = await fetch("/api/" + report + (query ? "?" + new URLSearchParams(query) : ""), { cache: "no-store" });
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error || response.statusText);
+  return body;
+}
+
+function canvas(id) {
+  // The CSS height is data-height: the canvas's own height attribute is its pixel size, which this sets.
+  const node = $(id), ratio = window.devicePixelRatio || 1, width = node.clientWidth, height = Number(node.dataset.height);
+  node.width = Math.max(1, Math.round(width * ratio)); node.height = Math.round(height * ratio); node.style.height = height + "px";
+  const context = node.getContext("2d"); context.setTransform(ratio, 0, 0, ratio, 0, 0); context.clearRect(0, 0, width, height);
+  context.font = "11px system-ui, Segoe UI, sans-serif";
+  return { context, width, height };
+}
+
+// A y axis whose top is a round number just above `peak`.
+function axis(context, width, height, peak, unit) {
+  const steps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+  const top = steps.find(step => step >= peak) || peak;
+  context.strokeStyle = css("--border"); context.fillStyle = css("--muted"); context.lineWidth = 1;
+  for (const share of [0.5, 1]) {
+    const y = Math.round(height - 16 - (height - 30) * share) + 0.5;
+    context.beginPath(); context.moveTo(0, y); context.lineTo(width, y); context.stroke();
+    context.fillText((top * share) + " " + unit, 2, y - 3);
+  }
+  return value => height - 16 - (height - 30) * Math.min(value / top, 1);
+}
+
+function drawFrames(data) {
+  const { context, width, height } = canvas("frames");
+  const column = data.columns.indexOf("frame_ms"), values = data.rows.map(row => row[column]);
+  if (!values.length) return;
+  const sorted = [...values].sort((a, b) => a - b), median = sorted[sorted.length >> 1], hitch = Math.max(2.5 * median, median + 4);
+  const y = axis(context, width, height, Math.max(sorted[Math.floor(sorted.length * 0.99)] * 1.3, median * 3, 1), "ms");
+  const step = width / values.length, base = height - 16;
+  values.forEach((value, index) => {
+    context.fillStyle = value >= hitch ? css("--bad") : css("--accent");
+    context.fillRect(index * step, y(value), Math.max(step - 0.5, 0.5), base - y(value));
+  });
+  context.strokeStyle = css("--fg"); context.setLineDash([4, 3]); context.beginPath();
+  context.moveTo(0, Math.round(y(median)) + 0.5); context.lineTo(width, Math.round(y(median)) + 0.5); context.stroke(); context.setLineDash([]);
+  context.fillStyle = css("--muted"); context.textAlign = "right";
+  context.fillText("median " + fmt(median, 2) + " ms", width - 2, height - 3); context.textAlign = "left";
+  context.fillText(values.length + " frames", 2, height - 3);
+}
+
+function drawLine(id, points, unit, label) {
+  const { context, width, height } = canvas(id);
+  const values = points.filter(point => point[1] != null);
+  if (!values.length) { context.fillStyle = css("--muted"); context.fillText(label, 2, height / 2); return; }
+  const y = axis(context, width, height, Math.max(...values.map(point => point[1])) * 1.1 || 1, unit);
+  const first = values[0][0], span = Math.max(values[values.length - 1][0] - first, 1);
+  context.strokeStyle = css("--accent"); context.lineWidth = 1.5; context.beginPath();
+  values.forEach((point, index) => { const x = (point[0] - first) / span * width; index ? context.lineTo(x, y(point[1])) : context.moveTo(x, y(point[1])); });
+  context.stroke();
+  if (values.length < 40) { context.fillStyle = css("--accent"); for (const point of values) { context.beginPath(); context.arc((point[0] - first) / span * width, y(point[1]), 2.5, 0, 7); context.fill(); } }
+  context.fillStyle = css("--muted"); context.fillText(Math.round(span) + " s", 2, height - 3);
+}
+
+function showSummary(s) {
+  const frame = s.frame_ms;
+  setKpi("k-fps", fmt(s.fps, 0), "", s.mode === "none" ? "no frames yet" : s.mode === "game" ? "in game" : "login screens", s.fps >= 55 ? "good" : s.fps >= 30 ? "warn" : "bad");
+  setKpi("k-frame", fmt(frame.p50, 1), "ms", "99% under " + fmt(frame.p99, 1) + " ms · worst " + fmt(frame.max, 1), frame.p99 > 2.5 * frame.p50 + 4 ? "warn" : "");
+  const net = s.network;
+  setKpi("k-ping", net.ping_ms == null ? (net.rtt_ms == null ? "–" : fmt(net.rtt_ms, 0)) : net.ping_ms, net.ping_ms == null && net.rtt_ms == null ? "" : "ms",
+         net.ping_ms == null ? (net.rtt_ms == null ? "not connected" : "TCP round trip") : "TCP round trip " + fmt(net.rtt_ms, 0) + " ms",
+         (net.ping_ms ?? net.rtt_ms ?? 0) > 150 ? "warn" : "");
+  setKpi("k-cpu", fmt(s.process.cpu_pct, 0), "%", "of one core · " + s.process.private_mb + " MB");
+  if (tab !== "frame") return;
+  const peak = Math.max(...s.zones.map(zone => zone.pct), 1);
+  rows("zones", s.zones.map(zone => {
+    const idle = zone.name === "Between frames" || zone.name === "Other game code";
+    return el("tr", null,
+      el("td", { class: "zone" }, zone.name, el("small", { class: "fn" }, zone.function)),
+      el("td", { class: "num" }, fmt(zone.ms, 2) + " ms"),
+      el("td", { class: "num muted" }, fmt(zone.pct, 1) + " %"),
+      el("td", { class: "barcell" }, el("div", { class: "bar" + (idle ? " other" : ""), style: "width:" + (zone.pct / peak * 100) + "%" })));
+  }));
+  const scene = s.scene || {};
+  rows("scene", [pair("Primitives drawn per frame", scene.primitives ?? "–")].concat(
+    "actors" in scene ? [pair("Actors", scene.actors), pair("Objects", scene.objects), pair("Ground items", scene.items), pair("Skill units", scene.skills)] : []));
+  rows("process", [pair("Memory in use", s.process.private_mb + " MB"), pair("Address space left", s.process.free_address_mb + " MB"),
+                   pair("GDI objects", s.process.gdi_objects), pair("Flame graph samples", s.sample_rate_hz ? s.sample_rate_hz + " per second" : "off"),
+                   pair("PerfMonitor itself", fmt(s.process.monitor_cpu_pct, 1) + " % of one core")]);
+}
+
+function nodeColor(name) {
+  const game = !name.includes("!") && name[0] !== "[";
+  let hash = 0; for (let i = 0; i < name.length; ++i) hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  const shade = 46 + (Math.abs(hash) % 18);
+  return game ? "hsl(217 78% " + shade + "%)" : "hsl(215 10% " + shade + "%)";
+}
+
+function drawFlame() {
+  const empty = $("f-empty"), node = $("flame");
+  flameBoxes = [];
+  if (!flameRoot || !flameRoot.samples) {
+    node.hidden = true; empty.hidden = false;
+    empty.textContent = flameData && flameData.error ? flameData.error : "No samples of this thread in the window. It may be idle.";
+    return;
+  }
+  node.hidden = false; empty.hidden = true;
+  const depthOf = n => 1 + Math.max(0, ...(n.children || []).map(depthOf));
+  const row = 19; node.dataset.height = Math.max(120, depthOf(flameRoot) * row + 4);
+  const { context, width } = canvas("flame");
+  context.font = "11.5px ui-monospace, Consolas, monospace"; context.textBaseline = "middle";
+  const place = (n, x, w, depth) => {
+    if (w < 0.6) return;
+    flameBoxes.push({ n, x, y: depth * row, w });
+    context.fillStyle = nodeColor(n.name); context.fillRect(x, depth * row, Math.max(w - 0.5, 0.5), row - 1);
+    if (w > 34) {
+      context.save(); context.beginPath(); context.rect(x, depth * row, w - 3, row); context.clip();
+      context.fillStyle = "#fff"; context.fillText(n.name, x + 4, depth * row + row / 2); context.restore();
+    }
+    let at = x;
+    for (const child of n.children || []) { const cw = w * child.samples / n.samples; place(child, at, cw, depth + 1); at += cw; }
+  };
+  place(flameRoot, 0, width, 0);
+  $("crumb").textContent = flamePath.length ? flamePath.map(n => n.name).join(" › ") : "";
+}
+
+async function loadFlame() {
+  const thread = $("f-thread").value, seconds = $("f-window").value, query = { seconds, min_pct: 0.2 };
+  if (thread) query.thread = thread;
+  try {
+    const [graph, hot] = await Promise.all([get("flamegraph", query), get("hotspots", { ...query, limit: 25 })]);
+    flameData = graph; flameRoot = graph.root; flamePath = [];
+    const peak = Math.max(...hot.functions.map(f => f.self_pct), 1);
+    rows("hot", hot.functions.map(f => el("tr", null, el("td", { class: "fn" }, f.function), el("td", { class: "num" }, fmt(f.self_pct, 1) + " %"),
+      el("td", { class: "num muted" }, fmt(f.total_pct, 1) + " %"),
+      el("td", { class: "barcell" }, el("div", { class: "bar" + (f.function.includes("!") ? " other" : ""), style: "width:" + (f.self_pct / peak * 100) + "%" })))));
+  } catch (error) { flameData = { error: error.message }; flameRoot = null; rows("hot", []); }
+  drawFlame();
+}
+
+async function loadThreads() {
+  const data = await get("threads");
+  const select = $("f-thread"), chosen = select.value;
+  select.replaceChildren(...data.threads.filter(t => t.sampled).map(t => el("option", { value: t.id }, (t.name || t.entry || "Thread") + " (" + t.id + ")")));
+  select.value = [...select.options].some(o => o.value === chosen) ? chosen : String(data.main_thread);
+  if (tab !== "threads") return;
+  const peak = Math.max(...data.threads.map(t => t.cpu_pct), 1);
+  rows("threads", data.threads.map(t => el("tr", null,
+    el("td", null, t.name || el("span", { class: "muted" }, "unnamed"), " ", el("span", { class: "muted" }, "#" + t.id)),
+    el("td", { class: "fn" }, t.entry), el("td", { class: "num" }, fmt(t.cpu_pct, 1) + " %"),
+    el("td", { class: "barcell" }, el("div", { class: "bar", style: "width:" + (t.cpu_pct / peak * 100) + "%" })),
+    el("td", { class: "num muted" }, fmt(t.cpu_s, 1) + " s"), el("td", { class: "num muted" }, t.priority))));
+}
+
+async function loadHitches() {
+  const data = await get("hitches", { seconds: 60, limit: 20 });
+  $("h-hint").textContent = "The usual frame takes " + fmt(data.median_ms, 2) + " ms. " + data.count + " took " + fmt(data.threshold_ms, 1) + " ms or more.";
+  $("h-empty").hidden = data.hitches.length > 0; $("hitches").hidden = !data.hitches.length;
+  const list = (items, text) => items && items.length ? el("div", null, ...items.map(item => el("div", null, ...text(item)))) : el("span", { class: "muted" }, "–");
+  rows("hitches", data.hitches.map(h => el("tr", null,
+    el("td", { class: "muted" }, clock(data.now_s - h.t_s)),
+    el("td", { class: "num bad" }, fmt(h.frame_ms, 1) + " ms"),
+    el("td", null, list(h.zones, z => [z.name + " ", el("span", { class: "muted" }, fmt(z.ms, 1) + " ms")])),
+    el("td", null, list(h.slow_calls, c => [el("span", { class: "pill" }, c.kind), el("span", { class: "fn" }, c.what), " ", el("span", { class: "muted" }, fmt(c.ms, 1) + " ms")])),
+    el("td", null, list(h.sampled_game_code, c => [el("span", { class: "fn" }, c.function)])))));
+  $("loads-card").hidden = !data.map_loads.length;
+  rows("loads", data.map_loads.map(m => el("tr", null, el("td", { class: "muted" }, clock(data.now_s - m.t_s)), el("td", { class: "fn" }, m.map), el("td", { class: "num" }, fmt(m.ms / 1000, 2) + " s"))));
+}
+
+async function loadNetwork() {
+  const data = await get("network", { seconds: 600, limit: 15 });
+  drawLine("pings", data.ping.samples, "ms", "No answer from a game server yet.");
+  const ping = data.ping, tcp = data.tcp, rate = data.rate;
+  rows("conn", [
+    pair("Latency now", ping.last_ms == null ? "–" : ping.last_ms + " ms"),
+    pair("Average / best / worst", ping.avg_ms == null ? "–" : fmt(ping.avg_ms, 0) + " / " + ping.min_ms + " / " + ping.max_ms + " ms"),
+    pair("TCP round trip", tcp ? fmt(tcp.rtt_ms, 1) + " ms (best " + fmt(tcp.min_rtt_ms, 1) + ")" : "–"),
+    pair("Resent by TCP", tcp ? bytes(tcp.retransmitted_bytes) + ", " + tcp.timeouts + " timeouts" : "–"),
+    pair("Receiving", bytes(rate.in_bytes_s) + "/s · " + fmt(rate.in_packets_s, 0) + " packets/s"),
+    pair("Sending", bytes(rate.out_bytes_s) + "/s · " + fmt(rate.out_packets_s, 0) + " packets/s")]);
+  rows("recv", data.received.map(p => el("tr", null, el("td", { class: "fn" }, p.id), el("td", { class: "num" }, p.count), el("td", { class: "num muted" }, bytes(p.bytes)),
+    el("td", { class: "num" }, fmt(p.handling_ms, 1) + " ms"), el("td", { class: "num muted" }, micro(p.avg_us)), el("td", { class: "num muted" }, micro(p.max_us)))));
+  rows("sent", data.sent.map(p => el("tr", null, el("td", { class: "fn" }, p.id), el("td", { class: "num" }, p.count), el("td", { class: "num muted" }, bytes(p.bytes)))));
+}
+
+async function tick() {
+  if (!paused && !document.hidden) {
+    try {
+      showSummary(await get("summary", { seconds: 5 }));
+      if (tab === "frame") {
+        drawFrames(await get("frames", { count: 600 }));
+        const history = await get("history", { seconds: 120 });
+        drawLine("history", history.rows.map(row => [row[0], row[1]]), "fps", "Waiting for the first second.");
+      } else if (tab === "hitches") await loadHitches();
+      else if (tab === "threads") await loadThreads();
+      else if (tab === "network") await loadNetwork();
+      failures = 0; $("state").className = ""; $("state").textContent = "Live · updated every second";
+    } catch (error) {
+      if (++failures >= 2) { $("state").className = "lost"; $("state").textContent = error instanceof TypeError ? "The game is not running. Reconnecting…" : error.message; }
+    }
+  }
+  setTimeout(tick, 1000);
+}
+
+function select(name) {
+  tab = name;
+  for (const button of document.querySelectorAll("[role=tab]")) button.setAttribute("aria-selected", button.dataset.tab === name);
+  for (const section of document.querySelectorAll("section")) section.classList.toggle("on", section.id === "tab-" + name);
+  if (name === "flame") loadThreads().then(loadFlame, loadFlame);
+}
+for (const button of document.querySelectorAll("[role=tab]")) button.addEventListener("click", () => select(button.dataset.tab));
+$("pause").addEventListener("click", () => {
+  paused = !paused; $("pause").textContent = paused ? "Resume" : "Pause"; $("pause").setAttribute("aria-pressed", paused);
+  if (paused) $("state").textContent = "Paused";
+});
+$("f-refresh").addEventListener("click", loadFlame);
+$("f-thread").addEventListener("change", loadFlame);
+$("f-window").addEventListener("change", loadFlame);
+$("f-reset").addEventListener("click", () => { if (flameData && flameData.root) { flameRoot = flameData.root; flamePath = []; drawFlame(); } });
+
+const hit = event => { const box = $("flame").getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top; return flameBoxes.find(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + 19); };
+$("flame").addEventListener("click", event => { const found = hit(event); if (found && found.n !== flameRoot) { flamePath.push(found.n); flameRoot = found.n; drawFlame(); } });
+$("flame").addEventListener("mousemove", event => {
+  const found = hit(event), tip = $("tip");
+  if (!found || !flameData || !flameData.root) { tip.style.display = "none"; return; }
+  const all = flameData.root.samples;
+  tip.replaceChildren(el("b", null, found.n.name), el("br"), fmt(found.n.samples / all * 100, 1) + " % of the thread · " + fmt(found.n.self / all * 100, 1) + " % in itself · " + found.n.samples + " samples");
+  tip.style.display = "block";
+  tip.style.left = Math.min(event.clientX + 14, window.innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (event.clientY + 16) + "px";
+});
+$("flame").addEventListener("mouseleave", () => { $("tip").style.display = "none"; });
+window.addEventListener("resize", () => { if (tab === "flame") drawFlame(); });
+tick();
+</script>
+</body>
+</html>

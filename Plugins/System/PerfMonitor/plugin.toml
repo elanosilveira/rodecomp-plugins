@@ -1,0 +1,21 @@
+name = "PerfMonitor"
+category = "System"
+version = "1.0.0"
+description = "Measures how the game performs while you play: frames per second, what each frame spends its time on, a flame graph of the game's code, its threads and the connection's latency. Open the page it serves in a browser on this computer, or connect an AI tool to it. Nothing is sent anywhere else."
+libs = ["ws2_32.lib", "dbghelp.lib", "user32.lib"]
+
+[settings.Port]
+type = "int"
+label = "Local port"
+description = "The page is at http://127.0.0.1:<port>/ and AI tools connect to http://127.0.0.1:<port>/mcp. Only programs on this computer can reach it. When the port is taken, the first free one of the next nine is used."
+default = 27190
+min = 1024
+max = 65525
+
+[settings.SampleRate]
+type = "int"
+label = "Flame graph samples per second"
+description = "How often the game's threads are looked at to build the flame graph. Higher is more detailed and slows the game slightly; 0 turns the flame graph off."
+default = 250
+min = 0
+max = 1000
