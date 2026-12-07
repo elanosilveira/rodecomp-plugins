@@ -1,5 +1,5 @@
 name = "FixShortcutWindowFps"
 category = "Interface"
-version = "1.0.0"
-description = "Stops the shortcut bar (F12) from repainting itself on every frame: it is redrawn only when a slot, an item count, a skill level or the highlighted slot changes. Skill cooldowns still animate."
+version = "1.1.0"
+description = "Stops the two shortcut bars (F12) from repainting themselves on every frame: each is redrawn only when a slot, an item count, a skill level or the highlighted slot changes. Skill cooldowns still animate."
 libs = ["winmm.lib"]

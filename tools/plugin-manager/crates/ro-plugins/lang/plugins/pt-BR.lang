@@ -676,7 +676,7 @@ ExpBars.BottomBarTrackColor.label=Cor do fundo da barra
 ExpBars.BottomBarTrackColor.description=Cor da parte vazia da barra inferior como 0xBBGGRR; o padrão é cinza-azulado escuro.
 
 # FixShortcutWindowFps
-FixShortcutWindowFps.description=Impede que a barra de atalhos (F12) se redesenhe a cada quadro: ela só é redesenhada quando muda um espaço, a quantidade de um item, o nível de uma habilidade ou o espaço destacado. Os tempos de recarga das habilidades continuam animados.
+FixShortcutWindowFps.description=Impede que as duas barras de atalhos (F12) se redesenhem a cada quadro: cada uma só é redesenhada quando muda um espaço, a quantidade de um item, o nível de uma habilidade ou o espaço destacado. Os tempos de recarga das habilidades continuam animados.
 
 # FixSkillWindowFps
 FixSkillWindowFps.description=Impede que as janelas de habilidades (Alt+S) e de equipamentos (Alt+Q) se redesenhem a cada quadro: só o personagem nelas é redesenhado sozinho, o resto apenas quando algo na janela muda.

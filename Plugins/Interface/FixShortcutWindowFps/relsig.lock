@@ -10,13 +10,14 @@
 ?IsHomunculusSkill@CSession@@QBEHI@Z 0a2aa75737a06efb
 ?IsMercenarySkill@CSession@@QBEHI@Z 0b0bf526900369b0
 ?LookupSkill@CSession@@QAE?AVCSkillInfo@@I@Z 239905774ffb0a38
+?OnProcess@UIQuickSlotWnd@@UAEXXZ 8bf2d1d81386de17
 ?OnProcess@UIShortCutWnd@@UAEXXZ 690ca896cf1eb3f6
+?Paint@UIQuickSlotWnd@@UAEXXZ cfadda7301f6e3a6
 ?Paint@UIShortCutWnd@@UAEXXZ 8cb4e41b83c4c434
-?PaletteColor@CSkinMgr@@QAEIABUSkinPaletteCell@@_N@Z c66b69e3e2779fcd
-?Selected@CSkinMgr@@QBE_NXZ a7082cbd422fcf38
-# source 07f4429fc41a3bbf
+# source 949ea66508c8615c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0UCooldownState@@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@UCooldownState@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@UCooldownState@@PAX@std@@@1@$$QAUCooldownState@@@Z aff11bee41ad05ac
+@ ??$Address@P8UIQuickSlotWnd@@AEXXZ@ro@@YAPAXP8UIQuickSlotWnd@@AEXXZ@Z 93e56a5b52f24625
 @ ??$Address@P8UIShortCutWnd@@AEXXZ@ro@@YAPAXP8UIShortCutWnd@@AEXXZ@Z 93e56a5b52f24625
 @ ??$Address@P8UIWindow@@AEXXZ@ro@@YAPAXP8UIWindow@@AEXXZ@Z 93e56a5b52f24625
 @ ??$_Adl_verify_range@V?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@std@@V12@@std@@YAXABV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@0@0@Z a1e928dac7d269cb
@@ -50,14 +51,14 @@
 @ ??$_Voidify_iter@PAPAD@std@@YAPAXPAPAD@Z 93e56a5b52f24625
 @ ??$_Voidify_iter@PAPAU?$_List_node@UCooldownState@@PAX@std@@@std@@YAPAXPAPAU?$_List_node@UCooldownState@@PAX@0@@Z 93e56a5b52f24625
 @ ??$_Voidify_iter@PAUCooldownState@@@std@@YAPAXPAUCooldownState@@@Z 93e56a5b52f24625
+@ ??$addressof@$$CBUShortcutCooldownIcon@@@std@@YAPBUShortcutCooldownIcon@@ABU1@@Z 93e56a5b52f24625
+@ ??$addressof@$$CBV?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@std@@YAPBV?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@0@ABV10@@Z 93e56a5b52f24625
 @ ??$addressof@$$CBV?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@std@@YAPBV?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@0@ABV10@@Z 93e56a5b52f24625
 @ ??$addressof@PAD@std@@YAPAPADAAPAD@Z 93e56a5b52f24625
 @ ??$addressof@PAU?$_List_node@UCooldownState@@PAX@std@@@std@@YAPAPAU?$_List_node@UCooldownState@@PAX@0@AAPAU10@@Z 93e56a5b52f24625
 @ ??$addressof@UCooldownState@@@std@@YAPAUCooldownState@@AAU1@@Z 93e56a5b52f24625
-@ ??$addressof@UShortcutCooldownIcon@@@std@@YAPAUShortcutCooldownIcon@@AAU1@@Z 93e56a5b52f24625
 @ ??$addressof@UShortcutCooldownRecord@@@std@@YAPAUShortcutCooldownRecord@@AAU1@@Z 93e56a5b52f24625
 @ ??$addressof@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@std@@YAPAV?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@0@AAV10@@Z 93e56a5b52f24625
-@ ??$addressof@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@std@@YAPAV?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@0@AAV10@@Z 93e56a5b52f24625
 @ ??$addressof@V?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@std@@YAPAV?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@0@AAV10@@Z 93e56a5b52f24625
 @ ??$construct@UCooldownState@@U1@@?$_Default_allocator_traits@V?$allocator@U?$_List_node@UCooldownState@@PAX@std@@@std@@@std@@SAXAAV?$allocator@U?$_List_node@UCooldownState@@PAX@std@@@1@QAUCooldownState@@$$QAU3@@Z 13b33c322b409392
 @ ??$construct_at@DABDX@std@@YAPADQADABD@Z 43497c97a4a07aa1
@@ -81,7 +82,6 @@
 @ ??0?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@std@@QAE@PAU?$_List_node@UShortcutCooldownIcon@@PAX@1@PBV?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@1@@Z c0d23861e141edd4
 @ ??0?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@std@@QAE@PAU?$_List_node@UShortcutCooldownRecord@@PAX@1@PBV?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@1@@Z c0d23861e141edd4
 @ ??0?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@std@@QAE@PAU?$_List_node@UCooldownState@@PAX@1@PBV?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@1@@Z c0d23861e141edd4
-@ ??0?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@std@@QAE@PAU?$_List_node@UShortcutCooldownIcon@@PAX@1@PBV?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@1@@Z c0d23861e141edd4
 @ ??0?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@std@@QAE@PAU?$_List_node@UShortcutCooldownRecord@@PAX@1@PBV?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@1@@Z c0d23861e141edd4
 @ ??0?$_List_unchecked_const_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@U_Iterator_base0@2@@std@@QAE@PAU?$_List_node@UCooldownState@@PAX@1@PBV?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@1@@Z c0d23861e141edd4
 @ ??0?$_List_unchecked_const_iterator@V?$_List_val@U?$_List_simple_types@UITEM_INFO@@@std@@@std@@U_Iterator_base0@2@@std@@QAE@PAU?$_List_node@UITEM_INFO@@PAX@1@PBV?$_List_val@U?$_List_simple_types@UITEM_INFO@@@std@@@1@@Z c0d23861e141edd4
@@ -124,13 +124,12 @@
 @ ??8?$_List_unchecked_const_iterator@V?$_List_val@U?$_List_simple_types@UITEM_INFO@@@std@@@std@@U_Iterator_base0@2@@std@@QBE_NABV01@@Z 0a7cdf859787700b
 @ ??8error_category@std@@QBE_NABV01@@Z 086f96e3d09afec1
 @ ??8std@@YA_NABVerror_condition@0@0@Z 6787011dd4c1eb9c
-@ ??C?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@std@@QBEPAUShortcutCooldownIcon@@XZ f68ec794ce07e65c
+@ ??C?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@std@@QBEPBUShortcutCooldownIcon@@XZ f68ec794ce07e65c
 @ ??C?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@std@@QBEPAUShortcutCooldownRecord@@XZ f68ec794ce07e65c
 @ ??D?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@std@@QBEABUCooldownState@@XZ f68ec794ce07e65c
 @ ??D?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@std@@QBEABUShortcutCooldownIcon@@XZ f68ec794ce07e65c
 @ ??D?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@std@@QBEABUShortcutCooldownRecord@@XZ f68ec794ce07e65c
 @ ??D?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@std@@QBEAAUCooldownState@@XZ f68ec794ce07e65c
-@ ??D?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@std@@QBEAAUShortcutCooldownIcon@@XZ f68ec794ce07e65c
 @ ??D?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@std@@QBEAAUShortcutCooldownRecord@@XZ f68ec794ce07e65c
 @ ??D?$_List_unchecked_const_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@U_Iterator_base0@2@@std@@QBEABUCooldownState@@XZ f68ec794ce07e65c
 @ ??D?$_List_unchecked_const_iterator@V?$_List_val@U?$_List_simple_types@UITEM_INFO@@@std@@@std@@U_Iterator_base0@2@@std@@QBEABUITEM_INFO@@XZ f68ec794ce07e65c
@@ -140,7 +139,6 @@
 @ ??E?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@std@@QAEAAV01@XZ 7b1eca0080587260
 @ ??E?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@std@@QAEAAV01@XZ 7b1eca0080587260
 @ ??E?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@std@@QAEAAV01@XZ 7b1eca0080587260
-@ ??E?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@std@@QAEAAV01@XZ 7b1eca0080587260
 @ ??E?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@std@@QAEAAV01@XZ 7b1eca0080587260
 @ ??E?$_List_unchecked_const_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@U_Iterator_base0@2@@std@@QAEAAV01@XZ 7b1eca0080587260
 @ ??E?$_List_unchecked_const_iterator@V?$_List_val@U?$_List_simple_types@UITEM_INFO@@@std@@@std@@U_Iterator_base0@2@@std@@QAEAAV01@XZ 7b1eca0080587260
@@ -207,7 +205,7 @@
 @ ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@QBD@Z 78d77a8551b15433
 @ ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@QBDI@Z 2e815ad7a550973e
 @ ?begin@?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@std@@QAE?AV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@2@XZ 38f29948623c8e74
-@ ?begin@?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@QAE?AV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@2@XZ 38f29948623c8e74
+@ ?begin@?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@QBE?AV?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@2@XZ 38f29948623c8e74
 @ ?begin@?$list@UShortcutCooldownRecord@@V?$allocator@UShortcutCooldownRecord@@@std@@@std@@QAE?AV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@2@XZ 38f29948623c8e74
 @ ?category@error_code@std@@QBEABVerror_category@2@XZ 78e4fbf1d9d96d3d
 @ ?category@error_condition@std@@QBEABVerror_category@2@XZ 78e4fbf1d9d96d3d
@@ -220,7 +218,7 @@
 @ ?deallocate@?$allocator@U?$_List_node@UShortcutCooldownRecord@@PAX@std@@@std@@QAEXQAU?$_List_node@UShortcutCooldownRecord@@PAX@2@I@Z 66c29cba5c2081bb
 @ ?default_error_condition@error_category@std@@UBE?AVerror_condition@2@H@Z f4ceec2f672b9a63
 @ ?end@?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@std@@QAE?AV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@2@XZ 787c5b0f5a5f8401
-@ ?end@?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@QAE?AV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@2@XZ 787c5b0f5a5f8401
+@ ?end@?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@QBE?AV?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@2@XZ 787c5b0f5a5f8401
 @ ?end@?$list@UShortcutCooldownRecord@@V?$allocator@UShortcutCooldownRecord@@@std@@@std@@QAE?AV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@2@XZ 787c5b0f5a5f8401
 @ ?equivalent@error_category@std@@UBE_NABVerror_code@2@H@Z 05cad28c7b0594e0
 @ ?equivalent@error_category@std@@UBE_NHABVerror_condition@2@@Z e1928fc54a02df56
@@ -235,32 +233,39 @@
 @ ?message@conv_error_category_impl@detail@jsoncons@@UBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@H@Z 911f2b88af864aa7
 @ ?move@?$_Char_traits@DH@std@@SAPADQADQBDI@Z 09c5a94a1667395b
 @ ?name@conv_error_category_impl@detail@jsoncons@@UBEPBDXZ f680dd51a44f082e
-@ ?pointer_to@?$pointer_traits@PAUShortcutCooldownIcon@@@std@@SAPAUShortcutCooldownIcon@@AAU3@@Z 93e56a5b52f24625
 @ ?pointer_to@?$pointer_traits@PAUShortcutCooldownRecord@@@std@@SAPAUShortcutCooldownRecord@@AAU3@@Z 93e56a5b52f24625
+@ ?pointer_to@?$pointer_traits@PBUShortcutCooldownIcon@@@std@@SAPBUShortcutCooldownIcon@@ABU3@@Z 93e56a5b52f24625
 @ ?push_back@?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@std@@QAEX$$QAUCooldownState@@@Z 5781205b4d6f4fd4
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 2aeebdfa8ed1e5c1
+@ _RoPlugin_Init cbd59158368acbf1
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8UIWindow@@AEXXZP8WindowHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8UIWindow@@AEXXZP8WindowHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
+@ static:??$HookVirtual@$MP8UIQuickSlotWnd@@AEXXZ1??_91@$BEM@AEP8QuickSlotHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8QuickSlotHook@?A@@AEXXZAAP8UIQuickSlotWnd@@AEXXZPBD@Z ecd23590ee76baad
+@ static:??$HookVirtual@$MP8UIQuickSlotWnd@@AEXXZ1??_91@$BFA@AEP8QuickSlotHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8QuickSlotHook@?A@@AEXXZAAP8UIQuickSlotWnd@@AEXXZPBD@Z 8737e6763f941fed
 @ static:??$HookVirtual@$MP8UIShortCutWnd@@AEXXZ1??_91@$BEM@AEP8ShortcutHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ShortcutHook@?A@@AEXXZAAP8UIShortCutWnd@@AEXXZPBD@Z 07b232f8f5ed4f3e
 @ static:??$HookVirtual@$MP8UIShortCutWnd@@AEXXZ1??_91@$BFA@AEP8ShortcutHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ShortcutHook@?A@@AEXXZAAP8UIShortCutWnd@@AEXXZPBD@Z 5b2bd45be94eba25
-@ static:??$find_if@V?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@std@@V<lambda_1>@?M@??DrawCooldowns@ShortcutHook@?A@@QAEXXZ@@std@@YA?AV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@0@V10@V10@V<lambda_1>@?M@??DrawCooldowns@ShortcutHook@?A@@QAEXXZ@@Z 25f3838065167680
-@ static:??$find_if@V?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@std@@V<lambda_2>@?BC@??DrawCooldowns@ShortcutHook@?A@@QAEXXZ@@std@@YA?AV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@0@V10@V10@V<lambda_2>@?BC@??DrawCooldowns@ShortcutHook@?A@@QAEXXZ@@Z 25f3838065167680
-@ static:??0<lambda_1>@?M@??DrawCooldowns@ShortcutHook@?A@@QAEXXZ@QAE@AAV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@std@@@Z e8f6a3b3591e8dbb
-@ static:??0<lambda_2>@?BC@??DrawCooldowns@ShortcutHook@?A@@QAEXXZ@QAE@AAV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@std@@@Z e8f6a3b3591e8dbb
+@ static:??$find_if@V?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@std@@V<lambda_1>@?M@??DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@2@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@2@HHH@Z@@std@@YA?AV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@0@V10@V10@V<lambda_1>@?M@??DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@0@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@0@HHH@Z@@Z 25f3838065167680
+@ static:??$find_if@V?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@std@@V<lambda_2>@?BC@??DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@2@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@2@HHH@Z@@std@@YA?AV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@0@V10@V10@V<lambda_2>@?BC@??DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@0@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@0@HHH@Z@@Z 25f3838065167680
+@ static:??0<lambda_1>@?M@??DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@4@HHH@Z@QAE@AAV?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@4@@Z e8f6a3b3591e8dbb
+@ static:??0<lambda_2>@?BC@??DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@4@HHH@Z@QAE@AAV?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@4@@Z e8f6a3b3591e8dbb
 @ static:??0Hash@?A@@QAE@XZ 09946202e7d110b9
-@ static:??R<lambda_1>@?M@??DrawCooldowns@ShortcutHook@?A@@QAEXXZ@QBE@ABUCooldownState@@@Z 92fd2312576f84df
-@ static:??R<lambda_2>@?BC@??DrawCooldowns@ShortcutHook@?A@@QAEXXZ@QBE@ABUCooldownState@@@Z 92fd2312576f84df
+@ static:??R<lambda_1>@?M@??DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@4@HHH@Z@QBE@ABUCooldownState@@@Z 92fd2312576f84df
+@ static:??R<lambda_2>@?BC@??DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@4@HHH@Z@QBE@ABUCooldownState@@@Z 92fd2312576f84df
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:?Add@Hash@?A@@QAEXI@Z 5eced29e4b6758e0
-@ static:?DrawCooldowns@ShortcutHook@?A@@QAEXXZ 8b57dd6734c2b3f2
-@ static:?FlushPrimitivesDetour@WindowHook@?A@@QAEXXZ f282666caebd7fc1
+@ static:?AddInventory@Hash@?A@@QAEXXZ eddf4997305a3345
+@ static:?AddSkill@Hash@?A@@QAEXI@Z 51d4701f6bc2f7b1
+@ static:?DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@3@HHH@Z 05c86547077566ac
+@ static:?FlushPrimitivesDetour@WindowHook@?A@@QAEXXZ 86222278becd9222
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
-@ static:?OnProcessDetour@ShortcutHook@?A@@QAEXXZ b45bccc56dbe752d
-@ static:?PaintDetour@ShortcutHook@?A@@QAEXXZ 083f8de63685a0ed
-@ static:?Signature@ShortcutHook@?A@@QAE_KXZ 75d788ce0381d947
+@ static:?OnProcessDetour@QuickSlotHook@?A@@QAEXXZ b0abf5ba1ae493f6
+@ static:?OnProcessDetour@ShortcutHook@?A@@QAEXXZ 45318b4b637a7337
+@ static:?PaintDetour@QuickSlotHook@?A@@QAEXXZ 2c5c66582146457e
+@ static:?PaintDetour@ShortcutHook@?A@@QAEXXZ 5c6107bf917ab288
+@ static:?Signature@QuickSlotHook@?A@@QAE_KXZ fb10eb08e2652f3d
+@ static:?Signature@ShortcutHook@?A@@QAE_KXZ 3ba60b3f176559ee
 @ static:__ehhandler$??$?0UCooldownState@@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@UCooldownState@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@UCooldownState@@PAX@std@@@1@$$QAUCooldownState@@@Z 2102f7a4ebb9955a
 @ static:__ehhandler$??$_Deallocate@$07$0A@@std@@YAXPAXI@Z 181c3af07ec6dfac
 @ static:__ehhandler$??$_Emplace@UCooldownState@@@?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@std@@QAEPAU?$_List_node@UCooldownState@@PAX@1@QAU21@$$QAUCooldownState@@@Z e1d66bc00ba7d0a7
@@ -287,8 +292,9 @@
 @ static:__ehhandler$??_Gbad_alloc@std@@UAEPAXI@Z 1e676d94890876ae
 @ static:__ehhandler$??_Gbad_array_new_length@std@@UAEPAXI@Z 07e7236f23239636
 @ static:__ehhandler$??_Gexception@std@@UAEPAXI@Z 2a69b55f23d4da86
-@ static:__ehhandler$?DrawCooldowns@ShortcutHook@?A@@QAEXXZ b7879439abe5f973
-@ static:__ehhandler$?Signature@ShortcutHook@?A@@QAE_KXZ d675b81dd2c01ba3
+@ static:__ehhandler$?AddSkill@Hash@?A@@QAEXI@Z a1235f3375313c70
+@ static:__ehhandler$?DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@3@HHH@Z 3f09e224b32c802e
+@ static:__ehhandler$?Signature@QuickSlotHook@?A@@QAE_KXZ 8f340dd72b62ca99
 @ static:__ehhandler$?_Tidy@?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@std@@AAEXXZ 0cb4552dbc14fbce
 @ static:__ehhandler$?_Tidy_deallocate@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ 2a69b55f23d4da86
 @ static:__ehhandler$?_Tidy_init@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ 181c3af07ec6dfac
@@ -323,17 +329,18 @@
 @ static:__unwindfunclet$??_Gbad_alloc@std@@UAEPAXI@Z$0 1e676d94890876ae
 @ static:__unwindfunclet$??_Gbad_array_new_length@std@@UAEPAXI@Z$0 07e7236f23239636
 @ static:__unwindfunclet$??_Gbad_array_new_length@std@@UAEPAXI@Z$1 07e7236f23239636
-@ static:__unwindfunclet$?DrawCooldowns@ShortcutHook@?A@@QAEXXZ$0 b7879439abe5f973
-@ static:__unwindfunclet$?DrawCooldowns@ShortcutHook@?A@@QAEXXZ$1 b7879439abe5f973
-@ static:__unwindfunclet$?DrawCooldowns@ShortcutHook@?A@@QAEXXZ$2 b7879439abe5f973
-@ static:__unwindfunclet$?DrawCooldowns@ShortcutHook@?A@@QAEXXZ$3 b7879439abe5f973
-@ static:__unwindfunclet$?DrawCooldowns@ShortcutHook@?A@@QAEXXZ$4 b7879439abe5f973
-@ static:__unwindfunclet$?DrawCooldowns@ShortcutHook@?A@@QAEXXZ$5 b7879439abe5f973
-@ static:__unwindfunclet$?DrawCooldowns@ShortcutHook@?A@@QAEXXZ$6 b7879439abe5f973
-@ static:__unwindfunclet$?DrawCooldowns@ShortcutHook@?A@@QAEXXZ$7 b7879439abe5f973
-@ static:__unwindfunclet$?DrawCooldowns@ShortcutHook@?A@@QAEXXZ$8 b7879439abe5f973
-@ static:__unwindfunclet$?DrawCooldowns@ShortcutHook@?A@@QAEXXZ$9 b7879439abe5f973
-@ static:__unwindfunclet$?Signature@ShortcutHook@?A@@QAE_KXZ$0 d675b81dd2c01ba3
+@ static:__unwindfunclet$?AddSkill@Hash@?A@@QAEXI@Z$0 a1235f3375313c70
+@ static:__unwindfunclet$?DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@3@HHH@Z$0 3f09e224b32c802e
+@ static:__unwindfunclet$?DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@3@HHH@Z$1 3f09e224b32c802e
+@ static:__unwindfunclet$?DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@3@HHH@Z$2 3f09e224b32c802e
+@ static:__unwindfunclet$?DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@3@HHH@Z$3 3f09e224b32c802e
+@ static:__unwindfunclet$?DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@3@HHH@Z$4 3f09e224b32c802e
+@ static:__unwindfunclet$?DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@3@HHH@Z$5 3f09e224b32c802e
+@ static:__unwindfunclet$?DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@3@HHH@Z$6 3f09e224b32c802e
+@ static:__unwindfunclet$?DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@3@HHH@Z$7 3f09e224b32c802e
+@ static:__unwindfunclet$?DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@3@HHH@Z$8 3f09e224b32c802e
+@ static:__unwindfunclet$?DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@3@HHH@Z$9 3f09e224b32c802e
+@ static:__unwindfunclet$?Signature@QuickSlotHook@?A@@QAE_KXZ$0 8f340dd72b62ca99
 @ static:__unwindfunclet$?conv_error_category@jsoncons@@YAABVerror_category@std@@XZ$0 7c89924b3103d654
 @ static:__unwindfunclet$?erase@?$list@UShortcutCooldownRecord@@V?$allocator@UShortcutCooldownRecord@@@std@@@std@@QAE?AV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@2@V?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@2@@Z$0 ecea47cb840c5aa9
 @ static:__unwindfunclet$?erase@?$list@UShortcutCooldownRecord@@V?$allocator@UShortcutCooldownRecord@@@std@@@std@@QAE?AV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@2@V?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownRecord@@@std@@@std@@@2@@Z$1 ecea47cb840c5aa9
