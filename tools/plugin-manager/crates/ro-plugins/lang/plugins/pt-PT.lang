@@ -675,6 +675,9 @@ ExpBars.BottomBarJobColor.description=Cor do preenchimento da experiência de cl
 ExpBars.BottomBarTrackColor.label=Cor do fundo da barra
 ExpBars.BottomBarTrackColor.description=Cor da parte vazia da barra inferior em 0xBBGGRR; a predefinição é cinzento-azulado escuro.
 
+# FixMinimapWindowFps
+FixMinimapWindowFps.description=Impede que o minimapa se redesenhe em cada fotograma nos mapas que mostram botões de cidade sobre ele: só é redesenhado quando muda a sua posição ou um dos botões.
+
 # FixShortcutWindowFps
 FixShortcutWindowFps.description=Impede que as duas barras de atalhos (F12) se redesenhem em cada fotograma: cada uma só é redesenhada quando muda um espaço, a quantidade de um item, o nível de uma competência ou o espaço realçado. Os tempos de recarga das competências continuam animados.
 

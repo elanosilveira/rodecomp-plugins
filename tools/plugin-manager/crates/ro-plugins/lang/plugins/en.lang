@@ -675,6 +675,9 @@ ExpBars.BottomBarJobColor.description=Colour of the job experience fill as 0xBBG
 ExpBars.BottomBarTrackColor.label=Track colour
 ExpBars.BottomBarTrackColor.description=Colour of the empty part of the bottom bar as 0xBBGGRR; the default is dark blue-grey.
 
+# FixMinimapWindowFps
+FixMinimapWindowFps.description=Stops the minimap from repainting itself on every frame on maps that show town buttons on it: it is redrawn only when your position or one of its buttons changes.
+
 # FixShortcutWindowFps
 FixShortcutWindowFps.description=Stops the two shortcut bars (F12) from repainting themselves on every frame: each is redrawn only when a slot, an item count, a skill level or the highlighted slot changes. Skill cooldowns still animate.
 
