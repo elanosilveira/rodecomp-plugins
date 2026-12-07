@@ -39,6 +39,10 @@ extern "C" RENDERERDX12_API void RendererDX12_RemoveWorldCallback(RendererDX12Wo
 // RendererDX12 internals: RenderSystemDX12 publishes its device, DeviceDX12::Present runs the frame callbacks,
 // CRendererDX12::DrawQueues the world callbacks (DeviceDX12::RunWorldCallbacks).
 void SetActiveDeviceDX12(DeviceDX12* device);
+// Present without waiting for the display (sync interval 0, with tearing where DXGI allows it): set before a device
+// is created, when the VSync plugin is loaded with vertical sync off.
+void SetUncappedDX12(bool uncapped);
+bool UncappedDX12();
 void RunFrameCallbacksDX12(DeviceDX12& device);
 bool HasWorldCallbacksDX12();
 void RunWorldCallbacksDX12(const RendererDX12WorldContext& context);

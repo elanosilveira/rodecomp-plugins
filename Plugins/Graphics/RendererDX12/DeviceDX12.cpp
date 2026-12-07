@@ -3,6 +3,8 @@
 
 #include <d3dcompiler.h>
 
+#include <dxgi1_5.h>
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -445,6 +447,19 @@ HRESULT DeviceDX12::Initialize(HWND windowHandle, UINT targetWidth, UINT targetH
   swapDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
   swapDesc.BufferCount = FrameCount;
   swapDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+  // Uncapped: sync interval 0. In a window a flip-model swap chain still waits for the compositor unless tearing is
+  // allowed (Windows 10 1607+, a driver that supports it); without it the rate is capped at the refresh rate there.
+  m_uncapped = UncappedDX12();
+  m_swapChainFlags = 0;
+  if (m_uncapped) {
+    ComPtr<IDXGIFactory5> factory5;
+    BOOL tearing = FALSE;
+    if (SUCCEEDED(m_factory.As(&factory5)) &&
+        SUCCEEDED(factory5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &tearing, sizeof(tearing))) && tearing) {
+      m_swapChainFlags = DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+    }
+  }
+  swapDesc.Flags = m_swapChainFlags;
   ComPtr<IDXGISwapChain1> swapChain;
   hr = m_factory->CreateSwapChainForHwnd(m_queue.Get(), window, &swapDesc, nullptr, nullptr, &swapChain);
   if (FAILED(hr)) return hr;
@@ -626,7 +641,7 @@ HRESULT DeviceDX12::Resize(UINT targetWidth, UINT targetHeight) {
     buffer = GpuResource();
   }
 
-  HRESULT hr = m_swapChain->ResizeBuffers(FrameCount, targetWidth, targetHeight, colorFormat, 0);
+  HRESULT hr = m_swapChain->ResizeBuffers(FrameCount, targetWidth, targetHeight, colorFormat, m_swapChainFlags);
   if (SUCCEEDED(hr)) {
     width = targetWidth;
     height = targetHeight;
@@ -873,7 +888,9 @@ HRESULT DeviceDX12::Present() {
   Transition(backBuffer, D3D12_RESOURCE_STATE_PRESENT);
   Submit();
 
-  const HRESULT hr = m_swapChain->Present(1, 0);
+  // ALLOW_TEARING is only valid with sync interval 0 and not in exclusive fullscreen (this renderer never enters it).
+  const HRESULT hr = m_uncapped ? m_swapChain->Present(0, m_swapChainFlags ? DXGI_PRESENT_ALLOW_TEARING : 0)
+                                : m_swapChain->Present(1, 0);
   m_frame = (m_frame + 1) % FrameCount;
   BeginRecording();
   return hr;

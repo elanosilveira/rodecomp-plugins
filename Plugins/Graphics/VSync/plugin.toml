@@ -1,0 +1,10 @@
+name = "VSync"
+category = "Graphics"
+version = "1.0.0"
+description = "Turns vertical sync on or off, with DirectX 7, DirectX 9 and DirectX 12."
+
+[settings.Enabled]
+type = "bool"
+label = "Vertical sync"
+description = "On, as the game does: each frame waits for the screen's refresh, so the frame rate stops at the monitor's refresh rate. Off: frames are shown as soon as they are drawn, for a higher frame rate and less input lag, but the picture can tear."
+default = true

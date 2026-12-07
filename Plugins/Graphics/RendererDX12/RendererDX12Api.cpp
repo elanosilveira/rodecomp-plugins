@@ -8,6 +8,7 @@
 
 namespace {
   DeviceDX12* g_device;
+  bool g_uncapped;
   std::vector<std::pair<RendererDX12FrameCallback, void*>> g_frameCallbacks;
   std::vector<std::pair<RendererDX12WorldCallback, void*>> g_worldCallbacks;
 }
@@ -57,6 +58,14 @@ long RendererDX12_Resize(CRenderSystemBase* renderSystem, unsigned width, unsign
 
 void SetActiveDeviceDX12(DeviceDX12* device) {
   g_device = device;
+}
+
+void SetUncappedDX12(bool uncapped) {
+  g_uncapped = uncapped;
+}
+
+bool UncappedDX12() {
+  return g_uncapped;
 }
 
 void RunFrameCallbacksDX12(DeviceDX12& device) {

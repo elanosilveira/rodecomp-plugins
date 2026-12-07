@@ -2,8 +2,10 @@
 # relsig-id v1-msvc14.29.30133-2bdb3db7d732
 ?AcquireBackBuffer@DeviceOwnerDX9@@QAEJXZ 65fecb634b90f667
 ?CreateDevice@DeviceOwnerDX9@@QAEJI@Z 9f7fa97d51431398
-# source 656eb01cea7e37b8
+?Present@DeviceOwnerDX7@@QAEJ_N@Z 5ca772066bb2e1ad
+# source 7098fc7ffe0db4ce
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
+@ ??$Address@P8DeviceOwnerDX7@@AEJ_N@Z@ro@@YAPAXP8DeviceOwnerDX7@@AEJ_N@Z@Z 93e56a5b52f24625
 @ ??$Address@P8DeviceOwnerDX9@@AEJI@Z@ro@@YAPAXP8DeviceOwnerDX9@@AEJI@Z@Z 93e56a5b52f24625
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
 @ ??$_Allocate_manually_vector_aligned@U_Default_allocate_traits@std@@@std@@YAPAXI@Z bdedce37a59133e9
@@ -60,6 +62,7 @@
 @ ??_Gexception@std@@UAEPAXI@Z 13d127dd5a8a8183
 @ ??_H@YGXPAXIIP6EPAX0@Z@Z d73ec0f7fa80cd8f
 @ ??__Finstance@?1??conv_error_category@jsoncons@@YAABVerror_category@std@@XZ@YAXXZ a1e928dac7d269cb
+@ ?InstallVSyncOffDX7@@YA_NPBURoHostApi@@PBD@Z 260cd48517315d86
 @ ?_Adjust_manually_vector_aligned@std@@YAXAAPAXAAI@Z 978dd3dcbdfe1495
 @ ?_Allocate@_Default_allocate_traits@std@@SAPAXI@Z be65f361e2ed74bc
 @ ?_Calculate_growth@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@ABEII@Z bc12d0ab4d696750
@@ -106,12 +109,15 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 61467210a7445e2f
+@ _RoPlugin_Init 071166af900eef50
+@ _VSync_Off 3e2a90347c77ab32
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8DeviceOwnerDX9@@AEJI@ZP8DeviceHook@?A@@AEJI@Z@ro@@YA_NPBURoHostApi@@P8DeviceOwnerDX9@@AEJI@ZP8DeviceHook@?A@@AEJI@ZAAP82@AEJI@ZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8DeviceOwnerDX7@@AEJ_N@ZP8DeviceDX7Hook@?A@@AEJ0@Z@ro@@YA_NPBURoHostApi@@P8DeviceOwnerDX7@@AEJ_N@ZP8DeviceDX7Hook@?A@@AEJ1@ZAAP82@AEJ1@ZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8DeviceOwnerDX9@@AEJI@ZP8DeviceDX9Hook@?A@@AEJI@Z@ro@@YA_NPBURoHostApi@@P8DeviceOwnerDX9@@AEJI@ZP8DeviceDX9Hook@?A@@AEJI@ZAAP82@AEJI@ZPBD@Z bf1e15ab2fb76d08
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
-@ static:?CreateDeviceDetour@DeviceHook@?A@@QAEJI@Z f910def2e822b590
+@ static:?CreateDeviceDetour@DeviceDX9Hook@?A@@QAEJI@Z 719d80323f2aedfe
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
+@ static:?PresentDetour@DeviceDX7Hook@?A@@QAEJ_N@Z e6cd66e5aad732b6
 @ static:__ehhandler$??$_Deallocate@$07$0A@@std@@YAXPAXI@Z 181c3af07ec6dfac
 @ static:__ehhandler$??0bad_alloc@std@@AAE@QBD@Z c224bd148281feab
 @ static:__ehhandler$??0bad_alloc@std@@QAE@ABV01@@Z 1e676d94890876ae

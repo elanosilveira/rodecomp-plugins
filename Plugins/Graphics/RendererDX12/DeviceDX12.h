@@ -192,6 +192,8 @@ private:
   UINT m_gpuSrvUsed = 0;
   GpuResource* m_tableTextures[2] = {};
   bool m_targetBound = false;
+  bool m_uncapped = false;      // Present with sync interval 0
+  UINT m_swapChainFlags = 0;    // DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING when uncapped and supported
   ID3D12PipelineState* m_pipeline = nullptr;
 
   ComPtr<ID3D12RootSignature> m_rootSignature;

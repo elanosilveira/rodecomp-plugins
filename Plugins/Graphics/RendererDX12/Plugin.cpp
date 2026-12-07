@@ -167,6 +167,11 @@ namespace {
       case BackendDX12: {
         auto* dx12 = new (std::nothrow) RenderSystemDX12();
         if (dx12) {
+          // The VSync plugin, when loaded with vertical sync off, asks for frames without waiting for the display.
+          const HMODULE vsync = GetModuleHandleA("VSync.dll");
+          using Off = bool (*)();
+          const auto off = vsync ? reinterpret_cast<Off>(GetProcAddress(vsync, "VSync_Off")) : nullptr;
+          SetUncappedDX12(off && off());
           const HRESULT result = dx12->Initialize(window);
           if (SUCCEEDED(result)) {
             g_host->Log("RendererDX12: using Direct3D 12");

@@ -548,8 +548,10 @@ SkillAttackAnimation.SonicBlow.description=Repor a animação do atacante de Son
 SkillAttackAnimation.ArrowVulcan.label=Arrow Vulcan
 SkillAttackAnimation.ArrowVulcan.description=Repor a animação do atacante de Arrow Vulcan.
 
-# UncappedFrameRate
-UncappedFrameRate.description=Com DirectX 9, o jogo deixa de esperar pela atualização do ecrã depois de cada fotograma, por isso a taxa de fotogramas pode ultrapassar a frequência do monitor. Reduz o atraso de entrada; em ecrã inteiro a imagem pode apresentar cortes (tearing).
+# VSync
+VSync.description=Liga ou desliga a sincronização vertical, com DirectX 7, DirectX 9 e DirectX 12.
+VSync.Enabled.label=Sincronização vertical
+VSync.Enabled.description=Ligada, como no jogo: cada fotograma espera pela atualização do ecrã, por isso a taxa de fotogramas fica na frequência do monitor. Desligada: os fotogramas aparecem assim que são desenhados, com mais fotogramas por segundo e menos atraso de entrada, mas a imagem pode apresentar cortes (tearing).
 
 # ApBarAllJobs
 ApBarAllJobs.description=Mostra a barra de AP na janela de informações básicas e no medidor do jogador para todas as classes, ou para nenhuma; o jogo só a mostra para as 4.ªs classes.

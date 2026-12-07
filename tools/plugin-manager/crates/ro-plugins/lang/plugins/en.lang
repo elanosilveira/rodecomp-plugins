@@ -548,8 +548,10 @@ SkillAttackAnimation.SonicBlow.description=Restore Sonic Blow's attacker animati
 SkillAttackAnimation.ArrowVulcan.label=Arrow Vulcan
 SkillAttackAnimation.ArrowVulcan.description=Restore Arrow Vulcan's attacker animation.
 
-# UncappedFrameRate
-UncappedFrameRate.description=With DirectX 9, the game no longer waits for the screen's refresh after each frame, so the frame rate can go above the monitor's refresh rate. Lowers input lag; in fullscreen the picture can tear.
+# VSync
+VSync.description=Turns vertical sync on or off, with DirectX 7, DirectX 9 and DirectX 12.
+VSync.Enabled.label=Vertical sync
+VSync.Enabled.description=On, as the game does: each frame waits for the screen's refresh, so the frame rate stops at the monitor's refresh rate. Off: frames are shown as soon as they are drawn, for a higher frame rate and less input lag, but the picture can tear.
 
 # ApBarAllJobs
 ApBarAllJobs.description=Shows the AP bar in the basic info window and the player gauge for every job, or for none; the game shows it for 4th jobs only.
