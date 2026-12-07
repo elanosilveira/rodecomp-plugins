@@ -675,6 +675,9 @@ ExpBars.BottomBarJobColor.description=Color del relleno de experiencia de clase 
 ExpBars.BottomBarTrackColor.label=Color del fondo de la barra
 ExpBars.BottomBarTrackColor.description=Color de la parte vacía de la barra inferior como 0xBBGGRR; por defecto es gris azulado oscuro.
 
+# FixShortcutWindowFps
+FixShortcutWindowFps.description=Evita que la barra de atajos (F12) se vuelva a dibujar en cada fotograma: solo se redibuja cuando cambia una casilla, la cantidad de un objeto, el nivel de una habilidad o la casilla resaltada. Los tiempos de reutilización de las habilidades siguen animándose.
+
 # FixSkillWindowFps
 FixSkillWindowFps.description=Evita que las ventanas de habilidades (Alt+S) y de equipo (Alt+Q) se vuelvan a dibujar en cada fotograma: solo el personaje en ellas se redibuja por su cuenta, el resto solo cuando algo en la ventana cambia.
 
