@@ -70,6 +70,12 @@ namespace perf {
        "The connection: the game's own ping (round trip of its time-sync packet), Windows' TCP round trip and retransmissions, "
        "traffic rates, and per packet id the count, bytes and time the game spent handling it (received) or count and bytes (sent).",
        {kSeconds, {"limit", "number", "Packet ids to return per table. Default 20."}}},
+      {"windows",
+       "What the interface costs, by kind of window, per drawn frame: how often it repaints (paints_per_frame; 1 means "
+       "every frame for one window), the time its update takes without the windows inside it, how often its surface is "
+       "uploaded to a texture and for how long, and how often that texture had to be created first. `in` is the top-level "
+       "window a control belongs to. Sorted by cost. Window at most 30 s, default 5.",
+       {kSeconds, {"limit", "number", "Kinds of window to return. Default 25."}}},
     };
 
     constexpr const char* kInstructions =

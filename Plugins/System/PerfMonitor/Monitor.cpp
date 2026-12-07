@@ -1,5 +1,7 @@
 #include "Monitor.h"
 
+#include "WindowStats.h"
+
 #include <ws2tcpip.h>
 #include <mstcpip.h>
 #include <psapi.h>
@@ -478,6 +480,7 @@ namespace perf {
           RefreshCode();
           PollProcess(PollThreads(now - lastSecond));
           CloseSecond(now, now - lastSecond);
+          SnapshotWindows(now);
           lastSecond = now;
           untilSecond = 1e6;
         }

@@ -18,12 +18,17 @@
 // times its handling as the time until the next one is read; CConnection::Send counts what is sent;
 // CSession::AddPingSample receives the round trip of the game's time-sync packet, as the game measures it.
 //
+// Interface. UIWindow::Update and UIScrollWnd::Update (its one override) are hooked to count, per kind of window, the
+// updates that found it invalidated and the time each takes; CDCBitmap::UpdateCache and CDCBitmap::UploadTexture,
+// the two places a window's surface becomes a texture, to count and time the uploads (WindowStats.h).
+//
 // The flame graph, the threads and the process figures need no hook: the monitor thread samples them (Monitor.h).
 #include "RoPlugin.h"
 
 #include "Monitor.h"
 #include "Recorder.h"
 #include "Server.h"
+#include "WindowStats.h"
 
 #include "Client/Application/ApplicationMessages.h"
 #include "Client/Mode/CGameMode.h"
@@ -37,8 +42,11 @@
 #include "Network/Connection/Connection.h"
 #include "Render/DX7/RendererDX7.h"
 #include "Render/DX9/RendererDX9.h"
+#include "Render/DeviceContext/DCBitmap.h"
 #include "Render/Renderer.h"
 #include "Resource/ResourceMgr.h"
+#include "UI/Lists/UIScrollWnd.h"
+#include "UI/Window/UIWindow.h"
 #include "UI/Window/UIWindowMgr.h"
 
 #include <cstring>
@@ -50,7 +58,7 @@ namespace {
 
   constexpr const char* kName = "PerfMonitor";
   // What the MCP server reports; the host only knows a plugin's version once its RoPlugin_Init has returned.
-  constexpr const char* kVersion = "1.0.0";
+  constexpr const char* kVersion = "1.1.0";
 
   // A detour that times `Member`, any member function of the exe, as zone Z and changes nothing else.
   template <auto Member, Zone Z>
@@ -93,6 +101,10 @@ namespace {
   bool (CConnection::*g_readPacketLengths)(void*, unsigned short*, const PacketLengths&);
   bool (CConnection::*g_send)(int, const void*);
   std::uint32_t (CSession::*g_addPingSample)(std::uint32_t);
+  bool (UIWindow::*g_windowUpdate)(int);
+  bool (UIScrollWnd::*g_scrollUpdate)(int);
+  void (CDCBitmap::*g_updateCache)();
+  void (CDCBitmap::*g_uploadTexture)(CTexture*&);
 
   struct GameModeHook : CGameMode {
     void UpdateDetour() {
@@ -266,6 +278,66 @@ namespace {
       return (this->*g_addPingSample)(sample);
     }
   };
+
+  // One Update of a window, counted for its class: the vtable address is the first word of the object.
+  class WindowUpdateScope {
+  public:
+    WindowUpdateScope(const UIWindow* window, bool invalidated) : m_active(OnMainThread()) {
+      if (m_active) {
+        BeginWindowUpdate(*reinterpret_cast<const std::uint32_t*>(window), window->geometry.id, window->geometry.surface, invalidated);
+      }
+    }
+    ~WindowUpdateScope() {
+      if (m_active) {
+        EndWindowUpdate();
+      }
+    }
+    WindowUpdateScope(const WindowUpdateScope&) = delete;
+    WindowUpdateScope& operator=(const WindowUpdateScope&) = delete;
+
+  private:
+    bool m_active;
+  };
+
+  struct WindowHook : UIWindow {
+    bool UpdateDetour(int redraw) {
+      WindowUpdateScope scope(this, this->m_dirty == 1);
+      return (this->*g_windowUpdate)(redraw);
+    }
+  };
+
+  struct ScrollWindowHook : UIScrollWnd {
+    bool UpdateDetour(int redraw) {
+      WindowUpdateScope scope(this, this->m_dirty == 1);
+      return (this->*g_scrollUpdate)(redraw);
+    }
+  };
+
+  struct BitmapHook : CDCBitmap {
+    // The window manager's drawing calls this for every window on every frame; it uploads only a changed surface.
+    void UpdateCacheDetour() {
+      if (!this->m_bitmap.dirty || !OnMainThread()) {
+        (this->*g_updateCache)();
+        return;
+      }
+      const bool created = this->m_textures.empty();
+      const std::uint64_t start = __rdtsc();
+      (this->*g_updateCache)();
+      WindowUpload(this, __rdtsc() - start, this->m_bitmap.width * this->m_bitmap.height, created);
+    }
+
+    // A control inside a window drawn through a texture of its own: uploaded whenever that window is drawn again.
+    void UploadTextureDetour(CTexture*& texture) {
+      if (!OnMainThread()) {
+        (this->*g_uploadTexture)(texture);
+        return;
+      }
+      const bool created = texture == nullptr;
+      const std::uint64_t start = __rdtsc();
+      (this->*g_uploadTexture)(texture);
+      WindowUpload(this, __rdtsc() - start, this->m_bitmap.width * this->m_bitmap.height, created);
+    }
+  };
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
@@ -307,7 +379,11 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     ro::Hook(host, static_cast<bool (CConnection::*)(void*, unsigned short*, const PacketLengths&)>(&CConnection::ReadPacket),
              &ConnectionHook::ReadPacketLengthsDetour, g_readPacketLengths, kName) &&
     ro::Hook(host, &CConnection::Send, &ConnectionHook::SendDetour, g_send, kName) &&
-    ro::Hook(host, &CSession::AddPingSample, &SessionHook::AddPingSampleDetour, g_addPingSample, kName);
+    ro::Hook(host, &CSession::AddPingSample, &SessionHook::AddPingSampleDetour, g_addPingSample, kName) &&
+    ro::HookVirtual<&UIWindow::Update>(host, &WindowHook::UpdateDetour, g_windowUpdate, kName) &&
+    ro::HookVirtual<&UIScrollWnd::Update>(host, &ScrollWindowHook::UpdateDetour, g_scrollUpdate, kName) &&
+    ro::Hook(host, &CDCBitmap::UpdateCache, &BitmapHook::UpdateCacheDetour, g_updateCache, kName) &&
+    ro::Hook(host, &CDCBitmap::UploadTexture, &BitmapHook::UploadTextureDetour, g_uploadTexture, kName);
   if (!hooked) {
     return false;
   }

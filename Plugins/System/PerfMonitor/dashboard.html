@@ -84,6 +84,7 @@
     <button role="tab" aria-selected="false" data-tab="flame">Flame graph</button>
     <button role="tab" aria-selected="false" data-tab="hitches">Hitches</button>
     <button role="tab" aria-selected="false" data-tab="threads">Threads</button>
+    <button role="tab" aria-selected="false" data-tab="interface">Interface</button>
     <button role="tab" aria-selected="false" data-tab="network">Network</button>
   </div>
 </header>
@@ -150,6 +151,15 @@
       <h2>Threads</h2>
       <p class="hint">Processor use over the last second, as a share of one core.</p>
       <table id="threads"><thead><tr><th>Thread</th><th>Starts in</th><th class="num">Now</th><th class="barcell"></th><th class="num">Total</th><th class="num">Priority</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <section id="tab-interface">
+    <div class="card">
+      <h2>What each kind of window costs</h2>
+      <p class="hint" id="i-hint"></p>
+      <table id="windows"><thead><tr><th>Window</th><th class="num">Repaints per frame</th><th class="num">Update</th><th class="num">Uploads per frame</th><th class="num">Upload</th><th class="num">Total</th><th class="barcell"></th></tr></thead><tbody></tbody></table>
+      <div class="empty" id="i-empty" hidden>No window repainted or uploaded in the last five seconds.</div>
     </div>
   </section>
 
@@ -367,6 +377,24 @@ async function loadHitches() {
   rows("loads", data.map_loads.map(m => el("tr", null, el("td", { class: "muted" }, clock(data.now_s - m.t_s)), el("td", { class: "fn" }, m.map), el("td", { class: "num" }, fmt(m.ms / 1000, 2) + " s"))));
 }
 
+async function loadInterface() {
+  const data = await get("windows", { seconds: 5, limit: 30 });
+  const total = data.total;
+  $("i-hint").textContent = "Last " + fmt(data.window_s, 0) + " seconds, per drawn frame. All windows together: " + fmt(total.ms, 2) + " ms, " +
+    fmt(total.paints_per_frame, 1) + " repaints and " + fmt(total.uploads_per_frame, 1) + " texture uploads per frame. A window at 1.00 repaints on every frame.";
+  $("i-empty").hidden = data.windows.length > 0; $("windows").hidden = !data.windows.length;
+  const peak = Math.max(...data.windows.map(w => w.ms), 0.001);
+  rows("windows", data.windows.map(w => el("tr", null,
+    el("td", { class: "zone" }, el("span", { class: "fn" }, w.window), el("small", null, (w.in ? "in " + w.in : "top-level window") + (w.id ? " · id " + w.id : "") +
+      (w.texture_creates_per_frame >= 0.01 ? " · texture created " + fmt(w.texture_creates_per_frame, 2) + " times per frame" : ""))),
+    el("td", { class: "num" + (w.paints_per_frame >= 0.9 ? " warn" : "") }, fmt(w.paints_per_frame, 2)),
+    el("td", { class: "num muted" }, fmt(w.update_ms, 3) + " ms"),
+    el("td", { class: "num" + (w.uploads_per_frame >= 0.9 ? " warn" : "") }, fmt(w.uploads_per_frame, 2)),
+    el("td", { class: "num muted" }, fmt(w.upload_ms, 3) + " ms"),
+    el("td", { class: "num" }, fmt(w.ms, 3) + " ms"),
+    el("td", { class: "barcell" }, el("div", { class: "bar", style: "width:" + (w.ms / peak * 100) + "%" })))));
+}
+
 async function loadNetwork() {
   const data = await get("network", { seconds: 600, limit: 15 });
   drawLine("pings", data.ping.samples, "ms", "No answer from a game server yet.");
@@ -393,6 +421,7 @@ async function tick() {
         drawLine("history", history.rows.map(row => [row[0], row[1]]), "fps", "Waiting for the first second.");
       } else if (tab === "hitches") await loadHitches();
       else if (tab === "threads") await loadThreads();
+      else if (tab === "interface") await loadInterface();
       else if (tab === "network") await loadNetwork();
       failures = 0; $("state").className = ""; $("state").textContent = "Live · updated every second";
     } catch (error) {

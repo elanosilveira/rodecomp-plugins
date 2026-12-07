@@ -3,6 +3,7 @@
 #include "Monitor.h"
 #include "Recorder.h"
 #include "Symbols.h"
+#include "WindowStats.h"
 
 #include <cmath>
 #include <cstdio>
@@ -635,6 +636,105 @@ namespace perf {
       return out;
     }
 
+    // The class a vtable address belongs to: DbgHelp names it "UIShortCutWnd::`vftable'".
+    std::string ClassName(std::uint32_t type) {
+      if (type == NotAWindow) {
+        return "(not a window)";
+      }
+      std::string name = SymbolName(Resolve(type));
+      const std::size_t suffix = name.find("::`vftable'");
+      if (suffix != std::string::npos) {
+        name.resize(suffix);
+      }
+      return name;
+    }
+
+    Json Windows(const Json& parameters) {
+      static std::vector<WindowStat> older, newer;
+      static std::vector<FrameRecord> frames;
+      const int seconds = static_cast<int>(Number(parameters, "seconds", 5, 1, WindowHistorySeconds));
+      const std::size_t limit = static_cast<std::size_t>(Number(parameters, "limit", 25, 1, 500));
+      Now();
+      std::uint64_t from = 0, to = 0;
+      if (!WindowHistory(seconds, older, from, newer, to)) {
+        throw std::runtime_error("the monitor is still starting, ask again in a moment");
+      }
+      g_recorder.frames.Read(FrameCapacity - 1, frames);
+      std::size_t count = 0;
+      for (const FrameRecord& frame : frames) {
+        count += frame.begin >= from && frame.begin < to && frame.rendered;
+      }
+
+      Json out = Object();
+      out.insert_or_assign("now_s", Seconds(to));
+      out.insert_or_assign("window_s", R(Microseconds(to - from) / 1e6));
+      out.insert_or_assign("frames", count);
+      const double perFrame = count ? 1.0 / static_cast<double>(count) : 0.0;
+
+      std::unordered_map<std::uint64_t, const WindowStat*> before;
+      for (const WindowStat& stat : older) {
+        before.emplace(static_cast<std::uint64_t>(stat.type) << 32 | stat.root, &stat);
+      }
+      struct Row {
+        const WindowStat* stat;
+        std::uint32_t updates, paints, uploads, creates;
+        double updateMs, uploadMs, pixels;
+      };
+      std::vector<Row> rows;
+      Row total = {};
+      for (const WindowStat& stat : newer) {
+        static const WindowStat none = {};
+        const auto found = before.find(static_cast<std::uint64_t>(stat.type) << 32 | stat.root);
+        const WindowStat& was = found != before.end() ? *found->second : none;
+        Row row = {&stat, stat.updates - was.updates, stat.paints - was.paints, stat.uploads - was.uploads, stat.creates - was.creates,
+                   Microseconds(stat.updateTicks - was.updateTicks) / 1000.0, Microseconds(stat.uploadTicks - was.uploadTicks) / 1000.0,
+                   static_cast<double>(stat.pixels - was.pixels)};
+        total.updates += row.updates;
+        total.paints += row.paints;
+        total.uploads += row.uploads;
+        total.creates += row.creates;
+        total.updateMs += row.updateMs;
+        total.uploadMs += row.uploadMs;
+        if (row.paints != 0 || row.uploads != 0) {
+          rows.push_back(row);
+        }
+      }
+      std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.updateMs + a.uploadMs > b.updateMs + b.uploadMs; });
+
+      const auto write = [&](Json& json, const Row& row) {
+        json.insert_or_assign("ms", R((row.updateMs + row.uploadMs) * perFrame, 3));
+        json.insert_or_assign("paints_per_frame", R(row.paints * perFrame));
+        json.insert_or_assign("update_ms", R(row.updateMs * perFrame, 3));
+        json.insert_or_assign("uploads_per_frame", R(row.uploads * perFrame));
+        json.insert_or_assign("upload_ms", R(row.uploadMs * perFrame, 3));
+        json.insert_or_assign("texture_creates_per_frame", R(row.creates * perFrame));
+      };
+      Json totals = Object();
+      write(totals, total);
+      totals.insert_or_assign("windows_updated_per_frame", R(total.updates * perFrame, 1));
+      out.insert_or_assign("total", std::move(totals));
+
+      Json list = Array();
+      std::lock_guard<std::mutex> symbols(SymbolsMutex());
+      for (std::size_t index = 0; index < rows.size() && index < limit; ++index) {
+        const Row& row = rows[index];
+        Json json = Object();
+        json.insert_or_assign("window", ClassName(row.stat->type));
+        if (row.stat->root != row.stat->type) {
+          json.insert_or_assign("in", ClassName(row.stat->root));
+        }
+        json.insert_or_assign("id", row.stat->id);
+        write(json, row);
+        json.insert_or_assign("instances_per_frame", R(row.updates * perFrame, 1));
+        if (row.uploads != 0) {
+          json.insert_or_assign("kilopixels_per_upload", R(row.pixels / row.uploads / 1000.0, 1));
+        }
+        list.push_back(std::move(json));
+      }
+      out.insert_or_assign("windows", std::move(list));
+      return out;
+    }
+
     Json Network(const Json& parameters) {
       static Window window;
       static std::vector<PingRecord> pings;
@@ -765,8 +865,8 @@ namespace perf {
       const char* name;
       Json (*make)(const Json&);
     } reports[] = {
-      {"summary", &Summary}, {"history", &History},       {"frames", &Frames},      {"hitches", &Hitches},
-      {"hotspots", &Hotspots}, {"flamegraph", &FlameGraph}, {"threads", &ThreadList}, {"network", &Network},
+      {"summary", &Summary},   {"history", &History},       {"frames", &Frames},      {"hitches", &Hitches}, {"hotspots", &Hotspots},
+      {"flamegraph", &FlameGraph}, {"threads", &ThreadList}, {"network", &Network}, {"windows", &Windows},
     };
     for (const auto& report : reports) {
       if (name == report.name) {
