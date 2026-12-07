@@ -158,7 +158,7 @@
 ?Upload@TextureCache@@QAEPAVCTexture@@HHPBIHH_N11@Z 67b20febe4a359ea
 ?VisitChildren@UIWindow@@UAEXXZ 3df36258f54d5b76
 ?WaterLevel@GroundGeometry@@QBEMHH@Z 857ad9398501a031
-# source 38c516d6a6912774
+# source 2567a0c874bda2b1
 @ ??$?0$$QAH$$Z$$V@?$pair@$$CBHV?$CResPtr@VCBitmapRes@@@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAH@1@V?$tuple@$$V@1@@Z 602195c71cb1e9ee
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@E@std@@V?$_Vector_val@U?$_Simple_types@E@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -423,6 +423,8 @@
 @ ??$_Unfancy@V?$ComPtr@UID3D12Object@@@WRL@Microsoft@@@std@@YAPAV?$ComPtr@UID3D12Object@@@WRL@Microsoft@@PAV123@@Z 93e56a5b52f24625
 @ ??$_Unfancy@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@std@@YAPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PAV10@@Z 93e56a5b52f24625
 @ ??$_Unfancy_maybe_null@E@std@@YAPAEPAE@Z 93e56a5b52f24625
+@ ??$_Unfancy_maybe_null@M@std@@YAPAMPAM@Z 93e56a5b52f24625
+@ ??$_Unfancy_maybe_null@UCell@C3dAttr@@@std@@YAPAUCell@C3dAttr@@PAU12@@Z 93e56a5b52f24625
 @ ??$_Unfancy_maybe_null@URenderVertex@@@std@@YAPAURenderVertex@@PAU1@@Z 93e56a5b52f24625
 @ ??$_Unfancy_maybe_null@UShadowReceiverVertex@enhanced@@@std@@YAPAUShadowReceiverVertex@enhanced@@PAU12@@Z 93e56a5b52f24625
 @ ??$_Unfancy_maybe_null@UShadowVertex@enhanced@@@std@@YAPAUShadowVertex@enhanced@@PAU12@@Z 93e56a5b52f24625
@@ -951,6 +953,7 @@
 @ ??__Finstance@?1??conv_error_category@jsoncons@@YAABVerror_category@std@@XZ@YAXXZ a1e928dac7d269cb
 @ ?Acquire@RenderCommandPool@@QAEPAURenderCommand@@XZ b8d0392fa547d3fd
 @ ?AcquireCommand@CRenderer@@QAEPAURenderCommand@@XZ 9a1461e3e55424ac
+@ ?At@RainCeilings@enhanced@@QBEMMM@Z bc01d428300822db
 @ ?BeginSceneDepthDX9@enhanced@@YA_NPAUIDirect3DDevice9@@@Z af2603ce0302f9ac
 @ ?BeginShadowFrame@enhanced@@YAXXZ c2a40eb47bb650f8
 @ ?BeginWaterDX9@enhanced@@YA_NPAUIDirect3DDevice9@@PAUIDirect3DTexture9@@ABUWaterFrame@1@_N@Z 94063104e845ced9
@@ -958,9 +961,10 @@
 @ ?BloomLevelSize@enhanced@@YAIII@Z ea5a75d6b9ea670d
 @ ?BuildLut@enhanced@@YAXW4Lut@1@PAI@Z 72f1bf1d482e8d2f
 @ ?BuildMorph@enhanced@@YA_NABUMorphInput@1@AAUMorphResult@1@@Z b738b3109a5b72c3
+@ ?CellAt@C3dAttr@@QBEPBUTerrainHeightCell@@HH@Z 710ce26beea1e7c5
 @ ?DecodeSpriteRuns@enhanced@@YAXPBEHHPAE@Z 496c42d41a98affc
 @ ?DefaultSettings@enhanced@@YA_NAAUSettings@1@@Z 0b8f2e0a153ba0cc
-@ ?DrawPrecipitation@enhanced@@YAXABVCView@@@Z 923bb09e8b0bfa8c
+@ ?DrawPrecipitation@enhanced@@YAXABVCView@@@Z 841a4458f780b504
 @ ?DrawShadowsDX9@enhanced@@YAXPAUIDirect3DDevice9@@ABUShadowView@1@ABUShadowCasters@1@@Z bf3a92cd35614ecf
 @ ?DrawSpriteShadowsDX9@enhanced@@YAXPAUIDirect3DDevice9@@ABUShadowView@1@ABUShadowCasters@1@@Z d565abf6770835f4
 @ ?DrawWaterDX9@enhanced@@YAXPAUIDirect3DDevice9@@PBUWaterVertex@1@@Z ffd372835c6f2da8
@@ -1005,7 +1009,8 @@
 @ ?OnShadowSubmit@enhanced@@YAXAAVCRenderer@@PAURenderCommand@@H@Z 1f67987ff58d215b
 @ ?OnWaterSubmit@enhanced@@YAXAAVCRenderer@@PAURenderCommand@@H@Z da1392e34a44adf2
 @ ?PostProcessing@Settings@enhanced@@QBE_NXZ c69175b20efd7318
-@ ?PrepareRainOcclusion@enhanced@@YAXAAVCWorld@@@Z 5438760f44d0fc3d
+@ ?PrepareRainOcclusion@enhanced@@YAXAAVCWorld@@@Z 5e02c8039ebb03c3
+@ ?RainCeilingMap@enhanced@@YAABURainCeilings@1@XZ b8050aff329342d6
 @ ?RainSurface@enhanced@@YA?AURainHit@1@MM@Z 4b155359d818705c
 @ ?ReadSettings@enhanced@@YAXPBURoHostApi@@@Z 797016a793c82f00
 @ ?ReleaseAndGetAddressOf@?$ComPtr@UID3D10Blob@@@WRL@Microsoft@@QAEPAPAUID3D10Blob@@XZ db9edec4e1263bbe
@@ -1272,11 +1277,13 @@
 @ ?_Umove_if_noexcept@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@AAEXPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@2@00@Z ac146c87816bcee0
 @ ?_Unchecked_begin@?$list@PAVC3dNode@@V?$allocator@PAVC3dNode@@@std@@@std@@QBE?AV?$_List_unchecked_const_iterator@V?$_List_val@U?$_List_simple_types@PAVC3dNode@@@std@@@std@@U_Iterator_base0@2@@2@XZ 38f29948623c8e74
 @ ?_Unchecked_begin@?$list@PAVC3dNodeV2@@V?$allocator@PAVC3dNodeV2@@@std@@@std@@QAE?AV?$_List_unchecked_iterator@V?$_List_val@U?$_List_simple_types@PAVC3dNodeV2@@@std@@@std@@@2@XZ 38f29948623c8e74
+@ ?_Unchecked_begin@?$vector@MV?$allocator@M@std@@@std@@QBEPBMXZ afd9af5832996bc9
 @ ?_Unchecked_begin@?$vector@UShadowBatch@enhanced@@V?$allocator@UShadowBatch@enhanced@@@std@@@std@@QBEPBUShadowBatch@enhanced@@XZ afd9af5832996bc9
 @ ?_Unchecked_begin@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAEPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@2@XZ afd9af5832996bc9
 @ ?_Unchecked_end@?$deque@URenderCommand@@V?$allocator@URenderCommand@@@std@@@std@@QAE?AV?$_Deque_unchecked_iterator@V?$_Deque_val@U?$_Deque_simple_types@URenderCommand@@@std@@@std@@@2@XZ cf941e656837e5f6
 @ ?_Unchecked_end@?$list@PAVC3dNode@@V?$allocator@PAVC3dNode@@@std@@@std@@QBE?AV?$_List_unchecked_const_iterator@V?$_List_val@U?$_List_simple_types@PAVC3dNode@@@std@@@std@@U_Iterator_base0@2@@2@XZ 787c5b0f5a5f8401
 @ ?_Unchecked_end@?$list@PAVC3dNodeV2@@V?$allocator@PAVC3dNodeV2@@@std@@@std@@QAE?AV?$_List_unchecked_iterator@V?$_List_val@U?$_List_simple_types@PAVC3dNodeV2@@@std@@@std@@@2@XZ 787c5b0f5a5f8401
+@ ?_Unchecked_end@?$vector@MV?$allocator@M@std@@@std@@QBEPBMXZ 78e4fbf1d9d96d3d
 @ ?_Unchecked_end@?$vector@UShadowBatch@enhanced@@V?$allocator@UShadowBatch@enhanced@@@std@@@std@@QBEPBUShadowBatch@enhanced@@XZ 78e4fbf1d9d96d3d
 @ ?_Unchecked_end@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAEPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@2@XZ 78e4fbf1d9d96d3d
 @ ?_Unwrapped@?$_Vector_iterator@V?$_Vector_val@U?$_Simple_types@UShadowBatch@enhanced@@@std@@@std@@@std@@QBEPAUShadowBatch@enhanced@@XZ afd9af5832996bc9
@@ -1355,6 +1362,8 @@
 @ ?count@?$duration@_JU?$ratio@$00$0DLJKMKAA@@std@@@chrono@std@@QBE_JXZ b849b19095bc4dc1
 @ ?data@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEPADXZ d1573a3edfcb1490
 @ ?data@?$vector@EV?$allocator@E@std@@@std@@QAEPAEXZ afd9af5832996bc9
+@ ?data@?$vector@MV?$allocator@M@std@@@std@@QAEPAMXZ afd9af5832996bc9
+@ ?data@?$vector@UCell@C3dAttr@@V?$allocator@UCell@C3dAttr@@@std@@@std@@QBEPBUCell@C3dAttr@@XZ afd9af5832996bc9
 @ ?data@?$vector@URenderVertex@@V?$allocator@URenderVertex@@@std@@@std@@QAEPAURenderVertex@@XZ afd9af5832996bc9
 @ ?data@?$vector@UShadowReceiverVertex@enhanced@@V?$allocator@UShadowReceiverVertex@enhanced@@@std@@@std@@QBEPBUShadowReceiverVertex@enhanced@@XZ afd9af5832996bc9
 @ ?data@?$vector@UShadowVertex@enhanced@@V?$allocator@UShadowVertex@enhanced@@@std@@@std@@QBEPBUShadowVertex@enhanced@@XZ afd9af5832996bc9
@@ -1451,6 +1460,7 @@
 @ ?sin@@YAMM@Z a344ea4819f607e1
 @ ?size@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBEIXZ 0ebf5f24c0ac3096
 @ ?size@?$vector@EV?$allocator@E@std@@@std@@QBEIXZ bf798968f16f470d
+@ ?size@?$vector@MV?$allocator@M@std@@@std@@QBEIXZ 1703624a7b190f16
 @ ?size@?$vector@PAUSpriteRleImage@@V?$allocator@PAUSpriteRleImage@@@std@@@std@@QBEIXZ 1703624a7b190f16
 @ ?size@?$vector@PAVC3dActor@@V?$allocator@PAVC3dActor@@@std@@@std@@QBEIXZ 1703624a7b190f16
 @ ?size@?$vector@PAVCTexture@@V?$allocator@PAVCTexture@@@std@@@std@@QBEIXZ 1703624a7b190f16
@@ -1560,7 +1570,7 @@
 @ static:??$Release@UIDirect3DVertexShader9@@@?A@enhanced@@YAXAAPAUIDirect3DVertexShader9@@@Z e8a3b8eb8a6b688e
 @ static:??$Release@UIDirect3DVolumeTexture9@@@?A@enhanced@@YAXAAPAUIDirect3DVolumeTexture9@@@Z e8a3b8eb8a6b688e
 @ static:??$VisitModelFaces@V<lambda_1>@?1??AddModel@?A@enhanced@@YAXAAVC3dActor@@@Z@@enhanced@@YAXAAVC3dActor@@AAV?$vector@Uvector3d@@V?$allocator@Uvector3d@@@std@@@std@@V<lambda_1>@?1??AddModel@?A@0@YAX0@Z@@Z 09968347bd9666cb
-@ static:??$VisitNodeFaces@V<lambda_1>@?1??AddModel@?A@enhanced@@YAXAAVC3dActor@@@Z@@detail@enhanced@@YAXABVC3dNode@@ABUmatrix@@AAV?$vector@Uvector3d@@V?$allocator@Uvector3d@@@std@@@std@@AAV<lambda_1>@?1??AddModel@?A@1@YAXAAVC3dActor@@@Z@@Z a6271d6bed226f8b
+@ static:??$VisitNodeFaces@V<lambda_1>@?1??AddModel@?A@enhanced@@YAXAAVC3dActor@@@Z@@detail@enhanced@@YAXABVC3dNode@@ABUmatrix@@AAV?$vector@Uvector3d@@V?$allocator@Uvector3d@@@std@@@std@@AAV<lambda_1>@?1??AddModel@?A@1@YAXAAVC3dActor@@@Z@@Z 3c732bdec9939b9a
 @ static:??$_Adl_verify_range@PAUDrop@?A@enhanced@@PAU123@@std@@YAXABQAUDrop@?A@enhanced@@0@Z a1e928dac7d269cb
 @ static:??$_Adl_verify_range@PAV?$_List_unchecked_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@$$CBUKey@?A@enhanced@@V?$unique_ptr@UPair@?A@enhanced@@U?$default_delete@UPair@?A@enhanced@@@std@@@std@@@std@@@std@@@std@@@std@@PAV12@@std@@YAXABQAV?$_List_unchecked_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@$$CBUKey@?A@enhanced@@V?$unique_ptr@UPair@?A@enhanced@@U?$default_delete@UPair@?A@enhanced@@@std@@@std@@@std@@@std@@@std@@@0@0@Z a1e928dac7d269cb
 @ static:??$_Adl_verify_range@PAV?$_List_unchecked_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@QBURenderCommand@@UCorners@?A@enhanced@@@std@@@std@@@std@@@std@@PAV12@@std@@YAXABQAV?$_List_unchecked_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@QBURenderCommand@@UCorners@?A@enhanced@@@std@@@std@@@std@@@0@0@Z a1e928dac7d269cb
@@ -1935,7 +1945,7 @@
 @ static:??F?$_List_unchecked_const_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@QBURenderCommand@@UCorners@?A@enhanced@@@std@@@std@@@std@@U_Iterator_base0@2@@std@@QAEAAV01@XZ c9d569bb078d736a
 @ static:??F?$_List_unchecked_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@$$CBUKey@?A@enhanced@@V?$unique_ptr@UPair@?A@enhanced@@U?$default_delete@UPair@?A@enhanced@@@std@@@std@@@std@@@std@@@std@@@std@@QAEAAV01@XZ c9d569bb078d736a
 @ static:??H?$_Vector_iterator@V?$_Vector_val@U?$_Simple_types@URetired@?A@enhanced@@@std@@@std@@@std@@QBE?AV01@H@Z 4b6d318eb93abfe2
-@ static:??R<lambda_1>@?1??AddModel@?A@enhanced@@YAXAAVC3dActor@@@Z@QBE@ABVC3dNode@@HABUvector3d@@22@Z 77fad6a08d9a6630
+@ static:??R<lambda_1>@?1??AddModel@?A@enhanced@@YAXAAVC3dActor@@@Z@QBE@ABVC3dNode@@HABUvector3d@@22@Z 83fb27cc5e1e8ccc
 @ static:??R<lambda_1>@?1??AddTerrain@?A@enhanced@@YAXABVGroundGeometry@@@Z@QBE@PBUGroundQuad@@_N@Z 4943f57da195ba6a
 @ static:??R<lambda_1>@?1??Arrow@GraphicsPanel@?A@enhanced@@QAEHHHPBDH@Z@QBE@XZ ec9a8e5a4c7d966e
 @ static:??R<lambda_1>@?1??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@QBE@XZ 166e92ca94c705a9
@@ -1970,7 +1980,7 @@
 @ static:?AddModel@?A@enhanced@@YAXAAVC3dActor@@@Z a781825057de5ae8
 @ static:?AddSplash@?A@enhanced@@YAXMMMM_N@Z 176cd7f778a226a3
 @ static:?AddTerrain@?A@enhanced@@YAXABVGroundGeometry@@@Z f7a8c0e7f565463e
-@ static:?AddTriangle@?A@enhanced@@YAXABUvector3d@@00@Z d9d155756a8cd7d9
+@ static:?AddTriangle@?A@enhanced@@YAXABUvector3d@@00@Z 5f12793fbaf18c42
 @ static:?AgeRetired@?A@enhanced@@YAXXZ e2806ecc08883513
 @ static:?AppendQuad@?A@enhanced@@YAXAAV?$vector@URenderVertex@@V?$allocator@URenderVertex@@@std@@@std@@ABURenderVertex@@1MII@Z c612e61270be1954
 @ static:?Arrow@GraphicsPanel@?A@enhanced@@QAEHHHPBDH@Z ea6a5d94a50701ae
@@ -1983,6 +1993,7 @@
 @ static:?BloomRtv@?A@enhanced@@YA?AUD3D12_CPU_DESCRIPTOR_HANDLE@@PAUID3D12Device@@I@Z b4426e7b6a4bddb7
 @ static:?Build@?A@enhanced@@YA?AV?$unique_ptr@UPair@?A@enhanced@@U?$default_delete@UPair@?A@enhanced@@@std@@@std@@ABVCSprRes@@ABUSpriteFrameCell@@1@Z a8a7f76d3c375671
 @ static:?Build@?A@enhanced@@YA_NABUShadowView@2@IIAAURows@12@@Z b64e5b9637a9105c
+@ static:?BuildBaseCeiling@?A@enhanced@@YAXABVC3dAttr@@@Z 51618fb1ccf4e32d
 @ static:?BuildCards@?A@enhanced@@YAXABVGroundGeometry@@@Z ea0811c6b043c77f
 @ static:?Button@GraphicsPanel@?A@enhanced@@QAEPAVCUIBasicButton@@PBDHV?$function@$$A6AXXZ@std@@@Z dbdc0308b018d784
 @ static:?CloseDetour@DeviceOwnerHook@?A@enhanced@@QAEJXZ 9ac256735564da8c
@@ -2111,7 +2122,7 @@
 @ static:?Warp@?A@enhanced@@YAXABV?$vector@EV?$allocator@E@std@@@std@@HHABV?$vector@MV?$allocator@M@std@@@4@1MAAV34@@Z afa5ca02dbb44126
 @ static:?WeatherLook@?A@enhanced@@YA?AUColor@12@U312@W4Weather@2@@Z e1498ea92191848d
 @ static:?WorldCallback@?A@enhanced@@YAXABURendererDX12WorldContext@@PAX@Z 96b9733b111f7783
-@ static:?Wrap@?A@enhanced@@YAMMMM@Z 697059477f565ea4
+@ static:?Wrap@?A@enhanced@@YAMMMM@Z 46cff9e1095f709a
 @ static:?_Alloc_sentinel_and_proxy@?$list@U?$pair@$$CBUKey@?A@enhanced@@V?$unique_ptr@UPair@?A@enhanced@@U?$default_delete@UPair@?A@enhanced@@@std@@@std@@@std@@V?$allocator@U?$pair@$$CBUKey@?A@enhanced@@V?$unique_ptr@UPair@?A@enhanced@@U?$default_delete@UPair@?A@enhanced@@@std@@@std@@@std@@@2@@std@@AAEXXZ 32f014ce7e3fb8c5
 @ static:?_Alloc_sentinel_and_proxy@?$list@U?$pair@QBURenderCommand@@UCorners@?A@enhanced@@@std@@V?$allocator@U?$pair@QBURenderCommand@@UCorners@?A@enhanced@@@std@@@2@@std@@AAEXXZ 67ca6269f16c061e
 @ static:?_Allocate@?$_Alloc_construct_ptr@V?$allocator@U?$_List_node@U?$pair@$$CBUKey@?A@enhanced@@V?$unique_ptr@UPair@?A@enhanced@@U?$default_delete@UPair@?A@enhanced@@@std@@@std@@@std@@PAX@std@@@std@@@std@@QAEXXZ 3346da902cb9d6de
@@ -3048,6 +3059,7 @@
 @ static:__unwindfunclet$??__Fg_state@?A@enhanced@@YAXXZ$1 1dc0575e3bd8ce7c
 @ static:__unwindfunclet$??__Fg_state@?A@enhanced@@YAXXZ$2 1dc0575e3bd8ce7c
 @ static:__unwindfunclet$??__Fg_state@?A@enhanced@@YAXXZ$3 1dc0575e3bd8ce7c
+@ static:__unwindfunclet$??__Fg_state@?A@enhanced@@YAXXZ$4 960ebc7448aa6758
 @ static:__unwindfunclet$?AgeRetired@?A@enhanced@@YAXXZ$0 e800a2e8bc4d0b8b
 @ static:__unwindfunclet$?Arrow@GraphicsPanel@?A@enhanced@@QAEHHHPBDH@Z$0 dfb03c50e38749d5
 @ static:__unwindfunclet$?Arrow@GraphicsPanel@?A@enhanced@@QAEHHHPBDH@Z$1 dfb03c50e38749d5

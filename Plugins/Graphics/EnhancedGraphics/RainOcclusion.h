@@ -6,6 +6,8 @@
 #ifndef RAGEXE_PLUGIN_ENHANCEDGRAPHICS_RAINOCCLUSION_H
 #define RAGEXE_PLUGIN_ENHANCEDGRAPHICS_RAINOCCLUSION_H
 
+#include <cfloat>
+
 class CWorld;
 struct RoHostApi;
 
@@ -17,12 +19,33 @@ namespace enhanced {
     Surface surface;
   };
 
+  // A coarse bound of RainSurface: the map in square blocks of texels, each holding a y that no surface of the block
+  // is above (y grows downwards, so RainSurface(x, z).height >= At(x, z)). A drop above it has not landed.
+  struct RainCeilings {
+    static constexpr int BlockShift = 5;   // a block is 32 x 32 texels
+
+    const float* blocks = nullptr;         // rows of `columns` blocks
+    int columns = 0;
+    int width = 0, height = 0;             // texels; 0: no map
+    float originX = 0.0f, originZ = 0.0f;  // as RainSurface's
+    float texel = 1.0f;
+
+    // The bound at (x, z); -FLT_MAX where there is none (outside the map), so that the caller asks RainSurface.
+    float At(float x, float z) const {
+      const float fx = (x - originX) / texel, fz = (z - originZ) / texel;
+      if (!(fx >= 0.0f && fz >= 0.0f && fx < static_cast<float>(width) && fz < static_cast<float>(height))) return -FLT_MAX;
+      return blocks[(static_cast<int>(fz) >> BlockShift) * columns + (static_cast<int>(fx) >> BlockShift)];
+    }
+  };
+
   // CWorld::OnExitFrame (hooked): forgets the map being unloaded, here, in the shadows and in the sprite in-betweens.
   bool InstallRainOcclusion(const RoHostApi* host);
   // Once per frame: starts the map of a new world, and adds the models published since the last call.
   void PrepareRainOcclusion(CWorld& world);
   // The surface under (x, z), after PrepareRainOcclusion this frame.
   RainHit RainSurface(float x, float z);
+  // The bound of RainSurface, after PrepareRainOcclusion this frame and until the next.
+  const RainCeilings& RainCeilingMap();
 }
 
 #endif
