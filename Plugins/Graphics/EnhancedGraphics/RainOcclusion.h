@@ -22,7 +22,9 @@ namespace enhanced {
   // A coarse bound of RainSurface: the map in square blocks of texels, each holding a y that no surface of the block
   // is above (y grows downwards, so RainSurface(x, z).height >= At(x, z)). A drop above it has not landed.
   struct RainCeilings {
-    static constexpr int BlockShift = 5;   // a block is 32 x 32 texels
+    // A block is 8 x 8 texels (20 x 20 world units, two ground cells): fine enough that a drop over open ground is
+    // seldom in a block that also holds a roof or a slope rising above it, which is what sends it to RainSurface.
+    static constexpr int BlockShift = 3;
 
     const float* blocks = nullptr;         // rows of `columns` blocks
     int columns = 0;

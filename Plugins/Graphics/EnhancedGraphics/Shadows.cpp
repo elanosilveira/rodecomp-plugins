@@ -50,6 +50,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <functional>
 
 namespace enhanced {
   namespace {
@@ -416,6 +417,21 @@ namespace enhanced {
       if (dx * dx + dz * dz > reach * reach) continue;
       s.casters.fixedBatches.insert(s.casters.fixedBatches.end(), s.batches.begin() + model.first, s.batches.begin() + model.first + model.count);
     }
+    // The depth map keeps the nearest caster whatever the order: drawn grouped by texture, a texture is bound once
+    // per frame instead of at every change between models, and batches that touch in the buffer merge into one draw.
+    std::vector<ShadowBatch>& fixed = s.casters.fixedBatches;
+    std::sort(fixed.begin(), fixed.end(), [](const ShadowBatch& a, const ShadowBatch& b) {
+      return a.texture != b.texture ? std::less<const void*>()(a.texture, b.texture) : a.first < b.first;
+    });
+    std::size_t merged = 0;
+    for (std::size_t i = 0; i < fixed.size(); ++i) {
+      if (merged > 0 && fixed[merged - 1].texture == fixed[i].texture && fixed[merged - 1].first + fixed[merged - 1].count == fixed[i].first) {
+        fixed[merged - 1].count += fixed[i].count;
+      } else {
+        fixed[merged++] = fixed[i];
+      }
+    }
+    fixed.resize(merged);
     BuildCards(ground);
     s.ready = true;
     RenderLayer_RequestDepth();
