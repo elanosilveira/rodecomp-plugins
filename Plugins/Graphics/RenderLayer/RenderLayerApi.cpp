@@ -11,6 +11,8 @@ namespace {
   struct DrawEntry { Drawer handler; RenderLayerDrawFilter filter; };
   std::vector<DrawEntry> g_draw;
   Registry<RenderLayerReleaseCallback> g_release;
+  Registry<RenderLayerStageCallback> g_stage;
+  bool g_depthRequested;
   std::pair<RenderLayerDrawCallback, void*> g_lastDrawer;
 
   template <class Fn> bool Add(Registry<Fn>& list, Fn callback, void* user) {
@@ -38,6 +40,12 @@ void RenderLayer_RemoveDrawCallback(RenderLayerDrawCallback callback, void* user
 }
 bool RenderLayer_AddReleaseCallback(RenderLayerReleaseCallback callback, void* user) { return Add(g_release, callback, user); }
 void RenderLayer_RemoveReleaseCallback(RenderLayerReleaseCallback callback, void* user) { Remove(g_release, callback, user); }
+bool RenderLayer_AddStageCallback(RenderLayerStageCallback callback, void* user) { return Add(g_stage, callback, user); }
+void RenderLayer_RemoveStageCallback(RenderLayerStageCallback callback, void* user) { Remove(g_stage, callback, user); }
+
+bool RenderLayer_Active() { return renderlayer::Active(); }
+void RenderLayer_RequestDepth() { g_depthRequested = true; }
+reshade::api::resource_view RenderLayer_WorldDepth() { return renderlayer::WorldDepthDX9(); }
 
 bool RenderLayer_CopyTarget(const RenderLayerFrame& frame, reshade::api::resource destination) {
   return frame.backend->copyTarget(frame, destination);
@@ -49,6 +57,12 @@ reshade::api::resource_view RenderLayer_ReadDepth(const RenderLayerFrame& frame)
 namespace renderlayer {
   bool HasWorldCallbacks() { return !g_world.empty(); }
   bool HasDrawCallbacks() { return !g_draw.empty(); }
+  bool HasStageCallbacks() { return !g_stage.empty(); }
+  bool TakeDepthRequest() {
+    const bool requested = g_depthRequested;
+    g_depthRequested = false;
+    return requested;
+  }
   bool WantsDraw(const void* command) {
     for (const auto& e : g_draw) if (!e.filter || e.filter(command, e.handler.second)) return true;
     g_lastDrawer = {};
@@ -59,6 +73,14 @@ namespace renderlayer {
     for (const auto& entry : g_world) {
       if (!frame.backend->beginCallback(frame)) continue;
       entry.first(frame, entry.second);
+      frame.backend->endCallback(frame);
+    }
+  }
+  void RunStageCallbacks(const RenderLayerFrame& frame, RenderLayerStage stage) {
+    g_lastDrawer = {};
+    for (const auto& entry : g_stage) {
+      if (!frame.backend->beginCallback(frame)) continue;
+      entry.first(frame, stage, entry.second);
       frame.backend->endCallback(frame);
     }
   }
@@ -109,5 +131,9 @@ namespace renderlayer {
     frame.list->copy_texture_region(resources[0], 0, nullptr, destination, 0, nullptr);
     frame.list->barrier(2, resources, during, before);
     return true;
+  }
+  void ClearCommon(const RenderLayerFrame& frame, RenderLayerTarget& target, const float color[4], float depth) {
+    frame.list->clear_render_target_view(target.rtv, color);
+    if (target.dsv != 0) frame.list->clear_depth_stencil_view(target.dsv, &depth, nullptr);
   }
 }

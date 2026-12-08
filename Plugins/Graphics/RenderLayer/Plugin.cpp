@@ -3,6 +3,7 @@
 // shader compiler, without its injection code or overlay), attached to the renderer in use. It draws nothing itself,
 // and creates nothing on a device until a dependent registers a callback.
 // - DirectX 9: LayerDX9's hooks on the game's renderer.
+// RenderLayer_Active: the renderer last created is DirectX 9, or DirectX 12 with RendererDX12 registered.
 // - DirectX 12: RenderSystemHolder::CreateRenderer (hooked) runs once the render system is chosen and started, on
 //   every backend; on backend 3 (RendererDX12's) LayerDX12 registers with its world stage then, since RendererDX12
 //   may load after this plugin.
@@ -22,18 +23,25 @@ namespace {
   const RoHostApi* g_host;
   CRenderer* (RenderSystemHolder::*g_createRenderer)();
   bool g_dx12Tried;
+  bool g_dx12Registered;
+  int g_backend;  // of the renderer last created
 
   struct HolderHook : RenderSystemHolder {
     CRenderer* CreateRendererDetour() {
-      if (!g_dx12Tried && this->Backend() == kBackendDX12) {
+      g_backend = this->Backend();
+      if (!g_dx12Tried && g_backend == kBackendDX12) {
         g_dx12Tried = true;
+        g_dx12Registered = renderlayer::RegisterLayerDX12(g_host);
         g_host->Log("%s: %s", kName,
-                    renderlayer::RegisterLayerDX12(g_host) ? "registered with RendererDX12"
-                                                           : "DirectX 12 needs RendererDX12's world stage, not found");
+                    g_dx12Registered ? "registered with RendererDX12" : "DirectX 12 needs RendererDX12 1.6.0's world stage, not found");
       }
       return (this->*g_createRenderer)();
     }
   };
+}
+
+bool renderlayer::Active() {
+  return g_backend == RENDER_BACKEND_DX9 || (g_backend == kBackendDX12 && g_dx12Registered);
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
