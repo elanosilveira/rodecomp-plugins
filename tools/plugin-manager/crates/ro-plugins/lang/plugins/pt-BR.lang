@@ -541,6 +541,9 @@ MapQuality.TrueColorLightmaps.description=A iluminação e as sombras do chão u
 # RendererDX12
 RendererDX12.description=Sistema de renderização Direct3D 12, oferecido como "DirectX 12" ao lado dos modos DirectX 7 e DirectX 9 do jogo.
 
+# RenderLayer
+RenderLayer.description=Plugin base: permite que os plugins de efeitos gráficos funcionem da mesma forma em todos os renderizadores. Não desenha nada por conta própria.
+
 # ScreenshotQuality
 ScreenshotQuality.description=Define a qualidade JPEG das capturas de tela.
 ScreenshotQuality.Quality.label=Qualidade JPEG

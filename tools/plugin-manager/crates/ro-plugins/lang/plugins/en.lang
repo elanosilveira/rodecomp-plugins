@@ -541,6 +541,9 @@ MapQuality.TrueColorLightmaps.description=Ground lighting and shadows use 32-bit
 # RendererDX12
 RendererDX12.description=Direct3D 12 render system, offered as "DirectX 12" next to the game's DirectX 7 and DirectX 9 backends.
 
+# RenderLayer
+RenderLayer.description=Base plugin: lets graphics effect plugins work the same way on every renderer. It draws nothing itself.
+
 # ScreenshotQuality
 ScreenshotQuality.description=Sets the JPEG quality of screenshots.
 ScreenshotQuality.Quality.label=JPEG quality

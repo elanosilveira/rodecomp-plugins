@@ -1,0 +1,39 @@
+name = "RenderLayer"
+category = "Graphics"
+version = "0.1.0"
+description = "Base plugin: lets graphics effect plugins work the same way on every renderer. It draws nothing itself."
+libs = ["d3d9.lib", "d3d12.lib", "dxgi.lib", "d3dcompiler.lib", "dxguid.lib"]
+
+[vendor]
+sources = [
+  "ThirdParty/reshade/source/d3d9/d3d9_impl_command_list.cpp",
+  "ThirdParty/reshade/source/d3d9/d3d9_impl_command_queue.cpp",
+  "ThirdParty/reshade/source/d3d9/d3d9_impl_device.cpp",
+  "ThirdParty/reshade/source/d3d9/d3d9_impl_state_block.cpp",
+  "ThirdParty/reshade/source/d3d9/d3d9_impl_type_convert.cpp",
+  "ThirdParty/reshade/source/d3d12/d3d12_impl_command_list.cpp",
+  "ThirdParty/reshade/source/d3d12/d3d12_impl_command_list_immediate.cpp",
+  "ThirdParty/reshade/source/d3d12/d3d12_impl_command_queue.cpp",
+  "ThirdParty/reshade/source/d3d12/d3d12_impl_device.cpp",
+  "ThirdParty/reshade/source/d3d12/d3d12_impl_type_convert.cpp",
+  "ThirdParty/reshade/source/effect_codegen_dxbc.cpp",
+  "ThirdParty/reshade/source/effect_codegen_glsl.cpp",
+  "ThirdParty/reshade/source/effect_codegen_spirv.cpp",
+  "ThirdParty/reshade/source/effect_expression.cpp",
+  "ThirdParty/reshade/source/effect_lexer.cpp",
+  "ThirdParty/reshade/source/effect_parser_exp.cpp",
+  "ThirdParty/reshade/source/effect_parser_stmt.cpp",
+  "ThirdParty/reshade/source/effect_preprocessor.cpp",
+  "ThirdParty/reshade/source/effect_symbol_table.cpp",
+]
+includes = [
+  "ThirdParty/reshade/deps/d3d12/include/directx",
+  "ThirdParty/reshade/deps/d3d12/include",
+  "Plugins/Graphics/RenderLayer/stub",
+  "ThirdParty/reshade/include",
+  "ThirdParty/reshade/source",
+  "ThirdParty/reshade/deps/utfcpp/source",
+  "ThirdParty/reshade/deps/spirv/include/spirv/unified1",
+]
+defines = ["RESHADE_ADDON=0", "RESHADE_GUI=0", "RESHADE_FX=0", "UNICODE"]
+std = "c++17"

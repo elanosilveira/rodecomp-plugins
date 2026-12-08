@@ -9,6 +9,7 @@ Direct3D 12 renderer.
 | Path | What |
 | --- | --- |
 | `rodecomp/` | upstream decompilation (git submodule). Read-only here: never edit it. |
+| `ThirdParty/reshade/` | [ReShade](https://github.com/crosire/reshade) (git submodule, BSD-3-Clause). Read-only here. `RenderLayer` compiles its per-API `reshade::api` implementations and its FX shader compiler into its DLL; ReShade itself (its injection, its overlay) is not used. Of its own submodules only `deps/d3d12`, `deps/utfcpp` and `deps/spirv` are needed. |
 | `loader/RoLoaderEntry.cpp` | the plugin exe's entry point: loads `RoPluginHost.dll`, then starts the CRT. `scripts/plugin_exe.py` links it with rodecomp's objects, an export table and a fixed base. |
 | `Plugins/Host/` | `RoPluginHost.dll`: reads manifests, resolves dependencies, loads plugins, writes `plugins/status.txt`. |
 | `Plugins/SDK/` | `RoPlugin.h` (the `RoHostApi`, file formats) and `RoPluginDelayLoad.cpp` (compiled into every plugin). |
@@ -116,6 +117,11 @@ max = 1.0
   listing it is enough.
 - `libs` are extra import libraries. Any `*.rc` in the plugin directory is compiled with rc.exe (the toolchain's,
   else the newest installed Windows Kits x86 one) and its `.res` is linked into the DLL, e.g. an icon.
+- `[vendor]` (optional, build only) compiles third-party code from a `ThirdParty/` submodule into the plugin's DLL.
+  Paths are relative to the repository root: `sources` (compiled with the plugin's flags), `includes` (`/I` for the
+  plugin's own sources and the vendored ones, in this order, before the toolchain's headers), `defines` (`/D` for
+  both) and `std` (`"c++17"` when the vendored sources do not build as the exe's C++20). Vendored code is pinned by
+  its submodule commit, so it is left out of `relsig.lock`; it cannot use exe functions or globals.
 - `[settings.<Key>]` tables declare user settings, in display order. `type` is `bool`, `int` (optional `min`,
   `max`), `float` (optional `min`, `max`, `step`), `string`, `path` (optional `kind = "file" | "directory"`,
   `filter = ["*.ico"]`; relative to the client folder), `enum` (required `values`, optional `choices`) or `list`

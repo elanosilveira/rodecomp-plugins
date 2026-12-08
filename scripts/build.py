@@ -29,6 +29,16 @@ DLL goes plugins/<Name>.toml, the file the host reads: plugin.toml with every ra
 installed plugins/<Name>.toml: each user `value` still valid under the new declaration is kept, the others are
 dropped and printed; a leftover <Name>.plugin of the old format is deleted.
 
+Third-party code compiled into a plugin (a git submodule under ThirdParty/) is declared in a [vendor] table, with
+paths relative to the repository root:
+    [vendor]
+    sources = ["ThirdParty/lib/source/a.cpp"]   # compiled with the plugin's flags and linked into its DLL
+    includes = ["ThirdParty/lib/include"]       # /I for the plugin's own sources and the vendored ones
+    defines = ["LIB_OPTION=0"]                  # /D for both
+    std = "c++17"                               # the vendored sources' language standard, when not the exe's c++20
+Build only: it is not written to plugins/<Name>.toml. Vendored code is pinned by its submodule commit, so it is left
+out of relsig.lock, and it cannot use exe functions or globals.
+
 Change detection: each plugin has a committed Plugins/<Category>/<Name>/relsig.lock (scripts/relsig.py) with the relsig
 of every exe function it uses (the exe symbols its objects reference, the functions its ro::HookVirtual<&C::F>
 calls resolve to through C's vtable, plus the decorated names its sources pass as string literals to ro::HookNamed /
@@ -329,6 +339,7 @@ class Plugin:
         self.ranges = ranges  # name -> range as written
         self.dependencies = {name: semver.parse_range(text) for name, text in ranges.items()}
         self.libs = data.get("libs", [])
+        self.vendor = data.get("vendor", {})
         self.conflicts = sorted(set(data.get("conflicts", [])))
 
 
@@ -341,7 +352,8 @@ def load_manifest(directory: Path) -> Plugin:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as error:
         sys.exit(f"{where}: {error}")
-    unknown = data.keys() - {"name", "category", "version", "description", "dependencies", "conflicts", "libs", "settings"}
+    unknown = data.keys() - {"name", "category", "version", "description", "dependencies", "conflicts", "libs", "vendor",
+                             "settings"}
     if unknown:
         sys.exit(f"{where}: unknown keys {sorted(unknown)}")
     if data.get("name") != directory.name:
@@ -361,6 +373,16 @@ def load_manifest(directory: Path) -> Plugin:
         sys.exit(f"{where}: conflicts must be a list of plugin names")
     if set(conflicts) & dependencies.keys():
         sys.exit(f"{where}: {sorted(set(conflicts) & dependencies.keys())} both a dependency and a conflict")
+    vendor = data.get("vendor", {})
+    lists = {key: vendor[key] for key in ("sources", "includes", "defines") if key in vendor}
+    if not isinstance(vendor, dict) or vendor.keys() - {"sources", "includes", "defines", "std"} or not all(
+            isinstance(items, list) and all(isinstance(item, str) for item in items) for items in lists.values()):
+        sys.exit(f"{where}: vendor must be a table of string lists (sources, includes, defines) and an optional std")
+    if vendor.get("std", "c++20") not in ("c++17", "c++20"):
+        sys.exit(f"{where}: vendor std must be \"c++17\" or \"c++20\"")
+    for item in [*vendor.get("sources", []), *vendor.get("includes", [])]:
+        if not (ROOT / item).exists():
+            sys.exit(f"{where}: vendor path {item} does not exist (git submodule update --init --recursive?)")
     settings = data.get("settings", {})
     if not isinstance(settings, dict):
         sys.exit(f"{where}: settings must be a table of [settings.<key>] tables")
@@ -593,10 +615,19 @@ def main():
         directory = plugin.directory
         dependencies = [plugins[name] for name in sorted(plugin.dependencies)]
         # RoPluginAccess.h makes every member public: plugins only, the exe and the host keep C++ access.
+        vendor = plugin.vendor
         plugin_flags = [*flags, f"/FI{tc.path(SDK_DIR / 'RoPluginAccess.h')}", f"/I{tc.path(directory)}",
-                        f"/D{plugin.name.upper()}_EXPORTS", *(f"/I{tc.path(d.directory)}" for d in dependencies)]
+                        f"/D{plugin.name.upper()}_EXPORTS", *(f"/I{tc.path(d.directory)}" for d in dependencies),
+                        *(f"/I{tc.path(ROOT / d)}" for d in vendor.get("includes", [])),
+                        *(f"/D{d}" for d in vendor.get("defines", []))]
         sources = [*sorted(directory.glob("*.cpp")), SDK_DIR / "RoPluginDelayLoad.cpp"]
         objects = compile_sources(tc, env, plugin_flags, sources, out / "obj" / plugin.name)
+        # Vendored sources get the same flags (RoPluginAccess.h included), so a class has one name in every object;
+        # only the language standard may differ (the STL's types have one layout in both).
+        vendor_flags = [f"-std:{vendor['std']}" if flag == "-std:c++20" else flag for flag in plugin_flags] \
+            if "std" in vendor else plugin_flags
+        vendored = compile_sources(tc, env, vendor_flags, [ROOT / s for s in vendor.get("sources", [])],
+                                   out / "obj" / plugin.name / "vendor")
         dll = out / "plugins" / f"{plugin.name}.dll"
         undefined, thunks = object_symbols(tc, objects)
         # A detour named after the virtual it hooks overrides it: its address is a vcall thunk, which jumps back
@@ -629,7 +660,7 @@ def main():
         resources = compile_resources(tc, sorted(directory.glob("*.rc")), out / "obj" / plugin.name)
         # Ragexe.exe is delay-loaded and bound by RoPluginDelayLoad.cpp to the running exe, whatever its file name
         # (LNK4199: a plugin may import nothing from the exe).
-        link_dll(tc, [*objects, *resources, sdk / "Ragexe.lib", globals_obj, *import_libs],
+        link_dll(tc, [*objects, *vendored, *resources, sdk / "Ragexe.lib", globals_obj, *import_libs],
                  [*plugin.libs, "delayimp.lib", "/DELAYLOAD:Ragexe.exe", "/IGNORE:4199"], dll)
         manifest_text = plugin_toml.dumps(installed_manifest(plugin))
         dll.with_suffix(".toml").write_text(manifest_text, encoding="utf-8", newline="\n")
