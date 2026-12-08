@@ -1,10 +1,12 @@
 #include "Report.h"
 
 #include "Monitor.h"
+#include "PacketNames.h"
 #include "Recorder.h"
 #include "Symbols.h"
 #include "WindowStats.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -21,6 +23,19 @@ namespace perf {
     }
     Json Array() {
       return Json(jsoncons::json_array_arg);
+    }
+
+    // "ZC_NOTIFY_TIME (0x007F)": rodecomp's name and the id, or the id alone for a packet it doesn't name.
+    std::string PacketLabel(std::uint32_t id) {
+      const auto found = std::lower_bound(std::begin(kPacketNames), std::end(kPacketNames), id,
+                                          [](const PacketName& entry, std::uint32_t value) { return static_cast<std::uint32_t>(entry.id) < value; });
+      char text[96];
+      if (found != std::end(kPacketNames) && static_cast<std::uint32_t>(found->id) == id) {
+        std::snprintf(text, sizeof(text), "%s (0x%04X)", found->name, id);
+      } else {
+        std::snprintf(text, sizeof(text), "0x%04X", id);
+      }
+      return text;
     }
 
     // The game's text (file names, map names) is in its own code page, Korean; JSON is UTF-8.
@@ -429,10 +444,8 @@ namespace perf {
             cause.insert_or_assign("kind", "resource load");
             cause.insert_or_assign("what", Utf8(event.text));
           } else {
-            char id[16];
-            std::snprintf(id, sizeof(id), "0x%04X", event.value);
             cause.insert_or_assign("kind", "packet handler");
-            cause.insert_or_assign("what", std::string(id));
+            cause.insert_or_assign("what", PacketLabel(event.value));
           }
           cause.insert_or_assign("ms", R(event.duration / 1000.0));
           causes.push_back(std::move(cause));
@@ -798,11 +811,7 @@ namespace perf {
       rate.insert_or_assign("out_packets_s", R(packetsOut / span, 1));
       out.insert_or_assign("rate", std::move(rate));
 
-      const auto id = [](const PacketStat& stat) {
-        char text[16];
-        std::snprintf(text, sizeof(text), "0x%04X", stat.key - 1);
-        return std::string(text);
-      };
+      const auto id = [](const PacketStat& stat) { return PacketLabel(stat.key - 1); };
       std::vector<PacketStat> received = CopyPackets(g_recorder.received);
       std::sort(received.begin(), received.end(), [](const PacketStat& a, const PacketStat& b) { return a.ticks > b.ticks; });
       Json receivedJson = Array();
