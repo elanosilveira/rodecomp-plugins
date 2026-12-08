@@ -12,6 +12,7 @@ namespace {
   std::vector<std::pair<RendererDX12FrameCallback, void*>> g_frameCallbacks;
   std::vector<std::pair<RendererDX12WorldCallback, void*>> g_worldCallbacks;
   std::vector<std::pair<RendererDX12DrawCallback, void*>> g_drawCallbacks;
+  std::vector<std::pair<RendererDX12StageCallback, void*>> g_stageCallbacks;
 }
 
 DeviceDX12* RendererDX12_Device() {
@@ -66,6 +67,30 @@ void RendererDX12_RemoveDrawCallback(RendererDX12DrawCallback callback, void* us
   }
 }
 
+bool RendererDX12_AddStageCallback(RendererDX12StageCallback callback, void* user) {
+  const std::pair<RendererDX12StageCallback, void*> entry(callback, user);
+  if (!callback || std::find(g_stageCallbacks.begin(), g_stageCallbacks.end(), entry) != g_stageCallbacks.end()) {
+    return false;
+  }
+  g_stageCallbacks.push_back(entry);
+  return true;
+}
+
+void RendererDX12_RemoveStageCallback(RendererDX12StageCallback callback, void* user) {
+  const auto found = std::find(g_stageCallbacks.begin(), g_stageCallbacks.end(), std::make_pair(callback, user));
+  if (found != g_stageCallbacks.end()) {
+    g_stageCallbacks.erase(found);
+  }
+}
+
+bool RendererDX12_TextureSrv(const void* texture, D3D12_CPU_DESCRIPTOR_HANDLE* srv) {
+  if (!g_device) {
+    return false;
+  }
+  *srv = g_device->TextureSrv(static_cast<CTextureDX12*>(const_cast<CTexture*>(static_cast<const CTexture*>(texture))));
+  return true;
+}
+
 long RendererDX12_Resize(CRenderSystemBase* renderSystem, unsigned width, unsigned height, bool fullscreen) {
   if (!renderSystem || renderSystem->Backend() != 3) {
     return E_INVALIDARG;
@@ -106,6 +131,16 @@ bool HasWorldCallbacksDX12() {
 void RunWorldCallbacksDX12(const RendererDX12WorldContext& context) {
   for (std::size_t i = 0; i < g_worldCallbacks.size(); ++i) {
     g_worldCallbacks[i].first(context, g_worldCallbacks[i].second);
+  }
+}
+
+bool HasStageCallbacksDX12() {
+  return !g_stageCallbacks.empty();
+}
+
+void RunStageCallbacksDX12(const RendererDX12WorldContext& context, unsigned stage) {
+  for (std::size_t i = 0; i < g_stageCallbacks.size(); ++i) {
+    g_stageCallbacks[i].first(context, stage, g_stageCallbacks[i].second);
   }
 }
 

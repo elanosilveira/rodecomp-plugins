@@ -89,6 +89,11 @@ public:
                              const std::uint16_t* indices, UINT indexCount, bool lightmapped);
   // Runs the world-stage callbacks (RendererDX12World.h) on the scene, then binds the device's own state again.
   void RunWorldCallbacks();
+  // Runs the stage callbacks (RendererDX12World.h) for `stage` on the scene, then binds the device's own state again.
+  void RunStageCallbacks(unsigned stage);
+  // A texture of this device (the white one for none) as a shader resource for a callback: its descriptor in the
+  // non-shader-visible heap, the texture transitioned to D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE.
+  D3D12_CPU_DESCRIPTOR_HANDLE TextureSrv(CTextureDX12* texture);
   // Offers a command the game is about to draw to the draw callbacks (RendererDX12World.h): true when one drew it.
   // Only for the scene with its depth buffer as the target; the device's own state is bound again after a callback.
   bool RunDrawCallbacks(const void* command);

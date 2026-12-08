@@ -285,6 +285,8 @@ void CRendererDX12::DrawQueues() {
   this->device->state.SetRenderState(D3DRS_ALPHAREF, 1);
   this->device->state.SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
   this->DrawAuxiliaryQueue();
+  // The opaque world is drawn, nothing translucent yet (CRendererDX9::DrawQueues has the same order).
+  this->device->RunStageCallbacks(RendererDX12Stage_Opaque);
 
   const auto drawCommand = [&](RenderCommand& command) {
     this->device->state.SetTexture(0, command.texture ? static_cast<CTextureDX12*>(command.texture) : nullptr);
@@ -345,6 +347,7 @@ void CRendererDX12::DrawQueues() {
 
   this->device->state.SetRenderState(D3DRS_ZWRITEENABLE, 0);
   this->DrawAlphaQueues();
+  this->device->RunStageCallbacks(RendererDX12Stage_Alpha);
 
   {
     ScopedDeviceStateDX12 restore(this->device->state);

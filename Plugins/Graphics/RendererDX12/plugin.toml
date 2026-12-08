@@ -1,5 +1,5 @@
 name = "RendererDX12"
 category = "Graphics"
-version = "1.5.0"
+version = "1.6.0"
 description = "Direct3D 12 render system, offered as \"DirectX 12\" next to the game's DirectX 7 and DirectX 9 backends."
 libs = ["d3d12.lib", "dxgi.lib", "d3dcompiler.lib", "user32.lib", "gdi32.lib", "winmm.lib"]

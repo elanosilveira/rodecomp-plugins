@@ -36,11 +36,14 @@ extern "C" RENDERERDX12_API bool RendererDX12_AddWorldCallback(RendererDX12World
 extern "C" RENDERERDX12_API void RendererDX12_RemoveWorldCallback(RendererDX12WorldCallback callback, void* user);
 extern "C" RENDERERDX12_API bool RendererDX12_AddDrawCallback(RendererDX12DrawCallback callback, void* user);
 extern "C" RENDERERDX12_API void RendererDX12_RemoveDrawCallback(RendererDX12DrawCallback callback, void* user);
+extern "C" RENDERERDX12_API bool RendererDX12_AddStageCallback(RendererDX12StageCallback callback, void* user);
+extern "C" RENDERERDX12_API void RendererDX12_RemoveStageCallback(RendererDX12StageCallback callback, void* user);
+extern "C" RENDERERDX12_API bool RendererDX12_TextureSrv(const void* texture, D3D12_CPU_DESCRIPTOR_HANDLE* srv);
 
 #ifdef RENDERERDX12_EXPORTS
 // RendererDX12 internals: RenderSystemDX12 publishes its device, DeviceDX12::Present runs the frame callbacks,
-// CRendererDX12::DrawQueues the world callbacks (DeviceDX12::RunWorldCallbacks), CRendererDX12::DrawPrimitive the
-// draw callbacks (DeviceDX12::RunDrawCallbacks).
+// CRendererDX12::DrawQueues the world and stage callbacks (DeviceDX12::RunWorldCallbacks, RunStageCallbacks),
+// CRendererDX12::DrawPrimitive the draw callbacks (DeviceDX12::RunDrawCallbacks).
 void SetActiveDeviceDX12(DeviceDX12* device);
 // Present without waiting for the display (sync interval 0, with tearing where DXGI allows it): set before a device
 // is created, when the VSync plugin is loaded with vertical sync off.
@@ -49,6 +52,8 @@ bool UncappedDX12();
 void RunFrameCallbacksDX12(DeviceDX12& device);
 bool HasWorldCallbacksDX12();
 void RunWorldCallbacksDX12(const RendererDX12WorldContext& context);
+bool HasStageCallbacksDX12();
+void RunStageCallbacksDX12(const RendererDX12WorldContext& context, unsigned stage);
 bool HasDrawCallbacksDX12();
 bool RunDrawCallbacksDX12(const RendererDX12WorldContext& context, const RendererDX12Draw& draw);
 #endif

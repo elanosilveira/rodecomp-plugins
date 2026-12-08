@@ -15,7 +15,7 @@
 
 namespace {
   constexpr DXGI_FORMAT colorFormat = DXGI_FORMAT_B8G8R8A8_UNORM;
-  constexpr DXGI_FORMAT depthFormat = DXGI_FORMAT_D32_FLOAT;
+  constexpr DXGI_FORMAT depthFormat = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
   constexpr UINT cpuSrvCapacity = 8192;
   constexpr UINT rtvCapacity = 1024;
   constexpr UINT gpuSrvPerFrame = 8192;
@@ -604,8 +604,9 @@ HRESULT DeviceDX12::CreateSizedResources() {
   if (!CreateTexture(width, height, true, m_scene)) return E_FAIL;
 
   D3D12_HEAP_PROPERTIES defaultHeap = HeapProperties(D3D12_HEAP_TYPE_DEFAULT);
-  // Typeless so that callbacks can read it (RendererDX12World.h): D32_FLOAT as the depth buffer, R32_FLOAT as a texture.
-  D3D12_RESOURCE_DESC depthDesc = TextureDesc(width, height, DXGI_FORMAT_R32_TYPELESS, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
+  // Typeless so that callbacks can read it (RendererDX12World.h): D32_FLOAT_S8X24_UINT as the depth buffer (the stencil
+  // is the callbacks'), R32_FLOAT_X8X24_TYPELESS as a texture.
+  D3D12_RESOURCE_DESC depthDesc = TextureDesc(width, height, DXGI_FORMAT_R32G8X24_TYPELESS, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
   D3D12_CLEAR_VALUE depthClear = {};
   depthClear.Format = depthFormat;
   depthClear.DepthStencil.Depth = 1.0f;
@@ -624,7 +625,7 @@ HRESULT DeviceDX12::CreateSizedResources() {
     if (m_depth.srv == UINT(-1)) return E_OUTOFMEMORY;
   }
   D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
-  srvDesc.Format = DXGI_FORMAT_R32_FLOAT;
+  srvDesc.Format = DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
   srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
   srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
   srvDesc.Texture2D.MipLevels = 1;
@@ -960,7 +961,7 @@ void DeviceDX12::Clear(bool color, bool depth, DWORD argb) {
     m_list->ClearRenderTargetView(rtv, rgba, 0, nullptr);
   }
   if (depth && !m_target) {
-    m_list->ClearDepthStencilView(m_dsvHeap->GetCPUDescriptorHandleForHeapStart(), D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
+    m_list->ClearDepthStencilView(m_dsvHeap->GetCPUDescriptorHandleForHeapStart(), D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1.0f, 0, 0, nullptr);
   }
 }
 
@@ -1139,6 +1140,24 @@ void DeviceDX12::RunWorldCallbacks() {
   SetRenderTarget(nullptr);
   RunWorldCallbacksDX12(WorldContext());
   RebindAfterCallback();
+}
+
+void DeviceDX12::RunStageCallbacks(unsigned stage) {
+  if (!HasStageCallbacksDX12()) {
+    return;
+  }
+  SetRenderTarget(nullptr);
+  RunStageCallbacksDX12(WorldContext(), stage);
+  RebindAfterCallback();
+}
+
+D3D12_CPU_DESCRIPTOR_HANDLE DeviceDX12::TextureSrv(CTextureDX12* texture) {
+  GpuResource* resource = texture ? texture->Resource() : nullptr;
+  if (!resource || !resource->resource) resource = &m_white;
+  Transition(*resource, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+  D3D12_CPU_DESCRIPTOR_HANDLE srv = m_cpuSrvHeap->GetCPUDescriptorHandleForHeapStart();
+  srv.ptr += SIZE_T(resource->srv) * m_srvSize;
+  return srv;
 }
 
 bool DeviceDX12::RunDrawCallbacks(const void* command) {
