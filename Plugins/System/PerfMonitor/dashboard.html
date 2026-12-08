@@ -117,7 +117,7 @@
     <div class="card">
       <div class="controls">
         <label>Thread <select id="f-thread"></select></label>
-        <label>Window <select id="f-window"><option value="10">10 s</option><option value="30" selected>30 s</option><option value="120">2 min</option></select></label>
+        <label>Window <select id="f-window"><option value="2">2 s</option><option value="5" selected>5 s</option><option value="10">10 s</option><option value="30">30 s</option><option value="120">2 min</option></select></label>
         <button id="f-refresh">Refresh</button>
         <button id="f-reset">Whole thread</button>
         <span id="crumb"></span>
@@ -339,7 +339,15 @@ async function loadFlame() {
   if (thread) query.thread = thread;
   try {
     const [graph, hot] = await Promise.all([get("flamegraph", query), get("hotspots", { ...query, limit: 25 })]);
+    // Keep the zoom: find each zoomed block again, by name, under the previous one in the new tree.
+    const names = flamePath.map(n => n.name);
+    const find = (n, name) => { for (const c of n.children || []) { if (c.name === name) return c; const d = find(c, name); if (d) return d; } return null; };
     flameData = graph; flameRoot = graph.root; flamePath = [];
+    for (const name of names) {
+      const next = flameRoot && find(flameRoot, name);
+      if (!next) break;
+      flamePath.push(next); flameRoot = next;
+    }
     const peak = Math.max(...hot.functions.map(f => f.self_pct), 1);
     rows("hot", hot.functions.map(f => el("tr", null, el("td", { class: "fn" }, f.function), el("td", { class: "num" }, fmt(f.self_pct, 1) + " %"),
       el("td", { class: "num muted" }, fmt(f.total_pct, 1) + " %"),
@@ -423,6 +431,7 @@ async function tick() {
       else if (tab === "threads") await loadThreads();
       else if (tab === "interface") await loadInterface();
       else if (tab === "network") await loadNetwork();
+      else if (tab === "flame") await loadFlame();
       failures = 0; $("state").className = ""; $("state").textContent = "Live · updated every second";
     } catch (error) {
       if (++failures >= 2) { $("state").className = "lost"; $("state").textContent = error instanceof TypeError ? "The game is not running. Reconnecting…" : error.message; }
