@@ -528,6 +528,11 @@ HealthBars.BossWidth.description=Width in pixels of the HP bar over boss (MVP) m
 HealthBars.BossHeight.label=Boss bar height
 HealthBars.BossHeight.description=Height in pixels of the HP bar over boss (MVP) monsters; the game uses 5.
 
+# MagicPowerGlow
+MagicPowerGlow.description=Makes the weapon glow while Mystical Amplification is active, as in older clients.
+MagicPowerGlow.Glow.label=Mystical Amplification glow
+MagicPowerGlow.Glow.description=The weapon blinks brightly while Mystical Amplification is active. On by default.
+
 # MapQuality
 MapQuality.description=Keeps the full colour depth of the ground's light and shadow (lightmaps), removing the banding of the game's 16-bit lightmap textures.
 MapQuality.TrueColorLightmaps.label=32-bit ground lightmaps

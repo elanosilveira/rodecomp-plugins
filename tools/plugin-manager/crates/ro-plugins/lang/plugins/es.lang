@@ -528,6 +528,11 @@ HealthBars.BossWidth.description=Ancho en píxeles de la barra de HP sobre monst
 HealthBars.BossHeight.label=Alto de la barra de jefes
 HealthBars.BossHeight.description=Alto en píxeles de la barra de HP sobre monstruos jefe (MVP); el juego usa 5.
 
+# MagicPowerGlow
+MagicPowerGlow.description=Hace que el arma brille mientras Amplificación Mística está activa, como en los clientes antiguos.
+MagicPowerGlow.Glow.label=Brillo de Amplificación Mística
+MagicPowerGlow.Glow.description=El arma parpadea con brillo mientras Amplificación Mística está activa. Activado por defecto.
+
 # MapQuality
 MapQuality.description=Conserva toda la profundidad de color de la luz y las sombras del suelo (lightmaps), quitando las bandas de las texturas de lightmap de 16 bits del juego.
 MapQuality.TrueColorLightmaps.label=Lightmaps del suelo de 32 bits

@@ -1,0 +1,10 @@
+name = "MagicPowerGlow"
+category = "Graphics"
+version = "1.0.0"
+description = "Makes the weapon glow while Mystical Amplification is active, as in older clients."
+
+[settings.Glow]
+type = "bool"
+label = "Mystical Amplification glow"
+description = "The weapon blinks brightly while Mystical Amplification is active. On by default."
+default = true
