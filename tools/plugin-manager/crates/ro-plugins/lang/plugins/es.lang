@@ -498,7 +498,7 @@ EnhancedGraphics.Shadows.description=El suelo (colinas y acantilados), los edifi
 EnhancedGraphics.ShadowSoftness.label=Suavidad de las sombras
 EnhancedGraphics.ShadowSoftness.description=Lo rápido que se difumina el borde de una sombra al alejarse de lo que la proyecta: 0 es de bordes duros, 1 es natural.
 EnhancedGraphics.Water.label=Agua
-EnhancedGraphics.Water.description=Agua que parece agua, usando la textura de agua propia de cada mapa: transparente en la orilla y con color en lo profundo, el fondo visto a través de ella y deformado por las olas, el cielo y el sol reflejados, espuma que lame la orilla y olas que se mueven de forma continua en lugar de a saltos. El valor indica la fuerza de las olas, los reflejos y la espuma; 0 es el agua del juego. DirectX 12 solo recibe las olas continuas y las ondas a la deriva.
+EnhancedGraphics.Water.description=Agua que parece agua, usando la textura de agua propia de cada mapa: transparente en la orilla y con color en lo profundo, el fondo visto a través de ella y deformado por las olas, el cielo y el sol reflejados, espuma que lame la orilla y olas que se mueven de forma continua en lugar de a saltos. El valor indica la fuerza de las olas, los reflejos y la espuma; 0 es el agua del juego.
 EnhancedGraphics.SmoothAnimations.label=Animaciones del mapa fluidas
 EnhancedGraphics.SmoothAnimations.description=Los objetos animados del mapa (molinos, banderas, norias) se mueven con fluidez a tu velocidad de fotogramas en lugar de a pequeños saltos. Los objetos de mapa antiguos mantienen la animación del juego.
 EnhancedGraphics.SmoothSprites.label=Animaciones de monstruos fluidas
@@ -687,9 +687,6 @@ ExpBars.BottomBarJobColor.label=Color de relleno de clase
 ExpBars.BottomBarJobColor.description=Color del relleno de experiencia de clase como 0xBBGGRR; por defecto es azul.
 ExpBars.BottomBarTrackColor.label=Color del fondo de la barra
 ExpBars.BottomBarTrackColor.description=Color de la parte vacía de la barra inferior como 0xBBGGRR; por defecto es gris azulado oscuro.
-
-# FastObsoleteCheck
-FastObsoleteCheck.description=Inicia el juego varios segundos más rápido: la comprobación de imágenes de minimapa obsoletas en data.grf, hecha antes de que aparezca la ventana, solo revisa las imágenes de minimapa del archivo en lugar de todos los archivos. Se eliminan los mismos archivos.
 
 # FixMinimapWindowFps
 FixMinimapWindowFps.description=Evita que el minimapa se vuelva a dibujar en cada fotograma en los mapas que muestran botones de ciudad sobre él: solo se redibuja cuando cambia tu posición o uno de sus botones.
@@ -1176,6 +1173,9 @@ DebugTools.Fps.description=Una vez por segundo, la ventana de chat muestra cuán
 ExtraDlls.description=Carga en el juego las DLL adicionales que elijas cuando arranca.
 ExtraDlls.Dlls.label=DLL que cargar
 ExtraDlls.Dlls.description=Se cargan en este orden una vez arrancado el juego. El juego no carga ninguna.
+
+# FastObsoleteCheck
+FastObsoleteCheck.description=Inicia el juego varios segundos más rápido: la comprobación de imágenes de minimapa obsoletas en data.grf, hecha antes de que aparezca la ventana, solo revisa las imágenes de minimapa del archivo en lugar de todos los archivos. Se eliminan los mismos archivos.
 
 # LuaFiles
 LuaFiles.description=Base para plugins que cargan archivos Lua extra: les permite reemplazar un archivo Lua que carga el cliente por otro, cargar más archivos justo después o ignorar un fallo al cargar un archivo.

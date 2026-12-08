@@ -498,7 +498,7 @@ EnhancedGraphics.Shadows.description=O chão (morros e penhascos), construções
 EnhancedGraphics.ShadowSoftness.label=Suavidade das sombras
 EnhancedGraphics.ShadowSoftness.description=A rapidez com que a borda de uma sombra se desfoca com a distância do que a projeta: 0 é de bordas duras, 1 é natural.
 EnhancedGraphics.Water.label=Água
-EnhancedGraphics.Water.description=Água que parece água, usando a textura de água própria de cada mapa: transparente no raso e colorida no fundo, o leito visto através dela e distorcido pelas ondas, o céu e o sol refletidos, espuma batendo na margem e ondas que se movem continuamente em vez de aos saltos. O valor é a força das ondas, dos reflexos e da espuma; 0 é a água do jogo. O DirectX 12 recebe apenas as ondas contínuas e as ondulações à deriva.
+EnhancedGraphics.Water.description=Água que parece água, usando a textura de água própria de cada mapa: transparente no raso e colorida no fundo, o leito visto através dela e distorcido pelas ondas, o céu e o sol refletidos, espuma batendo na margem e ondas que se movem continuamente em vez de aos saltos. O valor é a força das ondas, dos reflexos e da espuma; 0 é a água do jogo.
 EnhancedGraphics.SmoothAnimations.label=Animações do mapa suaves
 EnhancedGraphics.SmoothAnimations.description=Objetos animados do mapa (moinhos, bandeiras, rodas d'água) se movem suavemente na sua taxa de quadros em vez de em pequenos saltos. Objetos de mapa antigos mantêm a animação do jogo.
 EnhancedGraphics.SmoothSprites.label=Animações de monstros suaves
@@ -687,9 +687,6 @@ ExpBars.BottomBarJobColor.label=Cor do preenchimento de classe
 ExpBars.BottomBarJobColor.description=Cor do preenchimento da experiência de classe como 0xBBGGRR; o padrão é azul.
 ExpBars.BottomBarTrackColor.label=Cor do fundo da barra
 ExpBars.BottomBarTrackColor.description=Cor da parte vazia da barra inferior como 0xBBGGRR; o padrão é cinza-azulado escuro.
-
-# FastObsoleteCheck
-FastObsoleteCheck.description=Inicia o jogo vários segundos mais rápido: a verificação de imagens de minimapa obsoletas no data.grf, feita antes de a janela aparecer, só olha as imagens de minimapa do arquivo em vez de todos os arquivos. Os mesmos arquivos são removidos.
 
 # FixMinimapWindowFps
 FixMinimapWindowFps.description=Impede que o minimapa se redesenhe a cada quadro nos mapas que mostram botões de cidade sobre ele: ele só é redesenhado quando muda a sua posição ou um dos botões.
@@ -1176,6 +1173,9 @@ DebugTools.Fps.description=Uma vez por segundo a janela de chat mostra quantos q
 ExtraDlls.description=Carrega no jogo as DLLs extras que você escolher quando ele inicia.
 ExtraDlls.Dlls.label=DLLs a carregar
 ExtraDlls.Dlls.description=Carregadas nesta ordem depois que o jogo inicia. O jogo não carrega nenhuma.
+
+# FastObsoleteCheck
+FastObsoleteCheck.description=Inicia o jogo vários segundos mais rápido: a verificação de imagens de minimapa obsoletas no data.grf, feita antes de a janela aparecer, só olha as imagens de minimapa do arquivo em vez de todos os arquivos. Os mesmos arquivos são removidos.
 
 # LuaFiles
 LuaFiles.description=Base para plugins que carregam arquivos Lua extras: permite substituir um arquivo Lua que o cliente carrega por outro, carregar mais arquivos logo depois dele ou ignorar uma falha ao carregar um arquivo.

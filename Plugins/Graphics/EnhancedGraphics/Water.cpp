@@ -2,26 +2,25 @@
 // CRenderer::Submit hook hands it to OnWaterSubmit.
 // - Continuous waves, every renderer: GroundGeometry::UpdateWater (hooked) advances the wave's phase once per game tick
 //   (60 a second); each frame draws the phase between the last two ticks.
-// - DirectX 9: the quad is remembered with its corners in the world. CRendererDX9::DrawPrimitive (hooked) is what the
-//   renderer's queues draw every command with: a remembered quad is drawn by the water pass instead (WaterDX9.h), in
-//   the game's own order among the sprites, so a character standing in the water is seen through it. The pass reads
-//   the world's depth buffer, which Shadows binds for the frame (WaterPending).
-// - Other renderers: ripples drift across the game's water (its texture coordinates and colour move with two waves).
-#include <d3d9.h>
-
+// - DirectX 9 and 12 (RenderLayer): the quad is remembered with its corners in the world. RenderLayer's draw callback
+//   runs for each command the renderer's queues draw: a remembered quad is drawn by the water pass instead
+//   (WaterEffect.h), in the game's own order among the sprites, so a character standing in the water is seen through
+//   it. The pass reads the world's depth buffer: RendererDX12's own; on DirectX 9 the readable one Shadows binds for the
+//   frame (WaterPending).
+// - When the pass is unavailable: ripples drift across the game's water (its texture coordinates and colour move with
+//   two waves). DirectX 7 keeps the game's water.
 #include "Water.h"
 
 #include "Settings.h"
-#include "ShadowsDX9.h"
-#include "WaterDX9.h"
+#include "WaterEffect.h"
 #include "WorldFrame.h"
+
+#include "RenderLayerApi.h"
 
 #include "RoPlugin.h"
 
 #include "Contents/Ground/GroundGeometry.h"
 #include "Contents/World/WorldModelLoading.h"
-#include "Render/DX9/DeviceOwnerDX9.h"
-#include "Render/DX9/RendererDX9.h"
 #include "Render/Primitives/RenderPrimitive.h"
 #include "Render/Primitives/RenderQueues.h"
 #include "Render/Primitives/TextureQuad.h"
@@ -44,7 +43,6 @@ namespace enhanced {
     }
     void (GroundGeometry::*g_update)();
     void (GroundGeometry::*g_draw)(int, int, GroundCell&, const float*, const float*);
-    void (CRendererDX9::*g_drawPrimitive)(RenderCommand*);
 
     // GameMode advances water once per simulation tick (InitTimer(60) uses integer milliseconds).
     constexpr double kTickSeconds = (1000 / 60) * 0.001;
@@ -57,13 +55,14 @@ namespace enhanced {
     struct Corners {
       float world[4][3];
     };
-    // This frame's water quads on DirectX 9, by the command the renderer will draw.
+    // This frame's water quads, by the command the renderer will draw.
     std::unordered_map<const RenderCommand*, Corners> g_quads;
     unsigned g_quadFrame;
     float g_view[12];
     float g_tile;
     int g_runs;
-    bool g_running, g_refused;
+    bool g_refused;      // this frame: past kMaxRuns, or the pass failed
+    bool g_unavailable;  // the pass cannot run on this device: ripples instead
 
     void SampleFrame(unsigned frame) {
       if (g_sampled && frame == g_sampleFrame) return;
@@ -167,79 +166,66 @@ namespace enhanced {
       std::copy_n(sun, 3, frame.sun);
     }
 
-    struct RendererHook : CRendererDX9 {
-      bool BeginRun() {
-        IDirect3DDevice9* device = this->nativeDevice;
-        if (g_refused || g_runs >= kMaxRuns) return false;
-        const float* m = g_view;
-        WaterFrame frame{};
-        // view = B p + t with B a rotation: the eye is where view is zero.
-        frame.eye[0] = -(m[0] * m[9] + m[1] * m[10] + m[2] * m[11]);
-        frame.eye[1] = -(m[3] * m[9] + m[4] * m[10] + m[5] * m[11]);
-        frame.eye[2] = -(m[6] * m[9] + m[7] * m[10] + m[8] * m[11]);
-        // As the shadows: the map's light travels along g_worldLightDirection, and is kept above the horizon.
-        float towards[3] = {-g_worldLightDirection.x, std::min(-g_worldLightDirection.y, -0.34f), -g_worldLightDirection.z};
-        const float length = std::sqrt(towards[0] * towards[0] + towards[1] * towards[1] + towards[2] * towards[2]);
-        for (int i = 0; i < 3; ++i) frame.towardsLight[i] = towards[i] / length;
-        frame.numerator = g_projectionDepthNumerator;
-        frame.depthDecode[0] = g_projectionDepthOffset;
-        frame.depthDecode[1] = 1.0067114f * g_projectionDepthNumerator;
-        frame.seconds = g_seconds;
-        frame.strength = Strength();
-        frame.tile = g_tile;
-        Reflections(frame);
-        // The game's fog: per vertex, in the specular colour's alpha.
-        frame.fog = this->device->state.render[D3DRS_FOGENABLE] != 0;
-        frame.fogColor[0] = ((g_worldOverlayColor >> 16) & 255) / 255.0f;
-        frame.fogColor[1] = ((g_worldOverlayColor >> 8) & 255) / 255.0f;
-        frame.fogColor[2] = (g_worldOverlayColor & 255) / 255.0f;
-        if (!BeginWaterDX9(device, SceneDepthTextureDX9(device), frame, true)) {
-          g_refused = true;
-          return false;
-        }
-        ++g_runs;
-        return true;
-      }
+    WaterFrame Frame() {
+      const float* m = g_view;
+      WaterFrame frame{};
+      // view = B p + t with B a rotation: the eye is where view is zero.
+      frame.eye[0] = -(m[0] * m[9] + m[1] * m[10] + m[2] * m[11]);
+      frame.eye[1] = -(m[3] * m[9] + m[4] * m[10] + m[5] * m[11]);
+      frame.eye[2] = -(m[6] * m[9] + m[7] * m[10] + m[8] * m[11]);
+      // As the shadows: the map's light travels along g_worldLightDirection, and is kept above the horizon.
+      float towards[3] = {-g_worldLightDirection.x, std::min(-g_worldLightDirection.y, -0.34f), -g_worldLightDirection.z};
+      const float length = std::sqrt(towards[0] * towards[0] + towards[1] * towards[1] + towards[2] * towards[2]);
+      for (int i = 0; i < 3; ++i) frame.towardsLight[i] = towards[i] / length;
+      frame.numerator = g_projectionDepthNumerator;
+      frame.depthDecode[0] = g_projectionDepthOffset;
+      frame.depthDecode[1] = 1.0067114f * g_projectionDepthNumerator;
+      frame.seconds = g_seconds;
+      frame.strength = Strength();
+      frame.tile = g_tile;
+      Reflections(frame);
+      // The game's fog (CRendererDX9::ApplyFog, RendererDX12 alike): per vertex, in the specular colour's alpha.
+      frame.fog = g_renderer->fog.enabled == 1;
+      frame.fogColor[0] = ((g_worldOverlayColor >> 16) & 255) / 255.0f;
+      frame.fogColor[1] = ((g_worldOverlayColor >> 8) & 255) / 255.0f;
+      frame.fogColor[2] = (g_worldOverlayColor & 255) / 255.0f;
+      return frame;
+    }
 
-      void EndRun() {
-        g_running = false;
-        EndWaterDX9(this->nativeDevice);
-        // The pass puts back what it found; the game may have set these through its state cache since (it switches
-        // the sampler between two queues), and the cache is what the device must agree with.
-        const DeviceStateDX9& state = this->device->state;
-        this->nativeDevice->SetRenderState(D3DRS_ZENABLE, state.render[D3DRS_ZENABLE]);
-        this->nativeDevice->SetSamplerState(0, D3DSAMP_ADDRESSU, state.sampler[0][D3DSAMP_ADDRESSU]);
-        this->nativeDevice->SetSamplerState(0, D3DSAMP_ADDRESSV, state.sampler[0][D3DSAMP_ADDRESSV]);
-      }
+    bool IsQuad(const void* command, void*) {
+      return !g_quads.empty() && g_renderer && g_quadFrame == g_renderer->frame && g_quads.count(static_cast<const RenderCommand*>(command));
+    }
 
-      void DrawPrimitiveDetour(RenderCommand* command) {
-        if (!g_quads.empty() && g_quadFrame == this->frame) {
-          const auto found = g_quads.find(command);
-          if (found != g_quads.end() && command->vertexCount == 4) {
-            if (!g_running) g_running = this->BeginRun();
-            if (g_running) {
-              WaterVertex quad[4];
-              for (int i = 0; i < 4; ++i) {
-                const RenderVertex& v = command->vertices[i];
-                const float* p = found->second.world[i];
-                quad[i] = {v.x, v.y, v.z, v.rhw, v.diffuse, v.specular, v.u, v.v, p[0], p[1], p[2]};
-              }
-              DrawWaterDX9(this->nativeDevice, quad);
-              return;
-            }
-          } else if (g_running) {
-            this->EndRun();
-          }
-        }
-        (this->*g_drawPrimitive)(command);
+    bool DrawQuad(const RenderLayerDraw& draw, void*) {
+      const auto* command = static_cast<const RenderCommand*>(draw.command);
+      const auto found = g_quads.find(command);
+      if (g_refused || command->vertexCount != 4) return false;
+      if (!draw.continued && ++g_runs > kMaxRuns) {
+        g_refused = true;
+        return false;
       }
-    };
+      WaterVertex quad[4];
+      for (int i = 0; i < 4; ++i) {
+        const RenderVertex& v = command->vertices[i];
+        const float* p = found->second.world[i];
+        quad[i] = {v.x, v.y, v.z, v.rhw, v.diffuse, v.specular, v.u, v.v, p[0], p[1], p[2]};
+      }
+      if (DrawWaterQuad(draw, Frame(), quad)) return true;
+      g_refused = true;
+      g_unavailable = WaterEffectFailed();
+      return false;
+    }
+
+    void Release(reshade::api::device* device, void*) {
+      ReleaseWaterEffect(device);
+      g_unavailable = false;
+    }
   }
 
   void OnWaterSubmit(CRenderer&, RenderCommand* command, int flags) {
     if (!g_cell || flags != RSF_ALPHA || command->vertexCount != 4 || command->texture != g_cell->texture) return;
-    if (ShadowBackend()) {
-      // DirectX 9: BuildWaterPrimitive projected these corners (their heights are the cell's wave).
+    if (!g_unavailable) {
+      // BuildWaterPrimitive projected these corners (their heights are the cell's wave).
       Corners corners;
       for (int i = 0; i < 4; ++i) std::copy_n(g_cell->cell->corners[i], 3, corners.world[i]);
       g_quads[command] = corners;
@@ -268,18 +254,12 @@ namespace enhanced {
     return !g_quads.empty() && g_renderer && g_quadFrame == g_renderer->frame;
   }
 
-  void FinishWaterDX9(CRendererDX9& renderer) {
-    if (g_running) static_cast<RendererHook&>(renderer).EndRun();
-    // The renderer reuses its commands next frame.
-    g_quads.clear();
-  }
-
   bool InstallWater(const RoHostApi* host) {
     LARGE_INTEGER frequency;
     if (!QueryPerformanceFrequency(&frequency)) return false;
     g_secondsPerCount = 1.0 / frequency.QuadPart;
     return ro::HookVirtual<&GroundGeometry::UpdateWater>(host, &GroundHook::UpdateDetour, g_update, kName) &&
            ro::Hook(host, &GroundGeometry::DrawWaterCell, &GroundHook::DrawDetour, g_draw, kName) &&
-           ro::HookVirtual<&CRendererDX9::DrawPrimitive>(host, &RendererHook::DrawPrimitiveDetour, g_drawPrimitive, kName);
+           RenderLayer_AddDrawCallback(&DrawQuad, nullptr, &IsQuad) && RenderLayer_AddReleaseCallback(&Release, nullptr);
   }
 }

@@ -330,7 +330,6 @@ namespace enhanced {
 
       void DrawAlphaQueuesDetour() {
         (this->*g_drawAlphaQueues)();
-        FinishWaterDX9(*this);
         if (g_state.drawing) DrawSpriteShadowsDX9(this->nativeDevice, g_state.view, g_state.casters);
       }
     };

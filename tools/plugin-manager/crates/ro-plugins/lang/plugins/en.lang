@@ -498,7 +498,7 @@ EnhancedGraphics.Shadows.description=The ground (hills and cliffs), buildings, t
 EnhancedGraphics.ShadowSoftness.label=Shadow softness
 EnhancedGraphics.ShadowSoftness.description=How quickly the edge of a shadow blurs with distance from what casts it: 0 is hard-edged, 1 is natural.
 EnhancedGraphics.Water.label=Water
-EnhancedGraphics.Water.description=Water that looks like water, using each map's own water texture: clear in the shallows and coloured in the deep, the bottom seen through it and bent by the waves, the sky and the sun reflected, foam lapping at the shore, and waves that move continuously instead of in steps. The value is how strong the waves, reflections and foam are; 0 is the game's water. DirectX 12 gets the continuous waves and drifting ripples only.
+EnhancedGraphics.Water.description=Water that looks like water, using each map's own water texture: clear in the shallows and coloured in the deep, the bottom seen through it and bent by the waves, the sky and the sun reflected, foam lapping at the shore, and waves that move continuously instead of in steps. The value is how strong the waves, reflections and foam are; 0 is the game's water.
 EnhancedGraphics.SmoothAnimations.label=Smooth map animations
 EnhancedGraphics.SmoothAnimations.description=Animated map objects (windmills, flags, water wheels) move smoothly at your frame rate instead of in small steps. Older map objects keep the game's animation.
 EnhancedGraphics.SmoothSprites.label=Smooth monster animations
@@ -687,9 +687,6 @@ ExpBars.BottomBarJobColor.label=Job fill colour
 ExpBars.BottomBarJobColor.description=Colour of the job experience fill as 0xBBGGRR; the default is blue.
 ExpBars.BottomBarTrackColor.label=Track colour
 ExpBars.BottomBarTrackColor.description=Colour of the empty part of the bottom bar as 0xBBGGRR; the default is dark blue-grey.
-
-# FastObsoleteCheck
-FastObsoleteCheck.description=Starts the game several seconds faster: the check for obsolete minimap images in data.grf, done before the window appears, only looks at the archive's minimap images instead of every file. The same files are removed.
 
 # FixMinimapWindowFps
 FixMinimapWindowFps.description=Stops the minimap from repainting itself on every frame on maps that show town buttons on it: it is redrawn only when your position or one of its buttons changes.
@@ -1176,6 +1173,9 @@ DebugTools.Fps.description=Once a second the chat window shows how many frames t
 ExtraDlls.description=Loads extra DLLs of your choice into the game when it starts.
 ExtraDlls.Dlls.label=DLLs to load
 ExtraDlls.Dlls.description=Loaded in this order once the game has started. The game loads none.
+
+# FastObsoleteCheck
+FastObsoleteCheck.description=Starts the game several seconds faster: the check for obsolete minimap images in data.grf, done before the window appears, only looks at the archive's minimap images instead of every file. The same files are removed.
 
 # LuaFiles
 LuaFiles.description=Base for plugins that load extra Lua files: lets them replace a Lua file the client loads by another, load more files right after it, or ignore a failed load of a file.

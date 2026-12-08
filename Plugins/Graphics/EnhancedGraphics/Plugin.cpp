@@ -5,6 +5,7 @@
 //   WorldFrame       CView::Render: scopes the world, measures the frame (FrameState) for post-processing
 //   PostDX9/PostDX12 post-processing passes (PassConstants, Shaders, ColorLut) before the interface is drawn
 //   WorldSubmit      CRenderer::Submit, shared by Shadows and Water
+//   Water            continuous waves; the water pass (WaterEffect) on RenderLayer's draw callbacks, DirectX 9 and 12
 //   Shadows          real-time shadows of the ground, the map's models and sprites (ShadowsDX9: the Direct3D 9 passes)
 //   Precipitation    world-space rain and snow, drawn from WorldFrame
 //   RainOcclusion    CWorld::OnExitFrame: the height map that stops rain and snow on roofs, trees and water;

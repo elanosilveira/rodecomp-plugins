@@ -6,7 +6,6 @@
 #include "Post.h"
 #include "PostDX9.h"
 #include "ShadowsDX9.h"
-#include "WaterDX9.h"
 
 #include "FrameState.h"
 #include "Settings.h"
@@ -35,7 +34,6 @@ namespace enhanced {
       HRESULT CloseDetour() {
         ReleasePostDX9();
         ReleaseShadowsDX9();
-        ReleaseWaterDX9();
         return (this->*g_close)();
       }
     };
