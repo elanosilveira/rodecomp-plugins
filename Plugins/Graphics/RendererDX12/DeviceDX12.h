@@ -11,6 +11,7 @@
 #include "RendererDX12Api.h"
 
 #include <cstdint>
+#include <mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -216,6 +217,10 @@ private:
   ComPtr<ID3DBlob> m_pixelShader;
   std::unordered_map<std::uint32_t, ComPtr<ID3D12PipelineState>> m_pipelines;
   std::vector<std::uint16_t> m_fanIndices;
+  // The game loads map models on a worker thread (CWorld::LoadDeferredModels), and their textures upload from there
+  // while the main thread records the frame. A command list, the upload pages and the descriptor allocators are not
+  // thread-safe: every public entry point that touches them holds this. Recursive: they call each other.
+  std::recursive_mutex m_lock;
 };
 
 #endif

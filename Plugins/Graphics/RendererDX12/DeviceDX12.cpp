@@ -550,6 +550,7 @@ HRESULT DeviceDX12::Initialize(HWND windowHandle, UINT targetWidth, UINT targetH
 }
 
 void DeviceDX12::Close() {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   if (m_device && m_queue && m_fence) {
     // The list is open (BeginRecording) after a successful Initialize; drain it before teardown.
     m_list->Close();
@@ -636,6 +637,7 @@ HRESULT DeviceDX12::CreateSizedResources() {
 }
 
 HRESULT DeviceDX12::Resize(UINT targetWidth, UINT targetHeight) {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   if (!m_swapChain || targetWidth == 0 || targetHeight == 0) {
     return E_INVALIDARG;
   }
@@ -892,12 +894,14 @@ void DeviceDX12::WaitForFence(UINT64 value) {
 }
 
 void DeviceDX12::Flush() {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   Submit();
   WaitForFence(m_fenceValue);
   BeginRecording();
 }
 
 HRESULT DeviceDX12::Present() {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   // Dependent plugins draw over the finished frame (scene and HUD) before it is copied to the swap chain.
   RunFrameCallbacksDX12(*this);
   const UINT index = m_swapChain->GetCurrentBackBufferIndex();
@@ -917,6 +921,7 @@ HRESULT DeviceDX12::Present() {
 }
 
 void DeviceDX12::SetRenderTarget(GpuResource* target) {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   if (target == &m_scene) {
     target = nullptr;
   }
@@ -952,6 +957,7 @@ void DeviceDX12::BindTarget() {
 }
 
 void DeviceDX12::Clear(bool color, bool depth, DWORD argb) {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   BindTarget();
   if (color) {
     GpuResource& target = m_target ? *m_target : m_scene;
@@ -973,6 +979,7 @@ GpuResource* DeviceDX12::Bound(UINT stage) {
 
 void DeviceDX12::Draw(D3DPRIMITIVETYPE type, UINT primitiveCount, const void* vertices, UINT vertexCount, UINT stride, const std::uint16_t* indices,
                       UINT indexCount, bool lightmapped) {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   if (primitiveCount == 0 || vertexCount == 0) {
     return;
   }
@@ -1133,6 +1140,7 @@ void DeviceDX12::DrawRaw(D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void
 }
 
 void DeviceDX12::RunWorldCallbacks() {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   if (!HasWorldCallbacksDX12()) {
     return;
   }
@@ -1143,6 +1151,7 @@ void DeviceDX12::RunWorldCallbacks() {
 }
 
 void DeviceDX12::RunStageCallbacks(unsigned stage) {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   if (!HasStageCallbacksDX12()) {
     return;
   }
@@ -1152,6 +1161,7 @@ void DeviceDX12::RunStageCallbacks(unsigned stage) {
 }
 
 D3D12_CPU_DESCRIPTOR_HANDLE DeviceDX12::TextureSrv(CTextureDX12* texture) {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   GpuResource* resource = texture ? texture->Resource() : nullptr;
   if (!resource || !resource->resource) resource = &m_white;
   Transition(*resource, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
@@ -1161,6 +1171,7 @@ D3D12_CPU_DESCRIPTOR_HANDLE DeviceDX12::TextureSrv(CTextureDX12* texture) {
 }
 
 bool DeviceDX12::RunDrawCallbacks(const void* command) {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   if (!HasDrawCallbacksDX12() || m_target) {
     return false;
   }
@@ -1205,6 +1216,7 @@ void DeviceDX12::Rebind() {
 }
 
 void DeviceDX12::Blit(GpuResource& source, const RECT& from, const RECT& to) {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   struct Vertex {
     float x, y, z, rhw;
     DWORD diffuse, specular;
@@ -1258,6 +1270,7 @@ UINT DeviceDX12::AllocateDescriptor(std::vector<UINT>& free, UINT& next, UINT ca
 }
 
 bool DeviceDX12::CreateTexture(UINT textureWidth, UINT textureHeight, bool renderTarget, GpuResource& output) {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   D3D12_HEAP_PROPERTIES defaultHeap = HeapProperties(D3D12_HEAP_TYPE_DEFAULT);
   D3D12_RESOURCE_DESC desc = TextureDesc(textureWidth, textureHeight, colorFormat,
                                          renderTarget ? D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET : D3D12_RESOURCE_FLAG_NONE);
@@ -1298,6 +1311,7 @@ bool DeviceDX12::CreateTexture(UINT textureWidth, UINT textureHeight, bool rende
 }
 
 void DeviceDX12::ReleaseTexture(GpuResource& texture) {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   if (&texture == m_target) {
     SetRenderTarget(nullptr);
   }
@@ -1313,6 +1327,7 @@ void DeviceDX12::ReleaseTexture(GpuResource& texture) {
 }
 
 void DeviceDX12::UploadTexture(GpuResource& texture, const std::uint32_t* pixels, UINT pitchPixels, UINT x, UINT y, UINT copyWidth, UINT copyHeight) {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   if (!texture.resource || copyWidth == 0 || copyHeight == 0) {
     return;
   }
@@ -1335,6 +1350,7 @@ void DeviceDX12::UploadTexture(GpuResource& texture, const std::uint32_t* pixels
 }
 
 void DeviceDX12::CopyTexture(GpuResource& destination, GpuResource& source) {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   if (!destination.resource || !source.resource || &destination == &source) {
     return;
   }
@@ -1355,6 +1371,7 @@ void DeviceDX12::CopyTexture(GpuResource& destination, GpuResource& source) {
 }
 
 std::vector<std::uint32_t> DeviceDX12::ReadScene() {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   const UINT rowPitch = (width * 4 + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) & ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
   D3D12_HEAP_PROPERTIES readbackHeap = HeapProperties(D3D12_HEAP_TYPE_READBACK);
   D3D12_RESOURCE_DESC desc = BufferDesc(UINT64(rowPitch) * height);
@@ -1390,5 +1407,6 @@ std::vector<std::uint32_t> DeviceDX12::ReadScene() {
 }
 
 void DeviceDX12::WriteScene(const std::uint32_t* pixels) {
+  const std::lock_guard<std::recursive_mutex> lock(m_lock);
   UploadTexture(m_scene, pixels, width, 0, 0, width, height);
 }
