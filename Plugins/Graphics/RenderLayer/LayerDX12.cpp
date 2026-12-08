@@ -90,6 +90,10 @@ namespace renderlayer {
       g_nullSrv = {};
     }
 
+    // Moves on whenever RendererDX12 may have bound its own tables, or the list changed: a program's last push is no
+    // longer bound.
+    unsigned g_bindSerial = 1;
+
     bool Attach(const RendererDX12WorldContext& context) {
       if (g_deviceNative != context.device) {
         ReleaseAll();
@@ -110,6 +114,7 @@ namespace renderlayer {
       if (g_listNative != context.list) {
         g_list = std::make_unique<List>(g_device.get(), context.list);
         g_listNative = context.list;
+        ++g_bindSerial;
       }
       if (g_slots.size() != context.frameCount) {
         for (Slot& slot : g_slots) {
@@ -137,7 +142,10 @@ namespace renderlayer {
     bool g_keepBindings;  // the draw callback about to run finds its own bindings still in place
 
     bool Begin(const RenderLayerFrame&) {
-      if (!g_keepBindings) g_list->Forget();
+      if (!g_keepBindings) {
+        g_list->Forget();
+        ++g_bindSerial;
+      }
       return true;
     }
     void End(const RenderLayerFrame&) {
@@ -242,7 +250,7 @@ namespace renderlayer {
       return true;
     }
 
-    RenderLayerBackend kBackend = {Begin, End, CopyTargetCommon, ReadDepth, Draw, WorldDepth, ClearCommon, GameTexture, Upload, {0}};
+    RenderLayerBackend kBackend = {Begin, End, CopyTargetCommon, ReadDepth, Draw, WorldDepth, ClearCommon, GameTexture, Upload, {0}, &g_bindSerial};
 
     RenderLayerFrame Frame(const RendererDX12WorldContext& context) {
       // The null view belongs to the attached device (Attach makes it).

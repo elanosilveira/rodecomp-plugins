@@ -11,7 +11,7 @@
 ?DrawLightmappedPrimitive@CRendererDX9@@UAEXPAULightmappedPrimitive@@@Z 536c682d78f7142f
 ?DrawPrimitive@CRendererDX9@@UAEXPAURenderCommand@@@Z 58dcbd93ff03efc4
 ?DrawQueues@CRendererDX9@@QAEXXZ a07c3cbc3e77614b
-# source 6720621a07da68b7
+# source f419358762430cd7
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@U?$pair@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@std@@@std@@V?$_Vector_val@U?$_Simple_types@U?$pair@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@std@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@UBinding@RenderLayerProgram@@@std@@V?$_Vector_val@U?$_Simple_types@UBinding@RenderLayerProgram@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -508,7 +508,7 @@
 @ ??$make_pair@AAP6AXABURenderLayerFrame@@W4RenderLayerStage@@PAX@ZAAPAX@std@@YA?AU?$pair@P6AXABURenderLayerFrame@@W4RenderLayerStage@@PAX@ZPAX@0@AAP6AXABURenderLayerFrame@@W4RenderLayerStage@@PAX@ZAAPAX@Z f4c556900f28bf43
 @ ??$make_pair@AAP6AXPAUdevice@api@reshade@@PAX@ZAAPAX@std@@YA?AU?$pair@P6AXPAUdevice@api@reshade@@PAX@ZPAX@0@AAP6AXPAUdevice@api@reshade@@PAX@ZAAPAX@Z f4c556900f28bf43
 @ ??$make_pair@AAP6A_NABURenderLayerDraw@@PAX@ZAAPAX@std@@YA?AU?$pair@P6A_NABURenderLayerDraw@@PAX@ZPAX@0@AAP6A_NABURenderLayerDraw@@PAX@ZAAPAX@Z f4c556900f28bf43
-@ ??$make_unique@URenderLayerProgram@@$$V$0A@@std@@YA?AV?$unique_ptr@URenderLayerProgram@@U?$default_delete@URenderLayerProgram@@@std@@@0@XZ 23eb2270288e9468
+@ ??$make_unique@URenderLayerProgram@@$$V$0A@@std@@YA?AV?$unique_ptr@URenderLayerProgram@@U?$default_delete@URenderLayerProgram@@@std@@@0@XZ 900b44552dcce7c7
 @ ??$make_unique@URenderLayerTarget@@$$V$0A@@std@@YA?AV?$unique_ptr@URenderLayerTarget@@U?$default_delete@URenderLayerTarget@@@std@@@0@XZ 531b955bc02f569e
 @ ??$make_unique@Vdevice_impl@d3d12@reshade@@ABQAUID3D12Device@@$0A@@std@@YA?AV?$unique_ptr@Vdevice_impl@d3d12@reshade@@U?$default_delete@Vdevice_impl@d3d12@reshade@@@std@@@0@ABQAUID3D12Device@@@Z 1b5965b8a43db4cf
 @ ??$make_unique@Vstate_block@d3d9@reshade@@AAPAUIDirect3DDevice9@@$0A@@std@@YA?AV?$unique_ptr@Vstate_block@d3d9@reshade@@U?$default_delete@Vstate_block@d3d9@reshade@@@std@@@0@AAPAUIDirect3DDevice9@@@Z 1360e335148fa393
@@ -621,7 +621,7 @@
 @ ??0Pass@RenderLayerProgram@@QAE@$$QAU01@@Z 9aab7dbbe04ef2b3
 @ ??0Pass@RenderLayerProgram@@QAE@XZ 193fc02b174c9a01
 @ ??0RenderLayerBuffer@@QAE@XZ d275550fdc7eff03
-@ ??0RenderLayerProgram@@QAE@XZ 87859d52c8594126
+@ ??0RenderLayerProgram@@QAE@XZ 7a9204cd37eb40ed
 @ ??0RenderLayerTarget@@QAE@XZ 4beed1f853365fa7
 @ ??0_Bxty@?$_String_val@U?$_Simple_types@D@std@@@std@@QAE@XZ ef505ec2e91129c0
 @ ??0_Bxty@?$_String_val@U?$_Simple_types@_W@std@@@std@@QAE@XZ ef505ec2e91129c0
@@ -676,7 +676,7 @@
 @ ??1?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@std@@QAE@XZ aadb3382691a2c9d
 @ ??1?$list@U?$pair@$$CBUguid_t@?$api_object_impl@PAUID3D12GraphicsCommandList@@Ucommand_list@api@reshade@@@api@reshade@@_K@std@@V?$allocator@U?$pair@$$CBUguid_t@?$api_object_impl@PAUID3D12GraphicsCommandList@@Ucommand_list@api@reshade@@@api@reshade@@_K@std@@@2@@std@@QAE@XZ 4288ee5167e84798
 @ ??1?$pair@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@std@@QAE@XZ 88a75604200ebdc8
-@ ??1?$unique_ptr@URenderLayerProgram@@U?$default_delete@URenderLayerProgram@@@std@@@std@@QAE@XZ 944eb68fd1ead45b
+@ ??1?$unique_ptr@URenderLayerProgram@@U?$default_delete@URenderLayerProgram@@@std@@@std@@QAE@XZ 38112a9b2c8db049
 @ ??1?$unique_ptr@URenderLayerTarget@@U?$default_delete@URenderLayerTarget@@@std@@@std@@QAE@XZ f599c907b6ade3a2
 @ ??1?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@QAE@XZ 19a70eebf8edec72
 @ ??1?$unique_ptr@Vdevice_impl@d3d12@reshade@@U?$default_delete@Vdevice_impl@d3d12@reshade@@@std@@@std@@QAE@XZ b9b7c0521e0592b7
@@ -758,7 +758,7 @@
 @ ??F?$_List_unchecked_const_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@$$CBUguid_t@?$api_object_impl@PAUIDirect3DDevice9@@Udevice@api@reshade@@Ucommand_queue@34@Ucommand_list@34@@api@reshade@@_K@std@@@std@@@std@@U_Iterator_base0@2@@std@@QAEAAV01@XZ c9d569bb078d736a
 @ ??R<lambda_1>@?1??append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV23@QBDI@Z@QBE@QAD0I0I@Z 43c4b18fb6f28937
 @ ??R<lambda_1>@?1??assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV23@QBDI@Z@QBE@QADI0@Z 7527b0a8c6925fce
-@ ??R?$default_delete@URenderLayerProgram@@@std@@QBEXPAURenderLayerProgram@@@Z c1a09fc25ee667b3
+@ ??R?$default_delete@URenderLayerProgram@@@std@@QBEXPAURenderLayerProgram@@@Z be2a73e451dd07d3
 @ ??R?$default_delete@URenderLayerTarget@@@std@@QBEXPAURenderLayerTarget@@@Z a6d66490df6c5a92
 @ ??R?$default_delete@Vcodegen@reshadefx@@@std@@QBEXPAVcodegen@reshadefx@@@Z 125ebac4528df8d8
 @ ??R?$default_delete@Vdevice_impl@d3d12@reshade@@@std@@QBEXPAVdevice_impl@d3d12@reshade@@@Z 4137777c521c4458
@@ -775,7 +775,7 @@
 @ ??_G?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEPAXI@Z 7d66d7c5d90b9e6a
 @ ??_G?$pair@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@std@@QAEPAXI@Z d8559925b8722b77
 @ ??_GPass@RenderLayerProgram@@QAEPAXI@Z aee360708d8beaba
-@ ??_GRenderLayerProgram@@QAEPAXI@Z 5f38d50ee0e547ea
+@ ??_GRenderLayerProgram@@QAEPAXI@Z 1841a9aba901522d
 @ ??_Gbad_alloc@std@@UAEPAXI@Z 0f31b4cb32c9057c
 @ ??_Gbad_array_new_length@std@@UAEPAXI@Z 1ee445ef054cfccb
 @ ??_Gconv_error_category_impl@detail@jsoncons@@UAEPAXI@Z f99756ad378b8c60
@@ -804,7 +804,7 @@
 @ ?RenderLayer_BindPass@@YAXPBURenderLayerProgram@@ABURenderLayerFrame@@IPBXPBUresource_view@api@reshade@@@Z 40f9a396431736f0
 @ ?RenderLayer_BindPassDepth@@YA_NPBURenderLayerProgram@@ABURenderLayerFrame@@IPBXPBUresource_view@api@reshade@@@Z 7900a4516e87a014
 @ ?RenderLayer_BindPassTo@@YAXPBURenderLayerProgram@@ABURenderLayerFrame@@IPAURenderLayerTarget@@PBXPBUresource_view@api@reshade@@@Z 1e6654cf1c9af29f
-@ ?RenderLayer_BindTextures@@YAXPBURenderLayerProgram@@ABURenderLayerFrame@@IPBUresource_view@api@reshade@@@Z 221556856c88e972
+@ ?RenderLayer_BindTextures@@YAXPBURenderLayerProgram@@ABURenderLayerFrame@@IPBUresource_view@api@reshade@@@Z c96b8d7925d442ad
 @ ?RenderLayer_ClearTarget@@YAXABURenderLayerFrame@@PAURenderLayerTarget@@QBMM@Z c5920d5d041ec19b
 @ ?RenderLayer_CopyTarget@@YA_NABURenderLayerFrame@@Uresource@api@reshade@@@Z e53f23989c4d6b72
 @ ?RenderLayer_CopyTargetTo@@YAXABURenderLayerFrame@@PAURenderLayerTarget@@1@Z 688e52f06ca7a0c9
@@ -812,7 +812,7 @@
 @ ?RenderLayer_CreateProgram@@YAPAURenderLayerProgram@@PAUdevice@api@reshade@@W4format@34@PBDPBUinput_element@34@IAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@2@Z cabaf914edaa8098
 @ ?RenderLayer_CreateTarget@@YAPAURenderLayerTarget@@PAUdevice@api@reshade@@IIW4format@34@_N@Z 6013ad0e54ff7510
 @ ?RenderLayer_DestroyBuffer@@YAXPAUdevice@api@reshade@@PAURenderLayerBuffer@@@Z a3505a59261b0fc5
-@ ?RenderLayer_DestroyProgram@@YAXPAURenderLayerProgram@@@Z 8de861b5a7de0a39
+@ ?RenderLayer_DestroyProgram@@YAXPAURenderLayerProgram@@@Z efd3600d535ab504
 @ ?RenderLayer_DestroyTarget@@YAXPAUdevice@api@reshade@@PAURenderLayerTarget@@@Z 543dcd948c140356
 @ ?RenderLayer_Draw@@YA_NABURenderLayerFrame@@PBXII@Z 3c76a5b2f3eb6add
 @ ?RenderLayer_DrawBuffer@@YAXABURenderLayerFrame@@PBURenderLayerBuffer@@III@Z 476f0fd7b56cd5b5
@@ -1554,8 +1554,8 @@
 @ static:??__Fg_stage@?A@@YAXXZ 7ce56f5fcee1a48b
 @ static:??__Fg_state@?A@renderlayer@@YAXXZ 9bb409e79df41ae9
 @ static:??__Fg_world@?A@@YAXXZ 5f4cdc15f3346864
-@ static:?Attach@?A@renderlayer@@YA_NABURendererDX12WorldContext@@@Z 0294b6910277e9fc
-@ static:?Begin@?A@renderlayer@@YA_NABURenderLayerFrame@@@Z 16d527f9e18f4ea7
+@ static:?Attach@?A@renderlayer@@YA_NABURendererDX12WorldContext@@@Z d323e1520a20ba30
+@ static:?Begin@?A@renderlayer@@YA_NABURenderLayerFrame@@@Z c9dcf919286e7a03
 @ static:?BeginDraw@?A@renderlayer@@YA_NABURenderLayerFrame@@@Z 6d4e3ba709d42694
 @ static:?BeginSceneDepth@?A@renderlayer@@YA_NPAUIDirect3DDevice9@@@Z 9b24f0012b843063
 @ static:?BeginWorld@?A@renderlayer@@YA_NABURenderLayerFrame@@@Z 02765f89f9fb3644
@@ -1579,7 +1579,7 @@
 @ static:?DrawLightmappedDetour@RendererHook@?A@renderlayer@@QAEXPAULightmappedPrimitive@@@Z 616a256f0372f340
 @ static:?DrawPrimitiveDetour@RendererHook@?A@renderlayer@@QAEXPAURenderCommand@@@Z b2c6c0a93e908bad
 @ static:?DrawQueuesDetour@RendererHook@?A@renderlayer@@QAEXXZ 295542ae43ba74f2
-@ static:?DrawStage@?A@renderlayer@@YA_NABURendererDX12WorldContext@@ABURendererDX12Draw@@PAX@Z 88ad1ccb34cbb754
+@ static:?DrawStage@?A@renderlayer@@YA_NABURendererDX12WorldContext@@ABURendererDX12Draw@@PAX@Z 35e2273bdaa0a69f
 @ static:?DropSceneDepth@?A@renderlayer@@YAXXZ 88f2533be21bf1f6
 @ static:?End@?A@renderlayer@@YAXABURenderLayerFrame@@@Z a1e928dac7d269cb
 @ static:?EndDraw@?A@renderlayer@@YAXABURenderLayerFrame@@@Z 17cc5e437bc855e0
@@ -1588,7 +1588,7 @@
 @ static:?Ensure@?A@renderlayer@@YA_NPAUIDirect3DDevice9@@@Z 5a9ebf7967c51df3
 @ static:?Flush@?A@renderlayer@@YAXXZ 77c69545e0a43d00
 @ static:?Forget@List@?A@renderlayer@@QAEXXZ ea75bb66a9c53a46
-@ static:?Frame@?A@renderlayer@@YA?AURenderLayerFrame@@ABURendererDX12WorldContext@@@Z 9e47950456ae1bae
+@ static:?Frame@?A@renderlayer@@YA?AURenderLayerFrame@@ABURendererDX12WorldContext@@@Z fdde2a11c0c3549f
 @ static:?Frame@?A@renderlayer@@YA_NPAUIDirect3DDevice9@@ABURenderLayerBackend@@AAURenderLayerFrame@@AAPAUIDirect3DSurface9@@@Z 1ae8619db97895a9
 @ static:?GameTexture@?A@renderlayer@@YA?AUresource_view@api@reshade@@ABURenderLayerFrame@@PBX@Z 4be9bb13e357762e
 @ static:?Native@?A@renderlayer@@YAPAUIDirect3DDevice9@@XZ 9f9deceb5a6f2052
@@ -1600,11 +1600,11 @@
 @ static:?Release@?A@renderlayer@@YAXXZ cfbf17a346aaa9b6
 @ static:?ReleaseAll@?A@renderlayer@@YAXXZ 06a01dc8f1624720
 @ static:?RunStage@?A@renderlayer@@YAXAAVCRendererDX9@@W4RenderLayerStage@@@Z 2bdf31df8739a8a3
-@ static:?Stage@?A@renderlayer@@YAXABURendererDX12WorldContext@@IPAX@Z e0bd57481ff62df0
+@ static:?Stage@?A@renderlayer@@YAXABURendererDX12WorldContext@@IPAX@Z 225d712089c8f67a
 @ static:?Topology@Device@?A@renderlayer@@QBE?AW4_D3DPRIMITIVETYPE@@XZ d697a70eaacaa881
 @ static:?Upload@?A@renderlayer@@YA_NABURenderLayerFrame@@AAURenderLayerBuffer@@PBXI@Z 94daae488914243e
 @ static:?WorldDepth@?A@renderlayer@@YA?AUresource_view@api@reshade@@ABURenderLayerFrame@@AAW4format@45@@Z 2ec2f085c7156995
-@ static:?WorldStage@?A@renderlayer@@YAXABURendererDX12WorldContext@@PAX@Z 2fac281ff77db043
+@ static:?WorldStage@?A@renderlayer@@YAXABURendererDX12WorldContext@@PAX@Z 09c0d45d25ccd64d
 @ static:?_Buy_raw@?$vector@USlot@?A@renderlayer@@V?$allocator@USlot@?A@renderlayer@@@std@@@std@@AAEXI@Z 65b5ee7175aaa46f
 @ static:?_Buy_raw@?$vector@UUpload@?A@renderlayer@@V?$allocator@UUpload@?A@renderlayer@@@std@@@std@@AAEXI@Z 1a84cca2be3e8d93
 @ static:?_Calculate_growth@?$vector@UDrawEntry@?A@@V?$allocator@UDrawEntry@?A@@@std@@@std@@ABEII@Z a69bbc9fe680bf74
@@ -1772,7 +1772,7 @@
 @ static:__ehhandler$??0List@?A@renderlayer@@QAE@PAVdevice_impl@d3d12@reshade@@PAUID3D12GraphicsCommandList@@@Z a1a1626eb438cca6
 @ static:__ehhandler$??0Pass@RenderLayerProgram@@QAE@$$QAU01@@Z ad5954cdbaa74069
 @ static:__ehhandler$??0Pass@RenderLayerProgram@@QAE@XZ 89dfa9abb8ed81a2
-@ static:__ehhandler$??0RenderLayerProgram@@QAE@XZ dbbeeae78fdc25ef
+@ static:__ehhandler$??0RenderLayerProgram@@QAE@XZ d22170b75bb73e3b
 @ static:__ehhandler$??0Slot@?A@renderlayer@@QAE@ABU012@@Z 6b835a3db5d5252c
 @ static:__ehhandler$??0Slot@?A@renderlayer@@QAE@XZ d065a4a661ac660b
 @ static:__ehhandler$??0bad_alloc@std@@AAE@QBD@Z c224bd148281feab
@@ -1950,12 +1950,12 @@
 @ static:__unwindfunclet$??0Pass@RenderLayerProgram@@QAE@XZ$3 89dfa9abb8ed81a2
 @ static:__unwindfunclet$??0Pass@RenderLayerProgram@@QAE@XZ$4 89dfa9abb8ed81a2
 @ static:__unwindfunclet$??0Pass@RenderLayerProgram@@QAE@XZ$5 89dfa9abb8ed81a2
-@ static:__unwindfunclet$??0RenderLayerProgram@@QAE@XZ$0 dbbeeae78fdc25ef
-@ static:__unwindfunclet$??0RenderLayerProgram@@QAE@XZ$1 dbbeeae78fdc25ef
-@ static:__unwindfunclet$??0RenderLayerProgram@@QAE@XZ$2 dbbeeae78fdc25ef
-@ static:__unwindfunclet$??0RenderLayerProgram@@QAE@XZ$3 dbbeeae78fdc25ef
-@ static:__unwindfunclet$??0RenderLayerProgram@@QAE@XZ$4 dbbeeae78fdc25ef
-@ static:__unwindfunclet$??0RenderLayerProgram@@QAE@XZ$5 dbbeeae78fdc25ef
+@ static:__unwindfunclet$??0RenderLayerProgram@@QAE@XZ$0 d22170b75bb73e3b
+@ static:__unwindfunclet$??0RenderLayerProgram@@QAE@XZ$1 d22170b75bb73e3b
+@ static:__unwindfunclet$??0RenderLayerProgram@@QAE@XZ$2 d22170b75bb73e3b
+@ static:__unwindfunclet$??0RenderLayerProgram@@QAE@XZ$3 d22170b75bb73e3b
+@ static:__unwindfunclet$??0RenderLayerProgram@@QAE@XZ$4 d22170b75bb73e3b
+@ static:__unwindfunclet$??0RenderLayerProgram@@QAE@XZ$5 d22170b75bb73e3b
 @ static:__unwindfunclet$??0Slot@?A@renderlayer@@QAE@ABU012@@Z$0 6b835a3db5d5252c
 @ static:__unwindfunclet$??0Slot@?A@renderlayer@@QAE@ABU012@@Z$1 6b835a3db5d5252c
 @ static:__unwindfunclet$??0Slot@?A@renderlayer@@QAE@ABU012@@Z$2 6b835a3db5d5252c

@@ -15,6 +15,7 @@
 #include <effect_preprocessor.hpp>
 
 #include <algorithm>
+#include <cstring>
 #include <memory>
 #include <vector>
 
@@ -120,6 +121,11 @@ struct RenderLayerProgram {
   std::vector<std::pair<std::string, uint32_t>> uniforms;
   unsigned uniformSize = 0;
   std::vector<sampler> samplers;
+  // Outside Direct3D 9: the texture views last pushed, to skip a push that would bind the same ones again.
+  command_list* lastList = nullptr;
+  unsigned lastSerial = 0;
+  uint32_t lastSlots = 0;
+  resource_view lastViews[16] = {};
 };
 
 namespace {
@@ -417,8 +423,18 @@ void RenderLayer_BindTextures(const RenderLayerProgram* program, const RenderLay
     for (uint32_t slot = 0; slot < p.slots; ++slot) views[slot] = frame.backend->nullTexture;
     for (const auto& b : p.bindings)
       if (textures[b.texture] != 0) views[b.slot] = textures[b.texture];
+    // The same views as the last push on this list with this layout are still bound: a push allocates transient
+    // descriptors under a lock and copies them, which the shadow casters would otherwise do once per batch.
+    auto* mutableProgram = const_cast<RenderLayerProgram*>(program);
+    if (mutableProgram->lastList == frame.list && mutableProgram->lastSlots == p.slots &&
+        std::memcmp(mutableProgram->lastViews, views, sizeof(resource_view) * p.slots) == 0 && *frame.backend->bindSerial == mutableProgram->lastSerial)
+      return;
     frame.list->push_descriptors(shader_stage::vertex | shader_stage::pixel, program->layout, 2,
                                  descriptor_table_update{{}, 0, 0, p.slots, descriptor_type::texture_shader_resource_view, views});
+    mutableProgram->lastList = frame.list;
+    mutableProgram->lastSlots = p.slots;
+    std::memcpy(mutableProgram->lastViews, views, sizeof(resource_view) * p.slots);
+    mutableProgram->lastSerial = *frame.backend->bindSerial;
   }
 }
 
