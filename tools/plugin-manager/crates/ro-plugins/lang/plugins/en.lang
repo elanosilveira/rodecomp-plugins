@@ -234,7 +234,7 @@ ChatColors.PublicSelf.description=RRGGBB colour of your own public chat.
 # ChatFilters
 ChatFilters.description=Turns off client-side chat noise: the manner.txt swear filter and the bogus look-alike name warnings on whispers.
 ChatFilters.NoSwearFilter.label=Disable the swear filter
-ChatFilters.NoSwearFilter.description=manner.txt is never loaded, so no word is censored.
+ChatFilters.NoSwearFilter.description=manner.txt is never loaded, so no word is censored. On by default.
 ChatFilters.NoLookalikeWarning.label=No look-alike name warning
 ChatFilters.NoLookalikeWarning.description=Incoming whispers no longer print "not your guildsman" / "not in your Friend List" warnings.
 

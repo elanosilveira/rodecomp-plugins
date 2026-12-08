@@ -1,13 +1,13 @@
 name = "ChatFilters"
 category = "Chat"
-version = "1.0.0"
+version = "1.1.0"
 description = "Turns off client-side chat noise: the manner.txt swear filter and the bogus look-alike name warnings on whispers."
 
 [settings.NoSwearFilter]
 type = "bool"
 label = "Disable the swear filter"
-description = "manner.txt is never loaded, so no word is censored."
-default = false
+description = "manner.txt is never loaded, so no word is censored. On by default."
+default = true
 
 [settings.NoLookalikeWarning]
 type = "bool"

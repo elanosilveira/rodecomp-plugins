@@ -25,7 +25,6 @@ pub const ESSENTIAL: &[&str] = &["AllowModifiedGrfs", "ChatFilters", "ClientInfo
 /// Setting values a plugin gets when setup or update installs it into a client for the first time, where they differ
 /// from its plugin.toml default. A plugin already installed keeps the user's values.
 pub const RECOMMENDED_SETTINGS: &[(&str, &str, RecommendedValue)] = &[
-    ("ChatFilters", "NoSwearFilter", RecommendedValue::Bool(true)),
     ("Fonts", "Charset", RecommendedValue::Text("ANSI")),
     ("Fonts", "CodePage", RecommendedValue::Int(1252)),
     ("ServiceFixes", "KoreanExternalSettings", RecommendedValue::Bool(true)),

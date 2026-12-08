@@ -234,7 +234,7 @@ ChatColors.PublicSelf.description=Cor RRGGBB do seu próprio chat público.
 # ChatFilters
 ChatFilters.description=Desliga o ruído de chat do lado do cliente: o filtro de palavrões do manner.txt e os falsos avisos de nomes parecidos nos sussurros.
 ChatFilters.NoSwearFilter.label=Desligar o filtro de palavrões
-ChatFilters.NoSwearFilter.description=O manner.txt nunca é carregado, por isso nenhuma palavra é censurada.
+ChatFilters.NoSwearFilter.description=O manner.txt nunca Ã© carregado, por isso nenhuma palavra Ã© censurada. Ligado por predefiniÃ§Ã£o.
 ChatFilters.NoLookalikeWarning.label=Sem aviso de nomes parecidos
 ChatFilters.NoLookalikeWarning.description=Os sussurros recebidos deixam de mostrar os avisos "not your guildsman" / "not in your Friend List".
 
@@ -493,8 +493,8 @@ EnhancedGraphics.Gray.Always.label=Sempre
 EnhancedGraphics.Gray.Always.description=A vista 3D fica sempre em tons de cinza; a interface mantém suas cores.
 EnhancedGraphics.Gray.WhenDead.label=Ao morrer
 EnhancedGraphics.Gray.WhenDead.description=A vista 3D fica cinza enquanto seu personagem está morto e volta às cores quando é ressuscitado.
-EnhancedGraphics.Shadows.description=O chão (colinas e falésias), edifícios, árvores, personagens e monstros projetam sombras reais a partir do sol do mapa sobre o chão, os edifícios e as personagens: nítidas onde tocam o chão, mais suaves quanto mais longe. Substituem as sombras do próprio jogo: a redonda por baixo das personagens e as pintadas no chão (a partir do próximo mapa carregado). A opção de mostrar sombras do jogo liga-as e desliga-as. O valor é o quão escuras são as sombras; 0 mantém a imagem do jogo.
 EnhancedGraphics.Shadows.label=Sombras
+EnhancedGraphics.Shadows.description=O chão (colinas e falésias), edifícios, árvores, personagens e monstros projetam sombras reais a partir do sol do mapa sobre o chão, os edifícios e as personagens: nítidas onde tocam o chão, mais suaves quanto mais longe. Substituem as sombras do próprio jogo: a redonda por baixo das personagens e as pintadas no chão (a partir do próximo mapa carregado). A opção de mostrar sombras do jogo liga-as e desliga-as. O valor é o quão escuras são as sombras; 0 mantém a imagem do jogo.
 EnhancedGraphics.ShadowSoftness.label=Suavidade das sombras
 EnhancedGraphics.ShadowSoftness.description=A rapidez com que o contorno de uma sombra se esbate com a distância do que a projeta: 0 é de contornos duros, 1 é natural.
 EnhancedGraphics.Water.label=Água
