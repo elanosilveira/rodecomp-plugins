@@ -20,7 +20,7 @@ use crate::settings;
 use crate::status::{Processes, Status};
 
 /// Plugins a fresh setup turns on, with their dependencies; every other new plugin starts off.
-pub const ESSENTIAL: &[&str] = &["AllowModifiedGrfs", "ClientInfo", "Fonts", "GrfsEmbedded", "ReadDataFolderFirst", "ServiceFixes", "SystemTweaks", "UiTweaks"];
+pub const ESSENTIAL: &[&str] = &["AllowModifiedGrfs", "ClientInfo", "FastObsoleteCheck", "Fonts", "GrfsEmbedded", "ReadDataFolderFirst", "ServiceFixes", "SystemTweaks", "UiTweaks"];
 
 /// Setting values a plugin gets when setup or update installs it into a client for the first time, where they differ
 /// from its plugin.toml default. A plugin already installed keeps the user's values.
