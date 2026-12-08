@@ -426,13 +426,12 @@ int CRendererDX12::LockBackBuffer() {
   return 1;
 }
 
-HRESULT CRendererDX12::UnlockBackBuffer() {
+void CRendererDX12::UnlockBackBuffer() {
   if (this->m_lockedBackBuffer.empty()) {
-    return D3DERR_INVALIDCALL;
+    return;
   }
 
   this->device->WriteScene(this->m_lockedBackBuffer.data());
   this->m_lockedBackBuffer.clear();
   this->backBuffer.pixels = nullptr;
-  return D3D_OK;
 }

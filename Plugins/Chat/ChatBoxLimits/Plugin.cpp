@@ -6,7 +6,7 @@
 //   way and is handled the same way. CGameMode::SendNpcInputText copies the text into a 0x16A-byte buffer, hence the
 //   361 cap (NEMO ExtendNpcTextEditBox).
 // - NpcDialog: CGameMode::ProcessIncomingPackets copies ZC_SAY_DIALOG / ZC_SAY_DIALOG2 text into a 0x803-byte stack
-//   buffer, inlined in its packet switch. CConnection::ReadPacket(output, bytes, lengths), which only that loop calls,
+//   buffer, inlined in its packet switch. CConnection::ReadPacket(output, bytes), which only that loop calls,
 //   runs; for a say-dialog packet whose text does not fit the game's buffer (and fits NpcDialog) the detour does that
 //   case itself with a NpcDialog-sized buffer and rewrites the packet id to ZC_PING_LIVE, which the switch ignores.
 //   Text longer than NpcDialog is cut to it.
@@ -18,7 +18,6 @@
 #include "Contents/Configuration/ServiceEnums.h"
 #include "Network/Connection/Connection.h"
 #include "Network/Packets/PacketId.h"
-#include "Network/Packets/PacketLengths.h"
 #include "UI/Chat/UIChatRoomWnd.h"
 #include "UI/Chat/UINewChatWnd.h"
 #include "UI/Chat/UIWhisperWnd.h"
@@ -47,7 +46,7 @@ namespace {
   void (UINewChatWnd::*g_newChatOnCreate)(int, int);
   void (UIChatRoomWnd::*g_chatRoomOnCreate)(int, int);
   void (UIWhisperWnd::*g_whisperOnCreate)(int, int);
-  bool (CConnection::*g_readPacket)(void*, unsigned short*, const PacketLengths&);
+  bool (CConnection::*g_readPacket)(void*, unsigned short*);
 
   struct NewChatHook : UINewChatWnd {
     void OnCreateDetour(int width, int height) {
@@ -142,8 +141,8 @@ namespace {
   }
 
   struct ConnectionHook : CConnection {
-    bool ReadPacketDetour(void* output, unsigned short* bytes, const PacketLengths& lengths) {
-      const bool received = (this->*g_readPacket)(output, bytes, lengths);
+    bool ReadPacketDetour(void* output, unsigned short* bytes) {
+      const bool received = (this->*g_readPacket)(output, bytes);
       if (received) {
         ShowLongDialog(static_cast<unsigned char*>(output));
       }
@@ -183,7 +182,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
                                       g_whisperOnCreate, kName)) &&
          (!npcInput || ro::HookVirtual<&UINpcTextEditDialogWnd::OnCreate>(host, &NpcInputHook::OnCreateDetour,
                                        g_npcInputOnCreate, kName)) &&
-         (!dialog || ro::Hook(host, static_cast<bool (CConnection::*)(void*, unsigned short*, const PacketLengths&)>(
-                                        &CConnection::ReadPacket),
+         (!dialog || ro::Hook(host, &CConnection::ReadPacket,
                               &ConnectionHook::ReadPacketDetour, g_readPacket, kName));
 }

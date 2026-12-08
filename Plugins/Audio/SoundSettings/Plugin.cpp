@@ -121,9 +121,9 @@ namespace {
           CGameMode* gameMode = g_modeMgr.GetGameMode();
           if (sound.find(".wav") != std::string::npos && gameMode != nullptr && gameMode->scene != nullptr &&
               gameMode->scene->player != nullptr && g_soundMgr != nullptr) {
-            const vector3d& player = static_cast<const CRenderObject*>(gameMode->scene->player)->render.position;
+            const vector3d& player = static_cast<const CRenderObject*>(gameMode->scene->player)->placement.position;
             g_soundMgr->PlayWave(
-              sound.c_str(), this->render.position.x - player.x, 0.0f, this->render.position.z - player.z, 250, 40, 1.0f, 0
+              sound.c_str(), this->placement.position.x - player.x, 0.0f, this->placement.position.z - player.z, 250, 40, 1.0f, 0
             );
           }
         }

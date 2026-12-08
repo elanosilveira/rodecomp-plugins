@@ -14,7 +14,7 @@
 // after them in every Update, is the render part for any backend, and CRendererDX9/DX7::Draw and ::Present are
 // timed inside it when the game's own renderers run.
 //
-// Network. CConnection::ReadPacket (both overloads: the game mode's and the login mode's) counts each packet and
+// Network. CConnection::ReadPacket (the game and login modes both read through it) counts each packet and
 // times its handling as the time until the next one is read; CConnection::Send counts what is sent;
 // CSession::AddPingSample receives the round trip of the game's time-sync packet, as the game measures it.
 //
@@ -98,7 +98,6 @@ namespace {
   CRes* (ResourceMgr::*g_load)(const char*);
   CRes* (ResourceMgr::*g_loadString)(std::string);
   bool (CConnection::*g_readPacket)(void*, unsigned short*);
-  bool (CConnection::*g_readPacketLengths)(void*, unsigned short*, const PacketLengths&);
   bool (CConnection::*g_send)(int, const void*);
   std::uint32_t (CSession::*g_addPingSample)(std::uint32_t);
   bool (UIWindow::*g_windowUpdate)(int);
@@ -245,22 +244,6 @@ namespace {
       return read;
     }
 
-    bool ReadPacketLengthsDetour(void* output, unsigned short* bytes, const PacketLengths& lengths) {
-      if (!OnMainThread()) {
-        return (this->*g_readPacketLengths)(output, bytes, lengths);
-      }
-      PacketBoundary();
-      unsigned short size = 0;
-      const bool read = (this->*g_readPacketLengths)(output, &size, lengths);
-      if (read) {
-        if (bytes != nullptr) {
-          *bytes = size;
-        }
-        PacketRead(*static_cast<const std::uint16_t*>(output), size, this->m_socket);
-      }
-      return read;
-    }
-
     bool SendDetour(int bytes, const void* data) {
       // Read before the original, which scrambles the id in place.
       if (OnMainThread() && bytes >= 2 && data != nullptr) {
@@ -374,10 +357,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     HookVirtualZone<&CRendererDX7::Present, ZonePresent>(host) &&
     ro::Hook(host, static_cast<CRes* (ResourceMgr::*)(const char*)>(&ResourceMgr::Load), &ResourceHook::LoadDetour, g_load, kName) &&
     ro::Hook(host, static_cast<CRes* (ResourceMgr::*)(std::string)>(&ResourceMgr::Load), &ResourceHook::LoadStringDetour, g_loadString, kName) &&
-    ro::Hook(host, static_cast<bool (CConnection::*)(void*, unsigned short*)>(&CConnection::ReadPacket), &ConnectionHook::ReadPacketDetour,
-             g_readPacket, kName) &&
-    ro::Hook(host, static_cast<bool (CConnection::*)(void*, unsigned short*, const PacketLengths&)>(&CConnection::ReadPacket),
-             &ConnectionHook::ReadPacketLengthsDetour, g_readPacketLengths, kName) &&
+    ro::Hook(host, &CConnection::ReadPacket, &ConnectionHook::ReadPacketDetour, g_readPacket, kName) &&
     ro::Hook(host, &CConnection::Send, &ConnectionHook::SendDetour, g_send, kName) &&
     ro::Hook(host, &CSession::AddPingSample, &SessionHook::AddPingSampleDetour, g_addPingSample, kName) &&
     ro::HookVirtual<&UIWindow::Update>(host, &WindowHook::UpdateDetour, g_windowUpdate, kName) &&

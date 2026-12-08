@@ -1,6 +1,6 @@
 name = "SoundSettings"
 category = "Audio"
-version = "2.3.1"
+version = "2.3.2"
 description = "Audio tweaks: no map/login background music, 44.1 kHz output, running without an audio device, muting while the window is inactive, first-frame animation sounds."
 
 [settings.NoBgm]

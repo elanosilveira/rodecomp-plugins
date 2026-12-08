@@ -132,7 +132,7 @@ namespace {
     if (player && terrain) {
       int column = 0;
       int row = 0;
-      Cell(terrain, player->render.position.x, player->render.position.z, column, row);
+      Cell(terrain, player->placement.position.x, player->placement.position.z, column, row);
       if (column != g_requestedColumn || row != g_requestedRow) {
         mode->SendMsg(MM_REQUEST_MOVE, column, row, 0, 0);
       }
@@ -187,8 +187,8 @@ namespace {
 
     const float cell = static_cast<float>(terrain->cellSize);
     const float speed = cell / static_cast<float>(std::max(g_session.m_moveSpeed, 50));  // world units per ms
-    float x = player->render.position.x + dx * speed * elapsed;
-    float z = player->render.position.z + dz * speed * elapsed;
+    float x = player->placement.position.x + dx * speed * elapsed;
+    float z = player->placement.position.z + dz * speed * elapsed;
     if (g_walking && g_requestedColumn >= 0) {
       // Never further ahead of the requested cell than kMaxLead cells: the server may be slower or refuse the cell.
       float centreX = 0.0f;
@@ -198,16 +198,16 @@ namespace {
       x = std::clamp(x, centreX - limit, centreX + limit);
       z = std::clamp(z, centreZ - limit, centreZ + limit);
     }
-    const float moved = std::sqrt((x - player->render.position.x) * (x - player->render.position.x) +
-                                  (z - player->render.position.z) * (z - player->render.position.z));
+    const float moved = std::sqrt((x - player->placement.position.x) * (x - player->placement.position.x) +
+                                  (z - player->placement.position.z) * (z - player->placement.position.z));
     if (!g_walking) {
       g_walking = true;
       player->SetState(ST_MOVE, 0);
     }
     player->route.points.clear();
-    player->render.position.x = x;
-    player->render.position.z = z;
-    player->render.position.y = terrain->Height(x, z);
+    player->placement.position.x = x;
+    player->placement.position.z = z;
+    player->placement.position.y = terrain->Height(x, z);
     float angle = std::atan2(dx, -dz) / kPi * 180.0f;
     if (angle < 0.0f) {
       angle += 360.0f;

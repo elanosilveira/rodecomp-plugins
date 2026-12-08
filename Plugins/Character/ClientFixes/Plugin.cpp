@@ -133,8 +133,8 @@ namespace {
   struct RagEffectHook : CRagEffect {
     void TetraVortexPillarDetour(char kind) {
       (this->*g_tetraVortexPillar)(kind);
-      if (kind == 4 && this->state.lastPrim != nullptr && this->state.lastPrim->state.totalTexture == 8) {
-        this->state.lastPrim->state.totalTexture = 0;
+      if (kind == 4 && this->scene.lastPrim != nullptr && this->scene.lastPrim->state.totalTexture == 8) {
+        this->scene.lastPrim->state.totalTexture = 0;
       }
     }
   };

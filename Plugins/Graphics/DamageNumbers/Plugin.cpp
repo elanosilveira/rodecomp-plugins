@@ -51,7 +51,7 @@ namespace {
         CMsgEffect* effect = new CMsgEffect;
         effect->render.color = color;
         effect->SendMsg(nullptr, AM_SETMASTERGID, static_cast<std::uint32_t>(this->render.accountId), type, 0, 0, 0, 0);
-        effect->SendMsg(nullptr, AM_SETPOS2, reinterpret_cast<std::intptr_t>(&this->render.position), digits[index],
+        effect->SendMsg(nullptr, AM_SETPOS2, reinterpret_cast<std::intptr_t>(&this->placement.position), digits[index],
                         static_cast<std::uint32_t>((count - index * 2) * 4 - 4), 0, 0, 0);
         effect->SendMsg(this, AM_SET_MASTER_POINTER, 0, 0, 0, 0, 0, 0);
         effect->render.useGroundLighting = 0;
