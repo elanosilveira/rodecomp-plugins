@@ -2,7 +2,7 @@
 // (AddInpDelay) and Sleep(1) to GameLoopDelay (CustomGameLoopDelay). The calls are inline in many exe functions
 // (Sleep(1) ends each CGameMode::Run frame; Sleep(0) yields in world model loading), so this hooks kernel32!Sleep
 // itself and maps those two values for callers inside the exe only; every other caller and value passes through.
-// Installed only when a delay differs from the game's.
+// Installed only when a delay differs from the game's (0 and 1); the defaults (0 and 0) do.
 #include "RoPlugin.h"
 
 #include <windows.h>
