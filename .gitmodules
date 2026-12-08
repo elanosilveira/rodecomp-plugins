@@ -1,3 +1,6 @@
 [submodule "rodecomp"]
 	path = rodecomp
 	url = https://github.com/rodecomp/rodecomp.git
+[submodule "ThirdParty/reshade"]
+	path = ThirdParty/reshade
+	url = https://github.com/crosire/reshade.git
