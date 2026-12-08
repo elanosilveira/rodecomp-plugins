@@ -20,11 +20,12 @@ use crate::settings;
 use crate::status::{Processes, Status};
 
 /// Plugins a fresh setup turns on, with their dependencies; every other new plugin starts off.
-pub const ESSENTIAL: &[&str] = &["AllowModifiedGrfs", "ClientInfo", "FastObsoleteCheck", "FixMinimapWindowFps", "FixShortcutWindowFps", "FixSkillWindowFps", "Fonts", "GrfsEmbedded", "ProcessPriority", "ReadDataFolderFirst", "ServiceFixes", "SleepDelays", "SystemTweaks", "UiTweaks"];
+pub const ESSENTIAL: &[&str] = &["AllowModifiedGrfs", "ChatFilters", "ClientInfo", "FastObsoleteCheck", "FixMinimapWindowFps", "FixShortcutWindowFps", "FixSkillWindowFps", "Fonts", "GrfsEmbedded", "ProcessPriority", "ReadDataFolderFirst", "ServiceFixes", "SleepDelays", "SystemTweaks", "UiTweaks"];
 
 /// Setting values a plugin gets when setup or update installs it into a client for the first time, where they differ
 /// from its plugin.toml default. A plugin already installed keeps the user's values.
 pub const RECOMMENDED_SETTINGS: &[(&str, &str, RecommendedValue)] = &[
+    ("ChatFilters", "NoSwearFilter", RecommendedValue::Bool(true)),
     ("Fonts", "Charset", RecommendedValue::Text("ANSI")),
     ("Fonts", "CodePage", RecommendedValue::Int(1252)),
     ("ServiceFixes", "KoreanExternalSettings", RecommendedValue::Bool(true)),
