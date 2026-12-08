@@ -165,6 +165,10 @@ namespace {
   std::map<void*, HookChain> g_hooks;  // by target
   std::uint8_t* g_relays;               // executable page of 6-byte `jmp [head]` stubs
   std::size_t g_relaysUsed;
+  // While plugins initialise, new hooks are queued and enabled together once all have loaded: enabling one freezes
+  // the process's threads, which takes a snapshot of every thread on the system (tens of ms), once per hook. No exe
+  // code runs before then; a hooked system function called meanwhile runs unhooked.
+  bool g_queueHooks;
 
   std::uint8_t* NewRelay(const void* const* head) {
     constexpr std::size_t size = 6;
@@ -200,7 +204,7 @@ namespace {
       chain->second.relay = NewRelay(&chain->second.head);
       MH_STATUS status = chain->second.relay ? MH_CreateHook(target, chain->second.relay, &chain->second.trampoline) : MH_ERROR_MEMORY_ALLOC;
       if (status == MH_OK) {
-        status = MH_EnableHook(target);
+        status = g_queueHooks ? MH_QueueEnableHook(target) : MH_EnableHook(target);
       }
       if (status != MH_OK) {
         Log("%s: Hook(%p): %s", plugin, target, MH_StatusToString(status));
@@ -1225,9 +1229,14 @@ extern "C" __declspec(dllexport) void RoHost_Start() {
   }
   Log("RoPluginHost: load order: %s", sequence.empty() ? "(none)" : sequence.c_str());
   WriteStatus();
+  g_queueHooks = true;
   for (Plugin* plugin : order) {
     if (plugin->state == State::Resolved) {
       Load(*plugin);
     }
+  }
+  g_queueHooks = false;
+  if (const MH_STATUS status = MH_ApplyQueued(); status != MH_OK && status != MH_ERROR_NOT_INITIALIZED) {
+    Log("RoPluginHost: enabling the plugins' hooks failed: %s", MH_StatusToString(status));
   }
 }
