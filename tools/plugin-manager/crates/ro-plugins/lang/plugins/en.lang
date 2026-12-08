@@ -688,6 +688,9 @@ ExpBars.BottomBarJobColor.description=Colour of the job experience fill as 0xBBG
 ExpBars.BottomBarTrackColor.label=Track colour
 ExpBars.BottomBarTrackColor.description=Colour of the empty part of the bottom bar as 0xBBGGRR; the default is dark blue-grey.
 
+# FastObsoleteCheck
+FastObsoleteCheck.description=Starts the game several seconds faster: the check for obsolete minimap images in data.grf, done before the window appears, only looks at the archive's minimap images instead of every file. The same files are removed.
+
 # FixMinimapWindowFps
 FixMinimapWindowFps.description=Stops the minimap from repainting itself on every frame on maps that show town buttons on it: it is redrawn only when your position or one of its buttons changes.
 

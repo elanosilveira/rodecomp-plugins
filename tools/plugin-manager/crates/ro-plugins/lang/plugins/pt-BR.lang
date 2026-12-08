@@ -688,6 +688,9 @@ ExpBars.BottomBarJobColor.description=Cor do preenchimento da experiência de cl
 ExpBars.BottomBarTrackColor.label=Cor do fundo da barra
 ExpBars.BottomBarTrackColor.description=Cor da parte vazia da barra inferior como 0xBBGGRR; o padrão é cinza-azulado escuro.
 
+# FastObsoleteCheck
+FastObsoleteCheck.description=Inicia o jogo vários segundos mais rápido: a verificação de imagens de minimapa obsoletas no data.grf, feita antes de a janela aparecer, só olha as imagens de minimapa do arquivo em vez de todos os arquivos. Os mesmos arquivos são removidos.
+
 # FixMinimapWindowFps
 FixMinimapWindowFps.description=Impede que o minimapa se redesenhe a cada quadro nos mapas que mostram botões de cidade sobre ele: ele só é redesenhado quando muda a sua posição ou um dos botões.
 

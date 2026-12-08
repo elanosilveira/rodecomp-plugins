@@ -1,0 +1,4 @@
+name = "FastObsoleteCheck"
+category = "System"
+version = "1.0.0"
+description = "Starts the game several seconds faster: the check for obsolete minimap images in data.grf, done before the window appears, only looks at the archive's minimap images instead of every file. The same files are removed."
