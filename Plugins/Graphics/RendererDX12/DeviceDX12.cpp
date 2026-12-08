@@ -604,7 +604,8 @@ HRESULT DeviceDX12::CreateSizedResources() {
   if (!CreateTexture(width, height, true, m_scene)) return E_FAIL;
 
   D3D12_HEAP_PROPERTIES defaultHeap = HeapProperties(D3D12_HEAP_TYPE_DEFAULT);
-  D3D12_RESOURCE_DESC depthDesc = TextureDesc(width, height, depthFormat, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL | D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE);
+  // Typeless so that callbacks can read it (RendererDX12World.h): D32_FLOAT as the depth buffer, R32_FLOAT as a texture.
+  D3D12_RESOURCE_DESC depthDesc = TextureDesc(width, height, DXGI_FORMAT_R32_TYPELESS, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
   D3D12_CLEAR_VALUE depthClear = {};
   depthClear.Format = depthFormat;
   depthClear.DepthStencil.Depth = 1.0f;
@@ -614,7 +615,22 @@ HRESULT DeviceDX12::CreateSizedResources() {
   m_depth.state = D3D12_RESOURCE_STATE_DEPTH_WRITE;
   m_depth.width = width;
   m_depth.height = height;
-  m_device->CreateDepthStencilView(m_depth.resource.Get(), nullptr, m_dsvHeap->GetCPUDescriptorHandleForHeapStart());
+  D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc = {};
+  dsvDesc.Format = depthFormat;
+  dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
+  m_device->CreateDepthStencilView(m_depth.resource.Get(), &dsvDesc, m_dsvHeap->GetCPUDescriptorHandleForHeapStart());
+  if (m_depth.srv == UINT(-1)) {
+    m_depth.srv = AllocateDescriptor(m_freeSrv, m_nextSrv, cpuSrvCapacity);
+    if (m_depth.srv == UINT(-1)) return E_OUTOFMEMORY;
+  }
+  D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
+  srvDesc.Format = DXGI_FORMAT_R32_FLOAT;
+  srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+  srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+  srvDesc.Texture2D.MipLevels = 1;
+  D3D12_CPU_DESCRIPTOR_HANDLE srv = m_cpuSrvHeap->GetCPUDescriptorHandleForHeapStart();
+  srv.ptr += SIZE_T(m_depth.srv) * m_srvSize;
+  m_device->CreateShaderResourceView(m_depth.resource.Get(), &srvDesc, srv);
   return S_OK;
 }
 
@@ -636,7 +652,9 @@ HRESULT DeviceDX12::Resize(UINT targetWidth, UINT targetHeight) {
   }
   ReleaseTexture(m_scene);
   m_frames[m_frame].retired.clear();
+  const UINT depthSrv = m_depth.srv;
   m_depth = GpuResource();
+  m_depth.srv = depthSrv;
   for (GpuResource& buffer : m_backBuffers) {
     buffer = GpuResource();
   }
@@ -849,6 +867,7 @@ void DeviceDX12::BeginRecording() {
   m_tableTextures[0] = m_tableTextures[1] = nullptr;
   m_targetBound = false;
   m_pipeline = nullptr;
+  m_rebind = false;
 
   ID3D12DescriptorHeap* heaps[] = {m_gpuSrvHeap.Get()};
   m_list->SetDescriptorHeaps(1, heaps);
@@ -907,6 +926,7 @@ void DeviceDX12::SetRenderTarget(GpuResource* target) {
 }
 
 void DeviceDX12::BindTarget() {
+  Rebind();
   GpuResource& target = m_target ? *m_target : m_scene;
   Transition(target, D3D12_RESOURCE_STATE_RENDER_TARGET);
   if (m_targetBound) {
@@ -1057,6 +1077,7 @@ void DeviceDX12::DrawRaw(D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void
   if (!pipeline) {
     return;
   }
+  Rebind();
 
   // Descriptors first: running out flushes, which recycles this frame's upload memory.
   if (m_gpuSrvUsed < 2 || m_tableTextures[0] != texture0 || m_tableTextures[1] != texture1) {
@@ -1116,14 +1137,46 @@ void DeviceDX12::RunWorldCallbacks() {
   }
   // The scene is the target: the world was drawn on it, and the interface follows.
   SetRenderTarget(nullptr);
+  RunWorldCallbacksDX12(WorldContext());
+  RebindAfterCallback();
+}
+
+bool DeviceDX12::RunDrawCallbacks(const void* command) {
+  if (!HasDrawCallbacksDX12() || m_target) {
+    return false;
+  }
+  GpuResource* texture = Bound(0);
+  Transition(*texture, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+  D3D12_CPU_DESCRIPTOR_HANDLE textureSrv = m_cpuSrvHeap->GetCPUDescriptorHandleForHeapStart();
+  textureSrv.ptr += SIZE_T(texture->srv) * m_srvSize;
+  const DWORD* rs = state.render;
+  const RendererDX12Draw draw = {command, texture->resource.Get(), textureSrv, m_rebind, rs[D3DRS_ALPHATESTENABLE], rs[D3DRS_ALPHAFUNC], rs[D3DRS_ALPHAREF]};
+  const bool drawn = RunDrawCallbacksDX12(WorldContext(), draw);
+  if (drawn) {
+    RebindAfterCallback();
+  }
+  return drawn;
+}
+
+RendererDX12WorldContext DeviceDX12::WorldContext() {
   Transition(m_scene, D3D12_RESOURCE_STATE_RENDER_TARGET);
   D3D12_CPU_DESCRIPTOR_HANDLE rtv = m_rtvHeap->GetCPUDescriptorHandleForHeapStart();
   rtv.ptr += SIZE_T(m_scene.rtv) * m_rtvSize;
-  const RendererDX12WorldContext context = {m_device.Get(), m_list.Get(), m_scene.resource.Get(), rtv, width, height, colorFormat, m_frame, FrameCount};
-  RunWorldCallbacksDX12(context);
+  D3D12_CPU_DESCRIPTOR_HANDLE depthSrv = m_cpuSrvHeap->GetCPUDescriptorHandleForHeapStart();
+  depthSrv.ptr += SIZE_T(m_depth.srv) * m_srvSize;
+  return {m_device.Get(), m_list.Get(), m_scene.resource.Get(), rtv, width, height, colorFormat, m_frame, FrameCount,
+          m_depth.resource.Get(), m_dsvHeap->GetCPUDescriptorHandleForHeapStart(), depthSrv, &m_depth.state};
+}
 
-  // Callbacks may have bound anything: the next draw binds the device's own heaps, root signature, pipeline, table
-  // and target again.
+void DeviceDX12::RebindAfterCallback() {
+  m_rebind = true;
+}
+
+void DeviceDX12::Rebind() {
+  if (!m_rebind) {
+    return;
+  }
+  m_rebind = false;
   ID3D12DescriptorHeap* heaps[] = {m_gpuSrvHeap.Get()};
   m_list->SetDescriptorHeaps(1, heaps);
   m_list->SetGraphicsRootSignature(m_rootSignature.Get());

@@ -89,6 +89,9 @@ public:
                              const std::uint16_t* indices, UINT indexCount, bool lightmapped);
   // Runs the world-stage callbacks (RendererDX12World.h) on the scene, then binds the device's own state again.
   void RunWorldCallbacks();
+  // Offers a command the game is about to draw to the draw callbacks (RendererDX12World.h): true when one drew it.
+  // Only for the scene with its depth buffer as the target; the device's own state is bound again after a callback.
+  bool RunDrawCallbacks(const void* command);
   // StretchRect onto the scene: no blending, depth, fog or alpha test.
   void Blit(GpuResource& source, const RECT& from, const RECT& to);
 
@@ -157,6 +160,11 @@ private:
   void Submit();
   void WaitForFence(UINT64 value);
   void BindTarget();
+  RendererDX12WorldContext WorldContext();
+  // After a callback recorded its own work: the device's heaps, root signature, pipeline, table and target are bound
+  // again before its next draw or clear (Rebind), not right away, so consecutive draw callbacks keep their state.
+  void RebindAfterCallback();
+  void Rebind();
   GpuResource* Bound(UINT stage);
   void DrawRaw(D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void* vertices, UINT vertexCount, UINT stride, const std::uint16_t* indices,
                std::uint32_t key, const DrawConstants& constants, GpuResource* texture0, GpuResource* texture1);
@@ -192,6 +200,7 @@ private:
   UINT m_gpuSrvUsed = 0;
   GpuResource* m_tableTextures[2] = {};
   bool m_targetBound = false;
+  bool m_rebind = false;        // a callback bound its own state (RebindAfterCallback)
   bool m_uncapped = false;      // Present with sync interval 0
   UINT m_swapChainFlags = 0;    // DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING when uncapped and supported
   ID3D12PipelineState* m_pipeline = nullptr;

@@ -34,10 +34,13 @@ RENDERERDX12_API long RendererDX12_Resize(CRenderSystemBase* renderSystem, unsig
 #include "RendererDX12World.h"
 extern "C" RENDERERDX12_API bool RendererDX12_AddWorldCallback(RendererDX12WorldCallback callback, void* user);
 extern "C" RENDERERDX12_API void RendererDX12_RemoveWorldCallback(RendererDX12WorldCallback callback, void* user);
+extern "C" RENDERERDX12_API bool RendererDX12_AddDrawCallback(RendererDX12DrawCallback callback, void* user);
+extern "C" RENDERERDX12_API void RendererDX12_RemoveDrawCallback(RendererDX12DrawCallback callback, void* user);
 
 #ifdef RENDERERDX12_EXPORTS
 // RendererDX12 internals: RenderSystemDX12 publishes its device, DeviceDX12::Present runs the frame callbacks,
-// CRendererDX12::DrawQueues the world callbacks (DeviceDX12::RunWorldCallbacks).
+// CRendererDX12::DrawQueues the world callbacks (DeviceDX12::RunWorldCallbacks), CRendererDX12::DrawPrimitive the
+// draw callbacks (DeviceDX12::RunDrawCallbacks).
 void SetActiveDeviceDX12(DeviceDX12* device);
 // Present without waiting for the display (sync interval 0, with tearing where DXGI allows it): set before a device
 // is created, when the VSync plugin is loaded with vertical sync off.
@@ -46,6 +49,8 @@ bool UncappedDX12();
 void RunFrameCallbacksDX12(DeviceDX12& device);
 bool HasWorldCallbacksDX12();
 void RunWorldCallbacksDX12(const RendererDX12WorldContext& context);
+bool HasDrawCallbacksDX12();
+bool RunDrawCallbacksDX12(const RendererDX12WorldContext& context, const RendererDX12Draw& draw);
 #endif
 
 // DeviceDX12.h includes this header first for the macro; included here, it completes the API.

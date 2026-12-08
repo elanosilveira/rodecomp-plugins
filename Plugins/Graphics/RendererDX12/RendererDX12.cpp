@@ -169,7 +169,7 @@ void CRendererDX12::Draw(
 }
 
 void CRendererDX12::DrawPrimitive(RenderCommand* primitive) {
-  if (primitive->vertexCount <= 0) {
+  if (primitive->vertexCount <= 0 || this->device->RunDrawCallbacks(primitive)) {
     return;
   }
 
