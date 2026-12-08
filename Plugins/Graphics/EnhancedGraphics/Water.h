@@ -15,9 +15,6 @@ namespace enhanced {
   bool InstallWater(const RoHostApi* host);
   // Called by the shared CRenderer::Submit hook, before the original, for world draws.
   void OnWaterSubmit(CRenderer& renderer, RenderCommand* command, int flags);
-  // This frame has water for the pass, which on DirectX 9 needs the world's readable depth buffer bound while the
-  // renderer draws its queues.
-  bool WaterPending();
 }
 
 #endif

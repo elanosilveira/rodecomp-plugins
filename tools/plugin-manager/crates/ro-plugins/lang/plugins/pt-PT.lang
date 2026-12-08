@@ -493,8 +493,8 @@ EnhancedGraphics.Gray.Always.label=Sempre
 EnhancedGraphics.Gray.Always.description=A vista 3D fica sempre em tons de cinza; a interface mantém suas cores.
 EnhancedGraphics.Gray.WhenDead.label=Ao morrer
 EnhancedGraphics.Gray.WhenDead.description=A vista 3D fica cinza enquanto seu personagem está morto e volta às cores quando é ressuscitado.
+EnhancedGraphics.Shadows.description=O chão (colinas e falésias), edifícios, árvores, personagens e monstros projetam sombras reais a partir do sol do mapa sobre o chão, os edifícios e as personagens: nítidas onde tocam o chão, mais suaves quanto mais longe. Substituem as sombras do próprio jogo: a redonda por baixo das personagens e as pintadas no chão (a partir do próximo mapa carregado). A opção de mostrar sombras do jogo liga-as e desliga-as. O valor é o quão escuras são as sombras; 0 mantém a imagem do jogo.
 EnhancedGraphics.Shadows.label=Sombras
-EnhancedGraphics.Shadows.description=O chão (colinas e falésias), edifícios, árvores, personagens e monstros projetam sombras reais a partir do sol do mapa sobre o chão, os edifícios e as personagens: nítidas onde tocam o chão, mais suaves quanto mais longe. Substituem as sombras do próprio jogo: a redonda por baixo das personagens e as pintadas no chão (a partir do próximo mapa carregado). A opção de mostrar sombras do jogo liga-as e desliga-as. O valor é o quão escuras são as sombras; 0 mantém a imagem do jogo. Apenas DirectX 9.
 EnhancedGraphics.ShadowSoftness.label=Suavidade das sombras
 EnhancedGraphics.ShadowSoftness.description=A rapidez com que o contorno de uma sombra se esbate com a distância do que a projeta: 0 é de contornos duros, 1 é natural.
 EnhancedGraphics.Water.label=Água
@@ -1227,7 +1227,7 @@ SleepDelays.description=Muda os atrasos Sleep(0) e Sleep(1) do cliente: a pausa 
 SleepDelays.InputDelay.label=Atraso de entrada (ms)
 SleepDelays.InputDelay.description=Milissegundos que o cliente dorme onde chama Sleep(0); o jogo usa 0.
 SleepDelays.GameLoopDelay.label=Atraso do ciclo do jogo (ms)
-SleepDelays.GameLoopDelay.description=Milissegundos que o ciclo do jogo dorme em cada fotograma (o seu Sleep(1)); menos é mais reativo mas usa mais CPU.
+SleepDelays.GameLoopDelay.description=Milissegundos que o ciclo do jogo dorme em cada fotograma (o seu Sleep(1)); 0 por predefinição, o jogo usa 1: mais reativo, mas usa mais CPU.
 
 # SystemTweaks
 SystemTweaks.description=Definições do registo em HKEY_CURRENT_USER em vez de HKEY_LOCAL_MACHINE, nenhuma reação a um depurador ligado, arranque sem o argumento do launcher e atalhos a funcionar no Wine.

@@ -1,11 +1,11 @@
 name = "EnhancedGraphics"
 category = "Graphics"
-version = "5.0.0"
+version = "5.1.0"
 description = "Modern rendering for the DirectX 9 and DirectX 12 renderers: colour grading, weather and time-of-day looks, sharpening, light diffusion (bloom), a tilt-shift lens, a grey screen when dead, real-time shadows of the ground, buildings, trees and characters, water with depth, reflections and shore foam, and smoother map and monster animations. The interface is never affected. A balanced look is on by default; type /graphics in the chat to change every setting while playing."
 libs = ["d3d9.lib", "d3d12.lib", "d3dcompiler.lib", "winmm.lib"]
 
 [dependencies]
-RenderLayer = "^0.2.0"
+RenderLayer = "^0.3.0"
 
 [vendor]
 includes = ["ThirdParty/reshade/include"]
@@ -114,7 +114,7 @@ WhenDead = { label = "When dead", description = "The 3D view fades to grey while
 [settings.Shadows]
 type = "float"
 label = "Shadows"
-description = "The ground (hills and cliffs), buildings, trees, characters and monsters cast real shadows from the map's sun onto the ground, the buildings and the characters: sharp where they touch the ground, softer further away. They replace the game's own shadows: the round one under characters, and those painted on the ground (from the next map loaded). The game's Shadow Display setting turns them on and off. The value is how dark the shadows are; 0 keeps the game's picture. DirectX 9 only."
+description = "The ground (hills and cliffs), buildings, trees, characters and monsters cast real shadows from the map's sun onto the ground, the buildings and the characters: sharp where they touch the ground, softer further away. They replace the game's own shadows: the round one under characters, and those painted on the ground (from the next map loaded). The game's Shadow Display setting turns them on and off. The value is how dark the shadows are; 0 keeps the game's picture."
 default = 0.75
 min = 0.0
 max = 1.0

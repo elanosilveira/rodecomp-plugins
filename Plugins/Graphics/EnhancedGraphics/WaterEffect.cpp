@@ -237,8 +237,19 @@ technique Water {
     const resource_view depth = RenderLayer_ReadDepth(frame);
     if (depth == 0) return false;
     if (!draw.continued && !RenderLayer_CopyTarget(frame, g_state.copy)) return Fail(frame.device, "the picture could not be copied");
-    if (draw.bound && draw.texture == g_state.boundTexture && draw.alphaMin == g_state.boundAlpha[0] && draw.alphaMax == g_state.boundAlpha[1])
+    // Still bound from the last quad: only what differs changes. The uniforms differ only with the alpha range (the
+    // two passes of the game's alpha queue), which takes the full bind below.
+    if (draw.bound && draw.alphaMin == g_state.boundAlpha[0] && draw.alphaMax == g_state.boundAlpha[1]) {
+      if (draw.texture != g_state.boundTexture) {
+        resource_view textures[3] = {};
+        if (g_state.water >= 0) textures[g_state.water] = draw.texture;
+        if (g_state.picture >= 0) textures[g_state.picture] = g_state.copyView;
+        if (g_state.depth >= 0) textures[g_state.depth] = depth;
+        RenderLayer_BindTextures(g_state.program, frame, 0, textures);
+        g_state.boundTexture = draw.texture;
+      }
       return RenderLayer_Draw(frame, quad, 4, sizeof(WaterVertex));
+    }
     {
       Set(kTarget, 2.0f / frame.width, 2.0f / frame.height, water.numerator, 0.0f);
       Set(kScreen, 1.0f / frame.width, 1.0f / frame.height, 1.0f / std::max(water.tile, 1.0f), water.seconds);

@@ -5,8 +5,7 @@
 // - DirectX 9 and 12 (RenderLayer): the quad is remembered with its corners in the world. RenderLayer's draw callback
 //   runs for each command the renderer's queues draw: a remembered quad is drawn by the water pass instead
 //   (WaterEffect.h), in the game's own order among the sprites, so a character standing in the water is seen through
-//   it. The pass reads the world's depth buffer: RendererDX12's own; on DirectX 9 the readable one Shadows binds for the
-//   frame (WaterPending).
+//   it. The pass reads the world's depth buffer, which a frame with water asks RenderLayer for (RenderLayer_RequestDepth).
 // - When the pass is unavailable: ripples drift across the game's water (its texture coordinates and colour move with
 //   two waves). DirectX 7 keeps the game's water.
 #include "Water.h"
@@ -229,6 +228,7 @@ namespace enhanced {
       Corners corners;
       for (int i = 0; i < 4; ++i) std::copy_n(g_cell->cell->corners[i], 3, corners.world[i]);
       g_quads[command] = corners;
+      RenderLayer_RequestDepth();
       return;
     }
     const float strength = Strength();
@@ -248,10 +248,6 @@ namespace enhanced {
       const auto green = static_cast<unsigned>(((color >> 8) & 255) * (1.0f - 0.12f * trough));
       v.diffuse = (color & 0xFF0000FFu) | (red << 16) | (green << 8);
     }
-  }
-
-  bool WaterPending() {
-    return !g_quads.empty() && g_renderer && g_quadFrame == g_renderer->frame;
   }
 
   bool InstallWater(const RoHostApi* host) {

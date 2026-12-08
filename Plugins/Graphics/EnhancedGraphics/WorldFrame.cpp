@@ -6,6 +6,8 @@
 #include "Settings.h"
 #include "Shadows.h"
 
+#include "RenderLayerApi.h"
+
 #include "RoPlugin.h"
 
 #include "Contents/Camera/Camera.h"
@@ -41,13 +43,15 @@ namespace enhanced {
           MeasureFrame(*this);
           if (backend == kBackendDX12) RegisterDX12Once();
         }
-        // The shadow passes are Direct3D 9: the DirectX 12 renderer keeps the game's shadows.
-        const bool shadows = g_inWorld && backend == RENDER_BACKEND_DX9;
+        // The shadows draw through RenderLayer, on both.
+        const bool shadows = g_inWorld && RenderLayer_Active();
         if (shadows) BeginShadowFrame();
         (this->*g_render)();
         if (shadows) FinishShadowFrame(*this);
         if (g_inWorld) DrawPrecipitation(*this);
         g_frame.pending = post;
+        // The tilt-shift reads the world's depth in the Direct3D 9 post-processing pass.
+        if (post && g_settings.tiltShift > 0.0f) RenderLayer_RequestDepth();
         g_inWorld = false;
       }
     };
@@ -58,7 +62,7 @@ namespace enhanced {
   }
 
   bool ShadowBackend() {
-    return Backend() == RENDER_BACKEND_DX9;
+    return RenderLayer_Active();
   }
 
   bool InstallWorldFrame(const RoHostApi* host) {

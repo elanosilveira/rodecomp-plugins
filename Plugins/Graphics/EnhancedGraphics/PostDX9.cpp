@@ -9,7 +9,8 @@
 #include "PassConstants.h"
 #include "Settings.h"
 #include "Shaders.h"
-#include "ShadowsDX9.h"
+
+#include "RenderLayerApi.h"
 
 #include "RoPlugin.h"
 
@@ -284,7 +285,9 @@ namespace enhanced {
         SUCCEEDED(device->SetTexture(2, g_state.luts[0])) && SUCCEEDED(device->SetTexture(3, g_state.luts[1]))) {
       FillFinalConstants(constants, desc.Width, desc.Height);
       // The tilt-shift reads the world's depth buffer when this frame was drawn into the readable one.
-      IDirect3DTexture9* sceneDepth = g_settings.tiltShift > 0.0f ? SceneDepthTextureDX9(device) : nullptr;
+      // On Direct3D 9 a shader resource view is the texture (bit 0: sRGB).
+      IDirect3DBaseTexture9* sceneDepth =
+        g_settings.tiltShift > 0.0f ? reinterpret_cast<IDirect3DBaseTexture9*>(RenderLayer_WorldDepth().handle & ~1ull) : nullptr;
       if (sceneDepth && SUCCEEDED(device->SetTexture(4, sceneDepth))) {
         constants.k[8][3] = g_frame.depthDecode[0];
         constants.k[9][3] = g_frame.depthDecode[1];

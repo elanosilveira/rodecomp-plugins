@@ -494,7 +494,7 @@ EnhancedGraphics.Gray.Always.description=The 3D view is always in shades of grey
 EnhancedGraphics.Gray.WhenDead.label=When dead
 EnhancedGraphics.Gray.WhenDead.description=The 3D view fades to grey while your character is dead, and back to colour when revived.
 EnhancedGraphics.Shadows.label=Shadows
-EnhancedGraphics.Shadows.description=The ground (hills and cliffs), buildings, trees, characters and monsters cast real shadows from the map's sun onto the ground, the buildings and the characters: sharp where they touch the ground, softer further away. They replace the game's own shadows: the round one under characters, and those painted on the ground (from the next map loaded). The game's Shadow Display setting turns them on and off. The value is how dark the shadows are; 0 keeps the game's picture. DirectX 9 only.
+EnhancedGraphics.Shadows.description=The ground (hills and cliffs), buildings, trees, characters and monsters cast real shadows from the map's sun onto the ground, the buildings and the characters: sharp where they touch the ground, softer further away. They replace the game's own shadows: the round one under characters, and those painted on the ground (from the next map loaded). The game's Shadow Display setting turns them on and off. The value is how dark the shadows are; 0 keeps the game's picture.
 EnhancedGraphics.ShadowSoftness.label=Shadow softness
 EnhancedGraphics.ShadowSoftness.description=How quickly the edge of a shadow blurs with distance from what casts it: 0 is hard-edged, 1 is natural.
 EnhancedGraphics.Water.label=Water
@@ -1227,7 +1227,7 @@ SleepDelays.description=Changes the client's Sleep(0) and Sleep(1) delays: the y
 SleepDelays.InputDelay.label=Input delay (ms)
 SleepDelays.InputDelay.description=Milliseconds the client sleeps where it calls Sleep(0); the game uses 0.
 SleepDelays.GameLoopDelay.label=Game loop delay (ms)
-SleepDelays.GameLoopDelay.description=Milliseconds the game loop sleeps each frame (its Sleep(1)); lower is more responsive but uses more CPU.
+SleepDelays.GameLoopDelay.description=Milliseconds the game loop sleeps each frame (its Sleep(1)); 0 by default, the game uses 1: more responsive, but uses more CPU.
 
 # SystemTweaks
 SystemTweaks.description=Registry settings under HKEY_CURRENT_USER instead of HKEY_LOCAL_MACHINE, no reaction to an attached debugger, starting without the launcher's argument, and working hotkeys under Wine.

@@ -1,10 +1,10 @@
-// Real-time shadows on the DirectX 9 renderer: the map's ground and models and this frame's character and monster
-// sprites are drawn from the map's sun into a depth map, and the world's pixels the sun does not reach are darkened,
-// sprites included (ShadowsDX9.h).
+// Real-time shadows on every renderer RenderLayer draws on (DirectX 9 and 12): the map's ground and models and this
+// frame's character and monster sprites are drawn from the map's sun into a depth map, and the world's pixels the sun
+// does not reach are darkened, sprites included (ShadowEffect.h).
 // This file is the game side: it gathers the casters and runs the passes at the right point of the game's frame.
 // Settings: shadows (how dark, 0 keeps the game's picture) and shadowSoftness. The game's Shadow Display setting turns
 // them on and off. The game's own shadows are not drawn with them: the round one under actors, and those painted on
-// the ground of a map loaded while they are in use. Other renderers keep the game's.
+// the ground of a map loaded while they are in use. DirectX 7 keeps the game's.
 #ifndef RAGEXE_PLUGIN_ENHANCEDGRAPHICS_SHADOWS_H
 #define RAGEXE_PLUGIN_ENHANCEDGRAPHICS_SHADOWS_H
 
@@ -14,12 +14,11 @@ class CView;
 struct RenderCommand;
 
 namespace enhanced {
-  // Hooks CRenderObject::DrawQuad (which sprite is being drawn) and DrawShadow (the game's round shadow),
-  // CGndRes::Lightmap (the painted ground shadows), CRendererDX9::DrawQueues (the frame's depth buffer),
-  // CRendererDX9::DrawAuxiliaryQueue (the shadow passes, once the ground and the models are drawn) and
-  // CRendererDX9::DrawAlphaQueues (the shadows on the sprites, once drawn).
+  // Hooks CRenderObject::DrawQuad (which sprite is being drawn) and DrawShadow (the game's round shadow) and
+  // CGndRes::Lightmap (the painted ground shadows); registers with RenderLayer's stages (the shadow passes once the
+  // ground and the models are drawn, the shadows on the sprites once they are).
   bool InstallShadows(const RoHostApi* host);
-  // From CView::Render on DirectX 9, before the world is submitted: starts gathering this frame's sprites.
+  // From CView::Render on DirectX 9 or 12, before the world is submitted: starts gathering this frame's sprites.
   void BeginShadowFrame();
   // After the world is submitted: adds the ground and the map models published since, and readies the frame's
   // casters and camera.

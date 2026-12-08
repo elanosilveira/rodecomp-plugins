@@ -5,7 +5,6 @@
 
 #include "Post.h"
 #include "PostDX9.h"
-#include "ShadowsDX9.h"
 
 #include "FrameState.h"
 #include "Settings.h"
@@ -33,7 +32,6 @@ namespace enhanced {
     struct DeviceOwnerHook : DeviceOwnerDX9 {
       HRESULT CloseDetour() {
         ReleasePostDX9();
-        ReleaseShadowsDX9();
         return (this->*g_close)();
       }
     };

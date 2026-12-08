@@ -1,4 +1,4 @@
-// The game side of the shadows (Shadows.h, ShadowsDX9.h).
+// The game side of the shadows (Shadows.h, ShadowEffect.h).
 //
 // Casters:
 // - The map's ground, once per map: every cell's top and cliff walls, so hills and cliffs cast.
@@ -9,12 +9,11 @@
 //   card on the actor's ground point. The card is turned to face the sun, so the shadow keeps the sprite's full
 //   outline whatever the camera's angle (a card facing the camera would cast a line when the sun is beside it).
 //
-// The frame, in CRendererDX9::DrawQueues (hooked): the world is drawn into a depth buffer that can be read as a
-// texture. CRendererDX9::DrawAuxiliaryQueue (hooked) is called by DrawQueues once the opaque models and the ground
-// are drawn and before the sprites, water and effects: the shadows are applied there, so they fall on the ground and
-// the buildings. The sprites are drawn after that: CRendererDX9::DrawAlphaQueues (hooked) is called by DrawQueues
-// once they all are, and the same quads are drawn again there to darken those the ground or a model shades (a
-// sprite's own card, and other sprites', do not shade it).
+// The frame, through RenderLayer on DirectX 9 and 12: a frame with casters asks for a readable depth buffer
+// (RenderLayer_RequestDepth). RenderLayer's opaque stage runs once the opaque models and the ground are drawn and
+// before the sprites, water and effects: the shadows are applied there, so they fall on the ground and the buildings.
+// The sprites are drawn after that: its alpha stage runs once they all are, and the same quads are drawn again there
+// to darken those the ground or a model shades (a sprite's own card, and other sprites', do not shade it).
 //
 // The game's Shadow Display setting (TT_LIGHTMAP_ON_OFF) turns these shadows on and off along with the ground's
 // lightmap, which it switches in the game. The setting itself is never faked: the ground is built and drawn with it,
@@ -23,16 +22,15 @@
 // - the shadows painted on the ground, when the map loads: CGndRes::Lightmap (hooked) decodes each 8x8 lightmap tile
 //   for GroundLightmapSet::Build; its first 64 bytes are the shadow mask (255 lit, 0 shadowed), which is cleared. The
 //   tile's coloured lighting is untouched. Decided per map load: a map loaded without these shadows keeps its own.
-#include <d3d9.h>
-
 #include "Shadows.h"
 
 #include "FrameState.h"
 #include "ModelTriangles.h"
 #include "Settings.h"
-#include "ShadowsDX9.h"
-#include "Water.h"
+#include "ShadowEffect.h"
 #include "WorldFrame.h"
+
+#include "RenderLayerApi.h"
 
 #include "RoPlugin.h"
 
@@ -42,8 +40,6 @@
 #include "Contents/Ground/GroundGeometry.h"
 #include "Contents/World/World.h"
 #include "Contents/World/WorldModelLoading.h"
-#include "Render/DX9/RendererDX9.h"
-#include "Render/DX9/TextureDX9.h"
 #include "Render/Primitives/RenderPrimitive.h"
 #include "Render/Primitives/RenderQueues.h"
 #include "Render/Primitives/SpriteQuad.h"
@@ -60,7 +56,7 @@ namespace enhanced {
     constexpr std::size_t kMaxFixedVertices = 3000000;  // 60 MB of casters: more than any shipped map
 
     struct Card {
-      IDirect3DTexture9* texture;
+      const CTexture* texture;
       float pivot[3];  // the actor's position: the point its sprite stands on
       struct {
         float x, y, z, rhw, u, v;
@@ -84,7 +80,7 @@ namespace enhanced {
       ShadowView view{};
       bool gathering = false;  // between BeginShadowFrame and FinishShadowFrame, with the shadows turned on
       bool ready = false;      // casters and view are this frame's, not drawn yet
-      bool drawing = false;    // inside DrawQueues, with the readable depth buffer bound
+      bool drawn = false;      // the opaque stage drew them this frame: the alpha stage shades the sprites
       bool unavailable = false;  // the device refused the last frame's shadows: the game's own are kept
     } g_state;
 
@@ -94,14 +90,7 @@ namespace enhanced {
 
     void (CRenderObject::*g_objectShadow)(int, float);
     void (CRenderObject::*g_drawQuad)(const SpriteQuad&, const std::uint32_t*, int, float, float, int);
-    void (CRendererDX9::*g_drawQueues)();
-    void (CRendererDX9::*g_drawAuxiliaryQueue)();
-    void (CRendererDX9::*g_drawAlphaQueues)();
     decltype(&CGndRes::Lightmap) g_lightmap;
-
-    IDirect3DTexture9* Native(CTexture* texture) {
-      return texture ? static_cast<CTextureDX9*>(texture)->NativeTexture() : nullptr;
-    }
 
     void AddModel(C3dActor& model) {
       State& s = g_state;
@@ -115,7 +104,7 @@ namespace enhanced {
         }
         // The face's own texture coordinates (C3dNode::Draw reads them from faceState); without them it is solid.
         const bool textured = static_cast<std::size_t>(index) < node.faceState.size() && !node.textures.empty();
-        IDirect3DTexture9* texture = textured ? Native(node.textures[node.mesh->faces[index].texture % node.textures.size()]) : nullptr;
+        const CTexture* texture = textured ? node.textures[node.mesh->faces[index].texture % node.textures.size()] : nullptr;
         static constexpr float none[3][2] = {};
         const float (*uv)[2] = texture ? node.faceState[index].uv : none;
         const unsigned first = static_cast<unsigned>(out.size());
@@ -308,31 +297,22 @@ namespace enhanced {
       }
     };
 
-    struct RendererHook : CRendererDX9 {
-      void DrawQueuesDetour() {
-        State& s = g_state;
-        // The readable depth buffer serves the shadows, the water pass (run from the queues the original draws) and
-        // the tilt-shift, which reads it in the post-processing pass (run inside the original, before the interface).
-        const bool wanted = s.ready || WaterPending() || (g_settings.tiltShift > 0.0f && g_frame.pending);
-        const bool bound = wanted && BeginSceneDepthDX9(this->nativeDevice);
-        s.drawing = bound && s.ready;
-        if (s.ready) s.unavailable = !bound;
+    void Stage(const RenderLayerFrame& frame, RenderLayerStage stage, void*) {
+      State& s = g_state;
+      if (stage == RenderLayerStage_Opaque) {
+        s.drawn = s.ready && DrawShadows(frame, s.view, s.casters);
+        if (s.ready) s.unavailable = !s.drawn;
         s.ready = false;
-        (this->*g_drawQueues)();
-        s.drawing = false;
-        if (bound) EndSceneDepthDX9(this->nativeDevice);
+      } else if (s.drawn) {
+        s.drawn = false;
+        DrawSpriteShadows(frame, s.view, s.casters);
       }
+    }
 
-      void DrawAuxiliaryQueueDetour() {
-        (this->*g_drawAuxiliaryQueue)();
-        if (g_state.drawing) DrawShadowsDX9(this->nativeDevice, g_state.view, g_state.casters);
-      }
-
-      void DrawAlphaQueuesDetour() {
-        (this->*g_drawAlphaQueues)();
-        if (g_state.drawing) DrawSpriteShadowsDX9(this->nativeDevice, g_state.view, g_state.casters);
-      }
-    };
+    void Release(reshade::api::device* device, void*) {
+      ReleaseShadowEffect(device);
+      g_state.unavailable = false;
+    }
 
     struct GroundResourceHook : CGndRes {
       void LightmapDetour(int index, unsigned char* decoded) const {
@@ -358,7 +338,7 @@ namespace enhanced {
     const CRenderObject* caster = g_caster;
     if (!caster || command->vertexCount != 4 || !command->texture || (flags & RSF_NO_DEPTH)) return;
     Card card;
-    card.texture = Native(command->texture);
+    card.texture = command->texture;
     card.pivot[0] = caster->render.position.x;
     card.pivot[1] = caster->render.position.y;
     card.pivot[2] = caster->render.position.z;
@@ -438,6 +418,7 @@ namespace enhanced {
     }
     BuildCards(ground);
     s.ready = true;
+    RenderLayer_RequestDepth();
   }
 
   void ForgetShadowWorld() {
@@ -449,8 +430,6 @@ namespace enhanced {
     return ro::Hook(host, &CGndRes::Lightmap, &GroundResourceHook::LightmapDetour, g_lightmap, kName) &&
            ro::Hook(host, &CRenderObject::DrawQuad, &RenderObjectHook::DrawQuadDetour, g_drawQuad, kName) &&
            ro::Hook(host, &CRenderObject::DrawShadow, &RenderObjectHook::DrawShadowDetour, g_objectShadow, kName) &&
-           ro::Hook(host, &CRendererDX9::DrawQueues, &RendererHook::DrawQueuesDetour, g_drawQueues, kName) &&
-           ro::Hook(host, &CRendererDX9::DrawAuxiliaryQueue, &RendererHook::DrawAuxiliaryQueueDetour, g_drawAuxiliaryQueue, kName) &&
-           ro::Hook(host, &CRendererDX9::DrawAlphaQueues, &RendererHook::DrawAlphaQueuesDetour, g_drawAlphaQueues, kName);
+           RenderLayer_AddStageCallback(&Stage, nullptr) && RenderLayer_AddReleaseCallback(&Release, nullptr);
   }
 }
