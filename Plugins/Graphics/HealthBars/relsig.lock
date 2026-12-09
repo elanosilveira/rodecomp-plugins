@@ -5,7 +5,7 @@
 ?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z 35ee0a619b24f231
 ?SendMsg@CGameMode@@UAEHHHHHH@Z 59270094e2d93d75
 ?SetSize@UIWindow@@QAEXHH@Z 70127c9b5401140a
-?UpdateBalloons@CGameMode@@QAEXXZ 40e700f3eb2714ec
+?UpdateBalloons@CGameMode@@QAEXXZ 1b6066a9899d0cb5
 # source 4307dc2f266f589f
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CGameActor@@AEXPAVCGameObject@@_J111111@Z@ro@@YAPAXP8CGameActor@@AEXPAVCGameObject@@_J111111@Z@Z 93e56a5b52f24625

@@ -15,13 +15,12 @@
 //   ExitForProtectionCheck, a strstr with the decrypted text). The strstr detour answers "not found" for that needle.
 //   (NEMO's RemoveWindowsVersionCheck, IgnoreAccountArgument and AlwaysLoadClientPlugins target code this client no
 //   longer has: no version gate, "/account:" is decrypted but never searched, no client-plugin loader.)
-// - ShortcutsInWine: UIWindowMgr::ProcessShortcutKey refuses every hotkey while g_session.m_options.Get(5) > 0, which
-//   CGameMode::InitializeState sets after sending CZ_NOTIFY_ACTORINIT and ReceiveDeferredReset / CConnection::Close
-//   clear. Under Wine it can stay set and no hotkey works (WARP AllowShortcutsInWine NOPs that jg). The detour runs the
-//   call with option 5 at 0 and puts its value back, so nothing else that reads it sees a change.
+// - ShortcutsInWine: UIWindowMgr::ProcessShortcutKey refuses hotkeys while modal frame option 5 is positive.
+//   The detour temporarily clears that gate for the call (WARP AllowShortcutsInWine skips the check), leaving the
+//   separate session options alone and preserving any update the original makes to the modal frame option.
 #include "RoPlugin.h"
 
-#include "Client/Session/Session.h"
+#include "Contents/InstantVar.h"
 #include "UI/Window/UIWindowMgr.h"
 
 #include <windows.h>
@@ -31,6 +30,8 @@
 #include <map>
 
 #include <intrin.h>
+
+extern CInstantVar g_modalFrameOptions;
 
 namespace {
   constexpr const char* kName = "SystemTweaks";
@@ -109,13 +110,12 @@ namespace {
 
   struct WindowMgrHook : UIWindowMgr {
     bool ProcessShortcutKeyDetour(int action) {
-      std::map<int, std::int64_t>& options = g_session.m_options.Values();
+      std::map<int, std::int64_t>& options = g_modalFrameOptions.Values();
       const auto found = options.find(5);
-      if (found == options.end() || found->second <= 0) {
+      if (found == options.end() || static_cast<int>(found->second) <= 0) {
         return (this->*g_processShortcutKey)(action);
       }
-      // ProcessShortcutKey only tests Get(5) > 0; a negative value passes that test as 0 does. The value the game had
-      // goes back afterwards unless the call wrote option 5 itself (CConnection::Close, a deferred reset).
+      // Give the original a negative value that passes its gate, and only restore it if the marker is unchanged.
       constexpr std::int64_t kMarker = -0x5EC0DE;
       const std::int64_t saved = found->second;
       found->second = kMarker;

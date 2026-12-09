@@ -170,7 +170,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 84807b59f1b9824f
+@ _RoPlugin_Init 269be121290bf24b
 @ _RtlSecureZeroMemory 6e3beda188c0c49e
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CGameMode@@AEXPBE@ZP8GameModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXPBE@ZP8GameModeHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z bf1e15ab2fb76d08
@@ -181,7 +181,7 @@
 @ static:?EnsureWindowDetour@WindowMgrHook@?A@@QAEPAVUIWindow@@H@Z 720a8c8fd8fe9db5
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?PaintDetour@CashShopHook@?A@@QAEXXZ 64ddf17c4afaadf2
-@ static:?ReceivePendingItem1718ListDetour@GameModeHook@?A@@QAEXPBE@Z 515dcc5112fa4270
+@ static:?ReceivePendingItem1718ListDetour@GameModeHook@?A@@QAEXPBE@Z 8abe36f176d80de4
 @ static:?ReceiveTypedItemListDetour@GameModeHook@?A@@QAEXPBE@Z 803f3e69fb01195f
 @ static:?SendMsgDetour@CartHook@?A@@QAEHPAVUIWindow@@HHHHH@Z df192093dc7a4b74
 @ static:__ehhandler$??$?0ABUITEM_INFO@@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@1@ABUITEM_INFO@@@Z cc3608d9a0f3ae83

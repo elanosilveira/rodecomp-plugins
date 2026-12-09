@@ -6,10 +6,10 @@
 //   way and is handled the same way. CGameMode::SendNpcInputText copies the text into a 0x16A-byte buffer, hence the
 //   361 cap (NEMO ExtendNpcTextEditBox).
 // - NpcDialog: CGameMode::ProcessIncomingPackets copies ZC_SAY_DIALOG / ZC_SAY_DIALOG2 text into a 0x803-byte stack
-//   buffer, inlined in its packet switch. CConnection::ReadPacket(output, bytes), which only that loop calls,
-//   runs; for a say-dialog packet whose text does not fit the game's buffer (and fits NpcDialog) the detour does that
-//   case itself with a NpcDialog-sized buffer and rewrites the packet id to ZC_PING_LIVE, which the switch ignores.
-//   Text longer than NpcDialog is cut to it.
+//   buffer, inlined in its packet switch. The CConnection::ReadPacket detour only handles reads with a byte-count
+//   output (the game-mode loop; login passes null). For a say-dialog packet whose text does not fit the game's
+//   buffer, the detour handles the case with a NpcDialog-sized buffer and rewrites the ID to ZC_PING_LIVE, which
+//   the switch ignores. Text longer than NpcDialog is cut to it.
 #include "RoPlugin.h"
 
 #include "Client/Mode/CGameMode.h"
@@ -143,7 +143,7 @@ namespace {
   struct ConnectionHook : CConnection {
     bool ReadPacketDetour(void* output, unsigned short* bytes) {
       const bool received = (this->*g_readPacket)(output, bytes);
-      if (received) {
+      if (received && bytes != nullptr) {
         ShowLongDialog(static_cast<unsigned char*>(output));
       }
       return received;

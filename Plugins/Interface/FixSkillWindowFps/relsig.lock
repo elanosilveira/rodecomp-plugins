@@ -42,7 +42,7 @@
 ?OnRBtnUp@UINewSkillListWnd@@UAEXHH@Z 773d1b804a8ce6a1
 ?OnWheel@UIEquipWnd@@UAEXH@Z 7ff66f4d3c39b87e
 ?OnWheel@UINewSkillListWnd@@UAEXH@Z f4fc94cfd534db58
-?Paint@UIEquipWnd@@UAEXXZ 57b543fa836929bd
+?Paint@UIEquipWnd@@UAEXXZ 045ed9eb5c60c000
 ?Paint@UINewSkillListWnd@@UAEXXZ def083e0b23d4769
 ?ProcessMouse@UIWindowMgr@@QAEHXZ d76ee51c5412c13a
 ?RefreshLook@UIEquipWnd@@QAEXXZ 5fc9870252986b80

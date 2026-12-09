@@ -1,7 +1,6 @@
 // Developer tools, each off unless its setting is on (NEMO AddCrashCommand, AddMakeWindow, EnablePingLog,
-// LogResources, ShowPacketErrors, ShowFps). The two chat commands are read in CSession::GetTalkType, which turns an
-// unknown "/..." line into TT_UNKNOWN; CGameMode::ExecuteTalkType's TT_UNKNOWN case prints "invalid command", so the
-// detour runs the command there instead:
+// LogResources, ShowPacketErrors, ShowFps). CSession::GetTalkType tags the two local commands and passes the
+// arguments to CGameMode::ExecuteTalkType. Unknown commands don't update the game's stored chat input.
 // - CrashCommand: "/crash" raises an access violation, to test the game's crash dialog (CUnhandledExceptionHandler,
 //   which this client always installs: NEMO RestoreExceptionHandler has nothing to restore here).
 // - MakeWindowCommand: "/makewindow <id>" calls UIWindowMgr::EnsureWindow(id), to open any window by its WID_ number.
@@ -18,7 +17,6 @@
 #include "Client/Session/Session.h"
 #include "Network/Packets/PacketLengths.h"
 #include "Resource/ResourceMgr.h"
-#include "UI/GameSettings/TalkType.h"
 #include "UI/Window/UIEnums.h"
 #include "UI/Window/UIWindowMgr.h"
 
@@ -34,6 +32,9 @@
 namespace {
   constexpr const char* kName = "DebugTools";
   constexpr std::uint32_t kInfoColor = 0x00FFFF;
+  constexpr int kCrashTalkType = -2;
+  constexpr int kMakeWindowTalkType = -3;
+  constexpr char kMakeWindowCommand[] = "/makewindow ";
 
   bool g_crashCommand;
   bool g_makeWindowCommand;
@@ -49,40 +50,52 @@ namespace {
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(text), kInfoColor, 0, 0, 0);
   }
 
-  // Runs the line when it is one of the enabled commands; false leaves it to the game.
-  bool RunCommand(const char* line) {
-    if (line == nullptr) {
-      return false;
+  void OpenWindow(const char* argument) {
+    char* end = nullptr;
+    const long id = std::strtol(argument, &end, 10);
+    char text[96];
+    if (end == argument) {
+      std::snprintf(text, sizeof(text), "/makewindow <window id>");
+    } else {
+      UIWindow* window = g_windowMgr.EnsureWindow(static_cast<int>(id));
+      std::snprintf(text, sizeof(text), window != nullptr ? "window %ld created" : "window %ld: none", id);
     }
-    if (g_crashCommand && std::strcmp(line, "/crash") == 0) {
-      *static_cast<volatile int*>(nullptr) = 0;
-      return true;
-    }
-    if (g_makeWindowCommand && std::strncmp(line, "/makewindow ", 12) == 0) {
-      char* end = nullptr;
-      const long id = std::strtol(line + 12, &end, 10);
-      char text[96];
-      if (end == line + 12) {
-        std::snprintf(text, sizeof(text), "/makewindow <window id>");
-      } else {
-        UIWindow* window = g_windowMgr.EnsureWindow(static_cast<int>(id));
-        std::snprintf(text, sizeof(text), window != nullptr ? "window %ld created" : "window %ld: none", id);
-      }
-      Chat(text);
-      return true;
-    }
-    return false;
+    Chat(text);
   }
 
+  int (CSession::*g_getTalkType)(const char*, int*, std::string*);
   void (CGameMode::*g_executeTalkType)(int, std::string*);
   void (CGameMode::*g_update)();
   void (CLoginMode::*g_loginInitialize)(const char*);
   CRes* (ResourceMgr::*g_load)(const char*);
   PacketLengthResult (PacketLengths::*g_lookup)(int) const;
 
+  struct SessionHook : CSession {
+    int GetTalkTypeDetour(const char* text, int* talkType, std::string* parts) {
+      if (text != nullptr) {
+        if (g_crashCommand && std::strcmp(text, "/crash") == 0) {
+          *talkType = kCrashTalkType;
+          return -1;
+        }
+        constexpr std::size_t commandLength = sizeof(kMakeWindowCommand) - 1;
+        if (g_makeWindowCommand && std::strncmp(text, kMakeWindowCommand, commandLength) == 0) {
+          *talkType = kMakeWindowTalkType;
+          parts[0] = text + commandLength;
+          return -1;
+        }
+      }
+      return (this->*g_getTalkType)(text, talkType, parts);
+    }
+  };
+
   struct GameModeHook : CGameMode {
     void ExecuteTalkTypeDetour(int talkType, std::string* arguments) {
-      if (talkType == TT_UNKNOWN && RunCommand(g_windowMgr.ChatInputText())) {
+      switch (talkType) {
+      case kCrashTalkType:
+        *static_cast<volatile int*>(nullptr) = 0;
+        return;
+      case kMakeWindowTalkType:
+        OpenWindow(arguments[0].c_str());
         return;
       }
       (this->*g_executeTalkType)(talkType, arguments);
@@ -156,7 +169,9 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
       host->Log("%s: cannot open resources.log, the resource log is off", kName);
     }
   }
-  return (!commands || ro::Hook(host, &CGameMode::ExecuteTalkType, &GameModeHook::ExecuteTalkTypeDetour, g_executeTalkType, kName)) &&
+  return (!commands ||
+          (ro::Hook(host, &CSession::GetTalkType, &SessionHook::GetTalkTypeDetour, g_getTalkType, kName) &&
+           ro::Hook(host, &CGameMode::ExecuteTalkType, &GameModeHook::ExecuteTalkTypeDetour, g_executeTalkType, kName))) &&
          (!g_fps || ro::HookVirtual<&CGameMode::Update>(host, &GameModeHook::UpdateDetour, g_update, kName)) &&
          (!g_pingLog || ro::HookVirtual<&CLoginMode::Initialize>(host, &LoginModeHook::InitializeDetour, g_loginInitialize, kName)) &&
          (g_resourceLog == nullptr ||
