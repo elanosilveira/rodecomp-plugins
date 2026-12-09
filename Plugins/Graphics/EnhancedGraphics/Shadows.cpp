@@ -340,9 +340,9 @@ namespace enhanced {
     if (!caster || command->vertexCount != 4 || !command->texture || (flags & RSF_NO_DEPTH)) return;
     Card card;
     card.texture = command->texture;
-    card.pivot[0] = caster->render.position.x;
-    card.pivot[1] = caster->render.position.y;
-    card.pivot[2] = caster->render.position.z;
+    card.pivot[0] = caster->placement.position.x;
+    card.pivot[1] = caster->placement.position.y;
+    card.pivot[2] = caster->placement.position.z;
     for (int i = 0; i < 4; ++i) {
       const RenderVertex& v = command->vertices[i];
       card.corner[i] = {v.x, v.y, v.z, v.rhw, v.u, v.v};

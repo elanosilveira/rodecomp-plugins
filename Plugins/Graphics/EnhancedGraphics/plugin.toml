@@ -1,11 +1,11 @@
 name = "EnhancedGraphics"
 category = "Graphics"
-version = "5.1.1"
+version = "5.2.0"
 description = "Modern rendering for the DirectX 9 and DirectX 12 renderers: colour grading, weather and time-of-day looks, sharpening, light diffusion (bloom), a tilt-shift lens, a grey screen when dead, real-time shadows of the ground, buildings, trees and characters, water with depth, reflections and shore foam, and smoother map and monster animations. The interface is never affected. A balanced look is on by default; type /graphics in the chat to change every setting while playing."
-libs = ["d3d9.lib", "d3d12.lib", "d3dcompiler.lib", "winmm.lib"]
+libs = ["d3d9.lib", "winmm.lib"]
 
 [dependencies]
-RenderLayer = "^0.3.0"
+RenderLayer = "^0.4.0"
 
 [vendor]
 includes = ["ThirdParty/reshade/include"]
@@ -40,7 +40,7 @@ step = 0.05
 [settings.TiltShift]
 type = "float"
 label = "Tilt-shift"
-description = "A lens focused on the row of ground your character stands in: what is further up or down the map goes out of focus, so the world looks like a miniature. Trees and buildings beside you stay sharp from foot to top. 0 is off. DirectX 12 places everything by the ground under it."
+description = "A lens focused on the row of ground your character stands in: what is further up or down the map goes out of focus, so the world looks like a miniature. Trees and buildings beside you stay sharp from foot to top. 0 is off."
 default = 0.0
 min = 0.0
 max = 1.0

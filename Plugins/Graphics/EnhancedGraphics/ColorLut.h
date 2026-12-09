@@ -9,7 +9,7 @@ namespace enhanced {
   constexpr unsigned LutSize = 32;
 
   enum class Lut { Weather, Grade };
-  // Fills LutSize^3 A8R8G8B8 texels (bytes B, G, R, A) for the current settings.
+  // Fills LutSize^3 RGBA8 texels (bytes R, G, B, A) for the current settings.
   void BuildLut(Lut which, std::uint32_t* texels);
 }
 

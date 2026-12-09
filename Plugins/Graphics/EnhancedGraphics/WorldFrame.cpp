@@ -1,7 +1,6 @@
 #include "WorldFrame.h"
 
 #include "FrameState.h"
-#include "Post.h"
 #include "Precipitation.h"
 #include "Settings.h"
 #include "Shadows.h"
@@ -20,17 +19,9 @@ namespace enhanced {
     RenderSystemHolder* (*g_holder)();
     void (CView::*g_render)();
     bool g_inWorld;
-    bool g_dx12Tried;
 
     int Backend() {
       return g_holder()->Backend();
-    }
-
-    // RendererDX12 may load after this plugin: its world callback is registered on the first DirectX 12 world frame.
-    void RegisterDX12Once() {
-      if (g_dx12Tried) return;
-      g_dx12Tried = true;
-      g_host->Log("%s: %s", kName, InstallPostDX12() ? "post-processing registered with RendererDX12" : "post-processing on DirectX 12 needs RendererDX12 1.3.0 or later");
     }
 
     struct ViewHook : CView {
@@ -39,10 +30,7 @@ namespace enhanced {
         g_inWorld = backend == RENDER_BACKEND_DX9 || backend == kBackendDX12;
         // Read each frame: the panel turns effects on and off while the game runs.
         const bool post = g_inWorld && g_settings.PostProcessing();
-        if (post) {
-          MeasureFrame(*this);
-          if (backend == kBackendDX12) RegisterDX12Once();
-        }
+        if (post) MeasureFrame(*this);
         // The shadows draw through RenderLayer, on both.
         const bool shadows = g_inWorld && RenderLayer_Active();
         if (shadows) BeginShadowFrame();
@@ -50,7 +38,7 @@ namespace enhanced {
         if (shadows) FinishShadowFrame(*this);
         if (g_inWorld) DrawPrecipitation(*this);
         g_frame.pending = post;
-        // The tilt-shift reads the world's depth in the Direct3D 9 post-processing pass.
+        // The tilt-shift reads the world's depth in the post-processing pass (PostEffect).
         if (post && g_settings.tiltShift > 0.0f) RenderLayer_RequestDepth();
         g_inWorld = false;
       }

@@ -133,7 +133,7 @@ namespace enhanced {
           const Color out = which == Lut::Weather ? Mix(in, WeatherLook(in, g_settings.weather), g_settings.weatherStrength)
                                        : Mix(in, GradeLook(in, g_settings.grade), g_settings.gradeStrength);
           const auto byte = [](float v) { return static_cast<std::uint32_t>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
-          texels[(b * LutSize + g) * LutSize + r] = 0xFF000000u | (byte(out.r) << 16) | (byte(out.g) << 8) | byte(out.b);
+          texels[(b * LutSize + g) * LutSize + r] = 0xFF000000u | (byte(out.b) << 16) | (byte(out.g) << 8) | byte(out.r);
         }
       }
     }

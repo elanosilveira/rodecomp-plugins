@@ -34,7 +34,7 @@ namespace enhanced {
       const RendererViewport& vp = g_renderer->viewport;
       const CPlayer* player = view.scene ? view.scene->player : nullptr;
       g_frame.focus[2] = 0.0f;
-      const vector3d& focused = player ? player->render.position : view.camera.target;
+      const vector3d& focused = player ? player->placement.position : view.camera.target;
       g_frame.focusDepth = std::max(matrix[2] * focused.x + matrix[5] * focused.y + matrix[8] * focused.z + matrix[11], 1.0f);
       g_frame.depthDecode[0] = g_projectionDepthOffset;
       g_frame.depthDecode[1] = 1.0067114f * g_projectionDepthNumerator;
@@ -66,7 +66,7 @@ namespace enhanced {
       }
       if (!player || vp.height <= 0) return;
       // Feet and a point a character height above them (world y grows downwards).
-      vector3d feet = player->render.position, head = feet;
+      vector3d feet = player->placement.position, head = feet;
       head.y -= 70.0f;
       float fx, fy, hx, hy, rhw;
       g_renderer->ProjectViewport(&feet.x, matrix, &fx, &fy, &rhw);

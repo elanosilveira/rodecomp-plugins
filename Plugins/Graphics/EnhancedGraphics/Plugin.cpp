@@ -3,7 +3,8 @@
 // reads them each frame: the in-game panel (/graphics) turns each effect on and off while the game runs.
 //   Panel            CSession::GetTalkType: /graphics opens the settings panel, which saves to the settings file
 //   WorldFrame       CView::Render: scopes the world, measures the frame (FrameState) for post-processing
-//   PostDX9/PostDX12 post-processing passes (PassConstants, Shaders, ColorLut) before the interface is drawn
+//   PostEffect       post-processing passes (PassConstants, ColorLut) on RenderLayer's world callback, DirectX 9 and 12,
+//                    before the interface is drawn
 //   WorldSubmit      CRenderer::Submit, shared by Shadows and Water
 //   Water            continuous waves; the water pass (WaterEffect) on RenderLayer's draw callbacks, DirectX 9 and 12
 //   Shadows          real-time shadows of the ground, the map's models and sprites (ShadowEffect), on RenderLayer's
@@ -17,7 +18,7 @@
 
 #include "Animation.h"
 #include "Panel.h"
-#include "Post.h"
+#include "PostEffect.h"
 #include "RainOcclusion.h"
 #include "Settings.h"
 #include "Shadows.h"
@@ -34,7 +35,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   }
   ReadSettings(host);
   LogSettings();
-  return InstallWorldFrame(host) && InstallPostDX9(host) && InstallWorldSubmit(host) && InstallShadows(host) && InstallWater(host) &&
+  return InstallWorldFrame(host) && InstallPostEffect() && InstallWorldSubmit(host) && InstallShadows(host) && InstallWater(host) &&
          InstallRainOcclusion(host) && InstallAnimation(host) && InstallSpriteInterpolation(host) &&
          InstallPanel(host);
 }

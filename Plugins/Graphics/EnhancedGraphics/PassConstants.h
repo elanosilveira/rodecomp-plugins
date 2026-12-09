@@ -1,4 +1,4 @@
-// The shader constants of each pass (float4 k[11], c0-c10 on Direct3D 9, root constants on Direct3D 12):
+// The shader constants of each pass (PostEffect's uniform float4 k[11]):
 //   k[0] 1/width, 1/height, width, height of the pass's render target
 //   k[1] sharpen, diffusion, unused, vignette
 //   k[2] gray, seconds, tilt-shift, view depth of the tilt-shift's focus (its unit of distance)
