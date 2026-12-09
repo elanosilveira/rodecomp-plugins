@@ -158,6 +158,9 @@ CustomShields.description=Shield sprite types come from Lua (Lua Files\\DataInfo
 CustomShields.ShieldOnTop.label=Shield drawn on top
 CustomShields.ShieldOnTop.description=Draws the shield in front of the character's other sprites (body, hair, headgear, garment).
 
+# FixMageHead
+FixMageHead.description=Male mages keep their head in front of their body through the whole attack animation: the game's own file puts it behind the body for the first half of the swing when the character faces the screen.
+
 # NameColors
 NameColors.description=Colours player text by the font value (1 to 9) the server gives each character with the @font command: the name shown under the character, the chat bubble over its head, or both. Font 0 keeps the game's colours.
 NameColors.Scope.label=Coloured text
