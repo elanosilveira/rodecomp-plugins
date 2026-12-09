@@ -501,8 +501,8 @@ EnhancedGraphics.Water.label=Water
 EnhancedGraphics.Water.description=Water that looks like water, using each map's own water texture: clear in the shallows and coloured in the deep, the bottom seen through it and bent by the waves, the sky and the sun reflected, foam lapping at the shore, and waves that move continuously instead of in steps. The value is how strong the waves, reflections and foam are; 0 is the game's water.
 EnhancedGraphics.SmoothAnimations.label=Smooth map animations
 EnhancedGraphics.SmoothAnimations.description=Animated map objects (windmills, flags, water wheels) move smoothly at your frame rate instead of in small steps. Older map objects keep the game's animation.
-EnhancedGraphics.SmoothSprites.label=Smooth monster animations
-EnhancedGraphics.SmoothSprites.description=Monsters and NPCs move through extra in-between images generated from their own animation frames, so their animations look several times smoother; the drawn frames are untouched and the in-betweens use only the sprite's own colours. Animations whose frames are too different to connect, and player characters, keep the game's animation. On by default.
+EnhancedGraphics.SmoothSprites.label=Smooth character animations
+EnhancedGraphics.SmoothSprites.description=Monsters, NPCs and player characters move through extra in-between images generated from their own animation frames, so their animations look several times smoother; the drawn frames are untouched and the in-betweens use only the sprite's own colours. Animations whose frames are too different to connect keep the game's animation. On by default.
 
 # HatEffectDepth
 HatEffectDepth.description=Screen-space STR effects that follow an actor in the world, such as hat effects, are depth tested at the actor's depth, so walls, models and closer characters hide them.

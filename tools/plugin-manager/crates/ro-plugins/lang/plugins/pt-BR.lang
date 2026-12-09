@@ -501,8 +501,8 @@ EnhancedGraphics.Water.label=Água
 EnhancedGraphics.Water.description=Água que parece água, usando a textura de água própria de cada mapa: transparente no raso e colorida no fundo, o leito visto através dela e distorcido pelas ondas, o céu e o sol refletidos, espuma batendo na margem e ondas que se movem continuamente em vez de aos saltos. O valor é a força das ondas, dos reflexos e da espuma; 0 é a água do jogo.
 EnhancedGraphics.SmoothAnimations.label=Animações do mapa suaves
 EnhancedGraphics.SmoothAnimations.description=Objetos animados do mapa (moinhos, bandeiras, rodas d'água) se movem suavemente na sua taxa de quadros em vez de em pequenos saltos. Objetos de mapa antigos mantêm a animação do jogo.
-EnhancedGraphics.SmoothSprites.label=Animações de monstros suaves
-EnhancedGraphics.SmoothSprites.description=Monstros e NPCs se movem passando por imagens intermediárias extras geradas a partir dos quadros da própria animação, de modo que suas animações ficam várias vezes mais suaves; os quadros desenhados não são alterados e as imagens intermediárias usam apenas as cores do próprio sprite. Animações cujos quadros são diferentes demais para serem ligados, e os personagens dos jogadores, mantêm a animação do jogo. Ativado por padrão.
+EnhancedGraphics.SmoothSprites.label=AnimaÃ§Ãµes de personagens suaves
+EnhancedGraphics.SmoothSprites.description=Monstros, NPCs e personagens dos jogadores se movem passando por imagens intermediÃ¡rias extras geradas a partir dos quadros da prÃ³pria animaÃ§Ã£o, de modo que suas animaÃ§Ãµes ficam vÃ¡rias vezes mais suaves; os quadros desenhados nÃ£o sÃ£o alterados e as imagens intermediÃ¡rias usam apenas as cores do prÃ³prio sprite. AnimaÃ§Ãµes cujos quadros sÃ£o diferentes demais para serem ligados mantÃªm a animaÃ§Ã£o do jogo. Ativado por padrÃ£o.
 
 # HatEffectDepth
 HatEffectDepth.description=Efeitos STR de espaço de tela que seguem um personagem no mundo, como os efeitos de chapéu, passam por teste de profundidade na profundidade do personagem, então paredes, modelos e personagens mais próximos os escondem.

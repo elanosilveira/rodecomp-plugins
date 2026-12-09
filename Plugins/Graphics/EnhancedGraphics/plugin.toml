@@ -146,6 +146,6 @@ default = true
 
 [settings.SmoothSprites]
 type = "bool"
-label = "Smooth monster animations"
-description = "Monsters and NPCs move through extra in-between images generated from their own animation frames, so their animations look several times smoother; the drawn frames are untouched and the in-betweens use only the sprite's own colours. Animations whose frames are too different to connect, and player characters, keep the game's animation. On by default."
+label = "Smooth character animations"
+description = "Monsters, NPCs and player characters move through extra in-between images generated from their own animation frames, so their animations look several times smoother; the drawn frames are untouched and the in-betweens use only the sprite's own colours. Animations whose frames are too different to connect keep the game's animation. On by default."
 default = true

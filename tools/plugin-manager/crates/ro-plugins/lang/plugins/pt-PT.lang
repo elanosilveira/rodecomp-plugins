@@ -501,8 +501,8 @@ EnhancedGraphics.Water.label=Água
 EnhancedGraphics.Water.description=Água que parece água, usando a textura de água própria de cada mapa: transparente junto à margem e colorida no fundo, o leito visto através dela e distorcido pelas ondas, o céu e o sol refletidos, espuma a bater na margem e ondas que se movem continuamente em vez de aos saltos. O valor é a força das ondas, dos reflexos e da espuma; 0 é a água do jogo.
 EnhancedGraphics.SmoothAnimations.label=Animações do mapa suaves
 EnhancedGraphics.SmoothAnimations.description=Objetos animados do mapa (moinhos, bandeiras, rodas de água) movem-se suavemente na sua taxa de fotogramas em vez de em pequenos saltos. Objetos de mapa antigos mantêm a animação do jogo.
-EnhancedGraphics.SmoothSprites.label=Animações de monstros suaves
-EnhancedGraphics.SmoothSprites.description=Os monstros e NPC movem-se passando por imagens intermédias adicionais geradas a partir dos fotogramas da sua própria animação, pelo que as suas animações ficam várias vezes mais suaves; os fotogramas desenhados não são alterados e as imagens intermédias usam apenas as cores do próprio sprite. As animações cujos fotogramas são demasiado diferentes para serem ligados, e as personagens dos jogadores, mantêm a animação do jogo. Ativado por predefinição.
+EnhancedGraphics.SmoothSprites.label=AnimaÃ§Ãµes de personagens suaves
+EnhancedGraphics.SmoothSprites.description=Os monstros, os NPC e as personagens dos jogadores movem-se passando por imagens intermÃ©dias adicionais geradas a partir dos fotogramas da sua prÃ³pria animaÃ§Ã£o, pelo que as suas animaÃ§Ãµes ficam vÃ¡rias vezes mais suaves; os fotogramas desenhados nÃ£o sÃ£o alterados e as imagens intermÃ©dias usam apenas as cores do prÃ³prio sprite. As animaÃ§Ãµes cujos fotogramas sÃ£o demasiado diferentes para serem ligados mantÃªm a animaÃ§Ã£o do jogo. Ativado por predefiniÃ§Ã£o.
 
 # HatEffectDepth
 HatEffectDepth.description=Os efeitos STR de ecrã que seguem um ator no mundo, como os efeitos de chapéu, são testados em profundidade à profundidade do ator, para que paredes, modelos e personagens mais próximas os tapem.

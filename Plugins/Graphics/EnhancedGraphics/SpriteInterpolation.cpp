@@ -338,6 +338,16 @@ namespace enhanced {
           (this->*g_drawLayer)(index, layer, frame, resources, animation, frameIndex, replaced);
           return;
         }
+        // Every layer is placed from the body frame's anchor, so the anchors move only when the body itself gets an
+        // in-between: if it keeps its frame (too big a pose change), every layer keeps its own frame's anchors too,
+        // or the head is placed half way to the next frame on a body that did not move.
+        const std::pair<bool, SpriteLayerResources> body = this->FindLayer(SPRITE_LAYER_BODY);
+        const unsigned bodyCell = g_session.IsSpecialMonsterJob(this->layerViews[SPRITE_LAYER_BODY]) ? 1u : 0u;
+        if (!body.first || !body.second.sprite || !body.second.action ||
+            !FindPair(*body.second.sprite, *body.second.action, anim, current, g_layerNext, bodyCell, pc->render.motionType == MT_LOOP)) {
+          (this->*g_drawLayer)(index, layer, frame, resources, animation, frameIndex, replaced);
+          return;
+        }
         const float share = static_cast<float>(g_layerStep + 1) / (kMorphSteps + 1);
         // ResolveCell offsets a layer by the body frame's anchor (GetEquipAction(0) for the head, (1) for the rest)
         // minus the layer's own: all three move the same share so the offset is the in-between one.
