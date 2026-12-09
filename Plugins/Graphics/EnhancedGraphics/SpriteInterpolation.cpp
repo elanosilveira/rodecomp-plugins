@@ -18,9 +18,11 @@
 // Players (CPc::DrawLayers -> SpriteLayerRenderer::Render -> DrawLayer per body, head and equipment layer) use the
 // same images: SpriteLayerRenderer::Render (hooked) chooses one step for the whole character, and DrawLayer (hooked)
 // shows each layer's in-between at that step. Layers are tied by per-frame anchors (ResolveCell: the head and
-// headgear are offset by the body frame's anchor minus their own); for the call the anchors of the drawn frames are
-// moved the same share of the way to the next frame's, so body, head and gear stay together. A layer whose frame
-// is not the body's (synced headgear with more frames, replaced stances) keeps the game's frame.
+// headgear are offset by the body frame's anchor minus their own); when the body has an in-between, the anchors of the
+// drawn frames are moved the same share of the way to the next frame's, so body, head and gear stay together. A layer
+// with no in-between of its own (a plain head keeps one image through an attack) has its cells moved the same share,
+// or it would slide off the body. A layer whose frame is not the body's (synced headgear with more frames, replaced
+// stances) keeps the game's frame.
 #include "SpriteInterpolation.h"
 
 #include "Settings.h"
@@ -44,6 +46,7 @@
 #include <windows.h>
 #include <timeapi.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <memory>
@@ -300,6 +303,46 @@ namespace enhanced {
       int count_ = 0;
     };
 
+    // Moves the cells of one frame `share` of the way to the same cells of the next frame for one call, then puts
+    // them back. Only cells showing the same image in both frames move: an image that changes keeps its place.
+    class MoveCells {
+    public:
+      MoveCells(const CActRes& action, unsigned animation, unsigned current, unsigned next, float share) {
+        if (animation >= action.animations.size()) return;
+        const std::vector<ActionFrame>& frames = action.Animation(animation);
+        if (current >= frames.size() || next >= frames.size()) return;
+        ActionFrame& from = const_cast<ActionFrame&>(frames[current]);
+        const ActionFrame& to = frames[next];
+        const std::size_t count = std::min({from.cells.size(), to.cells.size(), static_cast<std::size_t>(kMax)});
+        for (std::size_t i = 0; i < count; ++i) {
+          SpriteFrameCell& cell = from.cells[i];
+          const SpriteFrameCell& target = to.cells[i];
+          if (cell.image != target.image || cell.imageType != target.imageType || (cell.mirrored & 1) != (target.mirrored & 1)) continue;
+          saved_[count_++] = {&cell, cell.x, cell.y};
+          cell.x = static_cast<std::int32_t>(std::lround(cell.x + (target.x - cell.x) * share));
+          cell.y = static_cast<std::int32_t>(std::lround(cell.y + (target.y - cell.y) * share));
+        }
+      }
+      ~MoveCells() {
+        while (count_ > 0) {
+          --count_;
+          saved_[count_].cell->x = saved_[count_].x;
+          saved_[count_].cell->y = saved_[count_].y;
+        }
+      }
+      MoveCells(const MoveCells&) = delete;
+      MoveCells& operator=(const MoveCells&) = delete;
+
+    private:
+      static constexpr std::size_t kMax = 4;
+      struct Saved {
+        SpriteFrameCell* cell;
+        std::int32_t x, y;
+      };
+      Saved saved_[kMax];
+      std::size_t count_ = 0;
+    };
+
     struct LayerHook : SpriteLayerRenderer {
       // One step for the whole character, chosen from the motion that set render.curMotion (render.action's count).
       void RenderDetour(const float* matrix, int blendMode, char blendVariant) {
@@ -360,11 +403,15 @@ namespace enhanced {
         const unsigned cellIndex = layer == SPRITE_LAYER_HEAD || g_session.IsSpecialMonsterJob(this->layerViews[layer]) ? 1u : 0u;
         const bool whole = layer != SPRITE_LAYER_SHIELD || frame->cellCount == 1;
         const Pair* pair = whole ? FindPair(*sprite, *action, anim, current, g_layerNext, cellIndex, pc->render.motionType == MT_LOOP) : nullptr;
-        if (!pair) {
+        if (pair) {
+          const ShowStep shown(*sprite, frame->cells[cellIndex], pair->steps[g_layerStep]);
           (this->*g_drawLayer)(index, layer, frame, resources, animation, frameIndex, replaced);
           return;
         }
-        const ShowStep shown(*sprite, frame->cells[cellIndex], pair->steps[g_layerStep]);
+        // No in-between for this layer (a plain head keeps one image across an attack): it keeps its image, but the
+        // game places it at its cell position plus the body anchor minus its own, and the anchors have moved, so its
+        // cells move the same share towards the next frame's or it slides off the body.
+        const MoveCells cells(*action, anim, current, next, share);
         (this->*g_drawLayer)(index, layer, frame, resources, animation, frameIndex, replaced);
       }
     };
