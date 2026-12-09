@@ -1,4 +1,4 @@
-// RenderLayer's API for dependent plugins ([dependencies] RenderLayer = "^0.3.0"): one graphics interface for effects,
+// RenderLayer's API for dependent plugins ([dependencies] RenderLayer = "^0.4.0"): one graphics interface for effects,
 // the same on every renderer. An effect is ReShade FX source plus a few calls here; it names no graphics API.
 // RenderLayer runs it natively on the renderer in use (ReShade's reshade::api implementation for that API) and
 // compiles its shaders for that device. Each renderer is attached by one Layer<Api>.cpp here; effects need no change
@@ -133,6 +133,12 @@ RENDERLAYER_API void RenderLayer_BindPass(const RenderLayerProgram* program, con
 // on Direct3D 9). False when the renderer has none: nothing was bound.
 RENDERLAYER_API bool RenderLayer_BindPassDepth(const RenderLayerProgram* program, const RenderLayerFrame& frame, unsigned pass,
                                                const void* uniforms, const reshade::api::resource_view* textures);
+// Fills a texture an effect created (frame.device->create_resource, usage copy_dest | shader_resource, kept in the
+// shader_resource state, one mip level; 2D or 3D) with `data`: rows of `rowPitch` bytes, slices of `slicePitch`,
+// 8-bit four-channel formats as RGBA bytes on every device. Recorded on frame.list, so draws recorded after it see it;
+// `data` is copied before it returns. Use this rather than create_resource's initial data, which Direct3D 12 drops here.
+RENDERLAYER_API bool RenderLayer_UpdateTexture(const RenderLayerFrame& frame, reshade::api::resource texture, const void* data,
+                                               unsigned rowPitch, unsigned slicePitch);
 // An effect's own render target: a texture to draw into and read, with its own depth buffer when asked.
 struct RenderLayerTarget;
 // Null when the device cannot create it. Destroy it in the release callback.

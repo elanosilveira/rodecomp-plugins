@@ -41,6 +41,8 @@ struct RenderLayerBackend {
   reshade::api::resource_view (*gameTexture)(const RenderLayerFrame& frame, const void* texture);
   // Replaces a kept buffer's contents; what draws recorded before use stays alive until the GPU is done with it.
   bool (*upload)(const RenderLayerFrame& frame, RenderLayerBuffer& buffer, const void* data, size_t bytes);
+  // RenderLayer_UpdateTexture.
+  bool (*updateTexture)(const RenderLayerFrame& frame, reshade::api::resource texture, const void* data, unsigned rowPitch, unsigned slicePitch);
   // What an unset texture slot is bound to: a view that reads 0. Direct3D 9 binds a null texture as such, so 0 works
   // there; Direct3D 12 copies descriptors, and copying from a null handle crashes the driver.
   reshade::api::resource_view nullTexture;

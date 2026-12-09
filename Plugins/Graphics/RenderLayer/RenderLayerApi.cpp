@@ -53,6 +53,10 @@ bool RenderLayer_CopyTarget(const RenderLayerFrame& frame, reshade::api::resourc
 reshade::api::resource_view RenderLayer_ReadDepth(const RenderLayerFrame& frame) {
   return frame.backend->readDepth(frame);
 }
+bool RenderLayer_UpdateTexture(const RenderLayerFrame& frame, reshade::api::resource texture, const void* data, unsigned rowPitch,
+                               unsigned slicePitch) {
+  return frame.backend->updateTexture(frame, texture, data, rowPitch, slicePitch);
+}
 
 namespace renderlayer {
   bool HasWorldCallbacks() { return !g_world.empty(); }

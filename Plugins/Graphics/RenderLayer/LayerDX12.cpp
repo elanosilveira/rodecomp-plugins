@@ -250,7 +250,47 @@ namespace renderlayer {
       return true;
     }
 
-    RenderLayerBackend kBackend = {Begin, End, CopyTargetCommon, ReadDepth, Draw, WorldDepth, ClearCommon, GameTexture, Upload, {0}, &g_bindSerial};
+    // Through an upload buffer laid out as the device wants (rows on 256 bytes), copied on the frame's list; the upload
+    // buffer is destroyed when this slot comes round again.
+    bool UpdateTexture(const RenderLayerFrame& frame, resource texture, const void* data, unsigned rowPitch, unsigned slicePitch) {
+      auto* destination = reinterpret_cast<ID3D12Resource*>(texture.handle);
+      const D3D12_RESOURCE_DESC desc = destination->GetDesc();
+      D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint = {};
+      UINT rows = 0;
+      UINT64 rowBytes = 0, total = 0;
+      g_deviceNative->GetCopyableFootprints(&desc, 0, 1, 0, &footprint, &rows, &rowBytes, &total);
+      resource staging = {};
+      void* cpu = nullptr;
+      if (!g_device->create_resource(resource_desc(total, memory_heap::upload, resource_usage::copy_source), nullptr, resource_usage::cpu_access,
+                                     &staging))
+        return false;
+      if (!g_device->map_buffer_region(staging, 0, UINT64_MAX, map_access::write_only, &cpu)) {
+        g_device->destroy_resource(staging);
+        return false;
+      }
+      const UINT depth = desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D ? desc.DepthOrArraySize : 1u;
+      const size_t copied = static_cast<size_t>(std::min<UINT64>(rowBytes, rowPitch));
+      for (UINT z = 0; z < depth; ++z)
+        for (UINT y = 0; y < rows; ++y)
+          std::memcpy(static_cast<uint8_t*>(cpu) + footprint.Offset + (SIZE_T(z) * rows + y) * footprint.Footprint.RowPitch,
+                      static_cast<const uint8_t*>(data) + SIZE_T(z) * slicePitch + SIZE_T(y) * rowPitch, copied);
+      g_device->unmap_buffer_region(staging);
+      g_slots[g_context->frameIndex].retired.push_back(staging);
+      const resource_usage from = resource_usage::shader_resource, to = resource_usage::copy_dest;
+      frame.list->barrier(1, &texture, &from, &to);
+      D3D12_TEXTURE_COPY_LOCATION source = {};
+      source.pResource = reinterpret_cast<ID3D12Resource*>(staging.handle);
+      source.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+      source.PlacedFootprint = footprint;
+      D3D12_TEXTURE_COPY_LOCATION target = {};
+      target.pResource = destination;
+      target.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+      g_context->list->CopyTextureRegion(&target, 0, 0, 0, &source, nullptr);
+      frame.list->barrier(1, &texture, &to, &from);
+      return true;
+    }
+
+    RenderLayerBackend kBackend = {Begin, End, CopyTargetCommon, ReadDepth, Draw, WorldDepth, ClearCommon, GameTexture, Upload, UpdateTexture, {0}, &g_bindSerial};
 
     RenderLayerFrame Frame(const RendererDX12WorldContext& context) {
       // The null view belongs to the attached device (Attach makes it).

@@ -290,11 +290,18 @@ namespace renderlayer {
       return true;
     }
 
+    // Direct3D 9 draws immediately: reshade::api's update fills a system-memory copy (RGBA bytes turned to the device's
+    // BGRA) and copies it over at once.
+    bool UpdateTexture(const RenderLayerFrame& frame, reshade::api::resource texture, const void* data, unsigned rowPitch, unsigned slicePitch) {
+      frame.device->update_texture_region({const_cast<void*>(data), rowPitch, slicePitch}, texture, 0);
+      return true;
+    }
+
     // Direct3D 9 binds textures by setting them on the device, which costs nothing like a Direct3D 12 descriptor push;
     // Program.cpp's skip is only for Direct3D 12.
     const unsigned kNoSerial = 0;
-    const RenderLayerBackend kWorld = {BeginWorld, EndWorld, CopyTarget, ReadDepth, Draw, WorldDepth, Clear, GameTexture, Upload, {0}, &kNoSerial};
-    const RenderLayerBackend kDraw = {BeginDraw, EndDraw, CopyTarget, ReadDepth, Draw, WorldDepth, Clear, GameTexture, Upload, {0}, &kNoSerial};
+    const RenderLayerBackend kWorld = {BeginWorld, EndWorld, CopyTarget, ReadDepth, Draw, WorldDepth, Clear, GameTexture, Upload, UpdateTexture, {0}, &kNoSerial};
+    const RenderLayerBackend kDraw = {BeginDraw, EndDraw, CopyTarget, ReadDepth, Draw, WorldDepth, Clear, GameTexture, Upload, UpdateTexture, {0}, &kNoSerial};
 
     // The current render target as a frame; false when it cannot be read. `target` holds a reference.
     bool Frame(IDirect3DDevice9* native, const RenderLayerBackend& backend, RenderLayerFrame& frame, IDirect3DSurface9*& target) {
