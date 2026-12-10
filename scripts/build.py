@@ -7,7 +7,9 @@ rodecomp/ is never modified:
      Ragexe.lib (exe functions for plugins) and Ragexe.globals (exe globals at their fixed address).
   3. RoPluginHost.dll and every plugin Plugins/<Category>/<Name>/ (*.cpp plus plugin.toml) are compiled with the exe's own
      flags (data/compile.json shape 0) plus Plugins/SDK, so they share the exe's struct layouts, STL and CRT
-     (msvcp140/vcruntime140, one heap). Each plugin *.rc is compiled with rc.exe to a .res linked into its DLL.
+     (msvcp140/vcruntime140, one heap). Each plugin *.rc is compiled with rc.exe to a .res linked into its DLL. A
+     plugin with `rust = "<dir>"` also links the static library cargo builds from its <dir>/Cargo.toml
+     (i686-pc-windows-msvc, release; needs `rustup target add i686-pc-windows-msvc`).
 
 Every plugin lives in a category directory and has Plugins/<Category>/<Name>/plugin.toml (build/plugin-toml-spec.md):
     name = "MyEffects"
@@ -299,6 +301,24 @@ def link_dll(tc, objects, libs, out: Path):
     print(f"built {out}")
 
 
+RUST_TARGET = "i686-pc-windows-msvc"
+
+
+def build_rust(plugin, target_dir: Path) -> Path:
+    """Builds the plugin's Rust static library with cargo (it decides what is up to date) and returns its path."""
+    crate = plugin.directory / plugin.rust
+    command = ["cargo", "build", "--release", "--locked", "--quiet", "--target", RUST_TARGET,
+               "--manifest-path", str(crate / "Cargo.toml"), "--target-dir", str(target_dir)]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True)
+    except FileNotFoundError:
+        sys.exit(f"{plugin.name}: needs Rust (https://rustup.rs) and `rustup target add {RUST_TARGET}`")
+    if result.returncode != 0:
+        sys.exit(f"{plugin.name}: cargo build failed:\n{result.stderr}")
+    name = tomllib.loads((crate / "Cargo.toml").read_text(encoding="utf-8"))["package"]["name"].replace("-", "_")
+    return target_dir / RUST_TARGET / "release" / f"{name}.lib"
+
+
 def find_rc(tc) -> Path:
     """rc.exe of the toolchain's Windows SDK, else the newest x86 rc.exe of the installed Windows Kits."""
     candidate = tc.kits / "bin" / build_exe.SDK_VERSION / "x86" / "rc.exe"
@@ -340,6 +360,7 @@ class Plugin:
         self.dependencies = {name: semver.parse_range(text) for name, text in ranges.items()}
         self.libs = data.get("libs", [])
         self.vendor = data.get("vendor", {})
+        self.rust = data.get("rust")
         self.conflicts = sorted(set(data.get("conflicts", [])))
 
 
@@ -353,7 +374,7 @@ def load_manifest(directory: Path) -> Plugin:
     except tomllib.TOMLDecodeError as error:
         sys.exit(f"{where}: {error}")
     unknown = data.keys() - {"name", "category", "version", "description", "dependencies", "conflicts", "libs", "vendor",
-                             "settings"}
+                             "rust", "settings"}
     if unknown:
         sys.exit(f"{where}: unknown keys {sorted(unknown)}")
     if data.get("name") != directory.name:
@@ -383,6 +404,9 @@ def load_manifest(directory: Path) -> Plugin:
     for item in [*vendor.get("sources", []), *vendor.get("includes", [])]:
         if not (ROOT / item).exists():
             sys.exit(f"{where}: vendor path {item} does not exist (git submodule update --init --recursive?)")
+    rust = data.get("rust")
+    if rust is not None and not (isinstance(rust, str) and (directory / rust / "Cargo.toml").exists()):
+        sys.exit(f"{where}: rust must name a directory of the plugin holding a Cargo.toml")
     settings = data.get("settings", {})
     if not isinstance(settings, dict):
         sys.exit(f"{where}: settings must be a table of [settings.<key>] tables")
@@ -628,6 +652,7 @@ def main():
             if "std" in vendor else plugin_flags
         vendored = compile_sources(tc, env, vendor_flags, [ROOT / s for s in vendor.get("sources", [])],
                                    out / "obj" / plugin.name / "vendor")
+        rust = [] if plugin.rust is None else [build_rust(plugin, out / "cargo")]
         dll = out / "plugins" / f"{plugin.name}.dll"
         undefined, thunks = object_symbols(tc, objects)
         # A detour named after the virtual it hooks overrides it: its address is a vcall thunk, which jumps back
@@ -660,7 +685,7 @@ def main():
         resources = compile_resources(tc, sorted(directory.glob("*.rc")), out / "obj" / plugin.name)
         # Ragexe.exe is delay-loaded and bound by RoPluginDelayLoad.cpp to the running exe, whatever its file name
         # (LNK4199: a plugin may import nothing from the exe).
-        link_dll(tc, [*objects, *vendored, *resources, sdk / "Ragexe.lib", globals_obj, *import_libs],
+        link_dll(tc, [*objects, *vendored, *resources, *rust, sdk / "Ragexe.lib", globals_obj, *import_libs],
                  [*plugin.libs, "delayimp.lib", "/DELAYLOAD:Ragexe.exe", "/IGNORE:4199"], dll)
         manifest_text = plugin_toml.dumps(installed_manifest(plugin))
         dll.with_suffix(".toml").write_text(manifest_text, encoding="utf-8", newline="\n")

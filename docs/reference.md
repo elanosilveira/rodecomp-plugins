@@ -122,6 +122,10 @@ max = 1.0
   plugin's own sources and the vendored ones, in this order, before the toolchain's headers), `defines` (`/D` for
   both) and `std` (`"c++17"` when the vendored sources do not build as the exe's C++20). Vendored code is pinned by
   its submodule commit, so it is left out of `relsig.lock`; it cannot use exe functions or globals.
+- `rust = "<dir>"` (optional) links a Rust static library into the DLL: the build runs `cargo build --release
+  --locked --target i686-pc-windows-msvc` on the plugin's `<dir>/Cargo.toml` (target directory `build/cargo`) and
+  links the crate's `.lib`. The crate commits its `Cargo.lock`, uses `panic = "abort"` and exports `extern "C"`
+  functions; the system libraries Rust needs go in `libs`. Like vendored code it is left out of `relsig.lock`.
 - `[settings.<Key>]` tables declare user settings, in display order. `type` is `bool`, `int` (optional `min`,
   `max`), `float` (optional `min`, `max`, `step`), `string`, `path` (optional `kind = "file" | "directory"`,
   `filter = ["*.ico"]`; relative to the client folder), `enum` (required `values`, optional `choices`) or `list`

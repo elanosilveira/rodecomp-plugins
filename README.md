@@ -29,6 +29,12 @@ installs and configures itself with (PowerShell, no admin rights needed):
 powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/rodecomp/rodecomp-plugins/main/scripts/install-vc90.ps1 | iex"
 ```
 
+KafraArchives is written partly in Rust, so the build also needs [Rust](https://rustup.rs) with the 32-bit target:
+
+```sh
+rustup target add i686-pc-windows-msvc
+```
+
 ```sh
 git clone --recursive https://github.com/rodecomp/rodecomp-plugins.git
 cd rodecomp-plugins
@@ -38,7 +44,7 @@ python scripts/build.py --toolchain <toolchain dir> --install C:/Games/Ragnarok
 That builds the game, the host and every plugin, then installs them into your client.
 Add `--exe-name Ragexe.plugins.exe` if you'd rather keep your original `Ragexe.exe` untouched.
 
-After a `git pull`, run `git submodule update --init rodecomp ThirdParty/reshade` too, so `rodecomp/` matches what
+After a `git pull`, run `git submodule update --init rodecomp ThirdParty/reshade ThirdParty/kafra` too, so `rodecomp/` matches what
 the plugins were built against, and
 `git -C ThirdParty/reshade submodule update --init --depth 1 deps/d3d12 deps/utfcpp deps/spirv` for the three
 ReShade dependencies the build uses (`git clone --recursive` fetches all of them).

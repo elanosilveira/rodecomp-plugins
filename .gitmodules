@@ -4,3 +4,7 @@
 [submodule "ThirdParty/reshade"]
 	path = ThirdParty/reshade
 	url = https://github.com/crosire/reshade.git
+[submodule "ThirdParty/kafra"]
+	path = ThirdParty/kafra
+	url = https://github.com/rodecomp/kafra.git
+	branch = sealed-entries
