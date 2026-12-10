@@ -158,9 +158,6 @@ CustomShields.description=Los tipos de sprite de escudo vienen de Lua (Lua Files
 CustomShields.ShieldOnTop.label=Escudo dibujado encima
 CustomShields.ShieldOnTop.description=Dibuja el escudo delante de los demás sprites del personaje (cuerpo, pelo, accesorios de cabeza, prenda).
 
-# FixMageHead
-FixMageHead.description=Los magos masculinos mantienen la cabeza delante del cuerpo durante toda la animaciÃ³n de ataque: el propio archivo del juego la coloca detrÃ¡s del cuerpo durante la primera mitad del golpe cuando el personaje mira hacia la pantalla.
-
 # NameColors
 NameColors.description=Colorea el texto de los jugadores según el valor de fuente (1 a 9) que el servidor asigna a cada personaje con el comando @font: el nombre que se muestra bajo el personaje, el bocadillo de chat sobre su cabeza, o ambos. La fuente 0 mantiene los colores del juego.
 NameColors.Scope.label=Texto coloreado

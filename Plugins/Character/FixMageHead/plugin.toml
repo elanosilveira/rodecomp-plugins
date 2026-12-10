@@ -1,4 +1,0 @@
-name = "FixMageHead"
-category = "Character"
-version = "1.0.0"
-description = "Male mages keep their head in front of their body through the whole attack animation: the game's own file puts it behind the body for the first half of the swing when the character faces the screen."
