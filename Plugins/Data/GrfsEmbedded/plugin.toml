@@ -1,6 +1,6 @@
 name = "GrfsEmbedded"
 category = "Data"
-version = "2.1.0"
+version = "2.1.1"
 description = "Which GRF archives the game loads in place of its single data.grf: DATA.INI's [Data] entries, or the Archives list."
 
 [settings.Source]

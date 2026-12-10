@@ -5,7 +5,8 @@
 // - List (WARP GrfsEmbedded): the Archives setting, in order; later entries take priority.
 // - DataGrf: the game's own data.grf only (no hook).
 // An archive that does not exist is skipped and logged: PakRegistry::Add keeps the archive in its list even when
-// CGPak::Open fails, and the first lookup through that unopened archive crashes the client.
+// CGPak::Open fails, and the first lookup through that unopened archive crashes the client. A missing "<name>.grf"
+// whose "<name>.kafra" exists is kept: KafraArchives opens the .kafra in its place.
 // The game opens archives with CreateFileA, so a listed archive is handed to it in the ANSI code page or, when its
 // path has a character that code page lacks, as its 8.3 short name; an archive with neither is skipped and logged.
 #include "RoPlugin.h"
@@ -27,11 +28,15 @@ namespace {
   bool g_fromIni;
   bool g_replaced;
 
-  // Adds `file` unless it does not exist.
+  // Adds `file` unless it does not exist (nor, for a .grf, the .kafra that KafraArchives opens in its place).
   bool AddArchive(PakRegistry& registry, const char* file) {
     if (GetFileAttributesA(file) == INVALID_FILE_ATTRIBUTES) {
-      g_host->Log("%s: %s not found, skipped", kName, file);
-      return false;
+      const std::string name(file);
+      const std::size_t stem = name.size() > 4 && _stricmp(name.c_str() + name.size() - 4, ".grf") == 0 ? name.size() - 4 : 0;
+      if (stem == 0 || GetFileAttributesA((name.substr(0, stem) + ".kafra").c_str()) == INVALID_FILE_ATTRIBUTES) {
+        g_host->Log("%s: %s not found, skipped", kName, file);
+        return false;
+      }
     }
     return (registry.*g_add)(file);
   }
