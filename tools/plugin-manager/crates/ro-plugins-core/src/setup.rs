@@ -27,6 +27,7 @@ pub const ESSENTIAL: &[&str] = &["AllowModifiedGrfs", "ChatFilters", "ClientInfo
 pub const RECOMMENDED_SETTINGS: &[(&str, &str, RecommendedValue)] = &[
     ("Fonts", "Charset", RecommendedValue::Text("ANSI")),
     ("Fonts", "CodePage", RecommendedValue::Int(1252)),
+    ("Fonts", "TextLanguage", RecommendedValue::Text("Western")),
     ("ServiceFixes", "KoreanExternalSettings", RecommendedValue::Bool(true)),
     ("ServiceFixes", "NoMessageRot", RecommendedValue::Bool(false)),
     ("ServiceFixes", "ServiceFlags", RecommendedValue::Bool(false)),
