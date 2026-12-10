@@ -22,11 +22,12 @@
 //   chat-tab or retained child, a modal window and replay; then WARP closes the NPC cutin (WID_ILLUSTWND) and clears
 //   the shown image (MM_SHOW_IMAGE "", -1, 1) instead of closing the top window. The detour runs those same checks
 //   and, when none applies and the cutin was open, does that and returns; otherwise the original runs.
-// - ChatAltGr: AltGr is Ctrl+Alt, so AltGr+key (the '@' of many keyboard layouts) reaches UIWindowMgr::ProcessKeyDown as
-//   a Ctrl/Alt shortcut. When ProcessShortcutKey takes it while the chat edit is hovered, ProcessKeyDown clears
-//   imeInputActive and WM_CHAR then drops the typed character. The ProcessKeyDown detour marks the call; the
-//   ProcessShortcutKey detour notes a taken shortcut while both Ctrl and Alt are down; afterwards imeInputActive is set
-//   back to 1, as WARP FixChatAt's "mov byte [esi+25h], 1".
+// - ChatAltGr: AltGr is Ctrl+Alt, so AltGr+key (the '@' of many keyboard layouts, AltGr+0 on French AZERTY) reaches
+//   UIWindowMgr::ProcessKeyDown as an Alt shortcut: AltGr+0 is Alt+0, the tenth emotion line of the Alt+M window.
+//   When ProcessShortcutKey takes it, ProcessKeyDown clears imeInputActive and WM_CHAR then drops the typed character.
+//   While a text box (any UIEditCtrl: chat, whisper, the Alt+M lines...) is hovered and both Ctrl and Alt are down, the
+//   ProcessShortcutKey detour skips the shortcut and imeInputActive is set back to 1 after ProcessKeyDown, as WARP
+//   FixChatAt's "mov byte [esi+25h], 1" does for the chat box only. Alt or Ctrl alone still runs its shortcut.
 // - VendingLimit: UIMerchantShopMakeWnd caps a vending price at 1,000,000,000 where it reads the price edits' text while
 //   typing (OnProcess), on leaving an edit and on opening the shop (CommitPrice), and in the chat summary
 //   (PrintSellList). Around those calls, an edit holding more than 1,000,000,000 and at most the limit is set to
@@ -353,10 +354,17 @@ namespace {
       return false;
     }
 
+    // AltGr is reported as Ctrl and Alt held together; Alt alone or Ctrl alone is a real shortcut.
+    static bool AltGrDown() {
+      return (GetKeyState(VK_CONTROL) & 0x8000) && (GetKeyState(VK_MENU) & 0x8000);
+    }
+
     bool ProcessShortcutKeyDetour(int action) {
-      const bool taken = (this->*g_processShortcutKey)(action);
-      g_altGrShortcut = taken && g_inKeyDown && (GetKeyState(VK_CONTROL) & 0x8000) && (GetKeyState(VK_MENU) & 0x8000);
-      return taken;
+      if (g_inKeyDown && AltGrDown() && dynamic_cast<UIEditCtrl*>(this->hoverWindow) != nullptr) {
+        g_altGrShortcut = true;
+        return false;
+      }
+      return (this->*g_processShortcutKey)(action);
     }
 
     bool ProcessKeyDownDetour(int key, int keyData, int pressed) {
@@ -364,7 +372,7 @@ namespace {
       g_altGrShortcut = false;
       const bool result = (this->*g_processKeyDown)(key, keyData, pressed);
       g_inKeyDown = false;
-      if (g_altGrShortcut && this->IsHoverOnWindow01C8Button()) {
+      if (g_altGrShortcut) {
         this->imeInputActive = 1;
       }
       return result;

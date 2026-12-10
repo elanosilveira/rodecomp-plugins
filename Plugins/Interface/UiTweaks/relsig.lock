@@ -42,7 +42,7 @@
 ?StringFormat@@YAHPADIIPBDZZ 6625f176c01e5647
 ?Text@UIEditCtrl@@QAEPBDXZ 732e8d2572078e9d
 ?TextColor@UIEditCtrl@@QAEXHHHI@Z 57eb64d8a1d14ecb
-# source 9d39ea3502e4a535
+# source 23ca26586acfd973
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0ABH$$Z$$V@?$pair@$$CBHUGuildPositionEntry@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@ABH@1@V?$tuple@$$V@1@@Z d725b9fc1095ce7e
 @ ??$?0ABH$0A@@?$tuple@ABH@std@@QAE@ABH@Z e8f6a3b3591e8dbb
@@ -327,7 +327,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 0c143b1d1d5c5144
+@ _RoPlugin_Init 13777bfaac9fadc7
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8ITEM_INFO@@BE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@E@ZP8ItemInfoHook@?A@@BE?AV23@E@Z@ro@@YA_NPBURoHostApi@@P8ITEM_INFO@@BE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@E@ZP8ItemInfoHook@?A@@BE?AV34@E@ZAAP82@BE?AV34@E@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8UIGuildMemberManageWnd@@AE_NAAUMember@GuildInfo@@AAHH@ZP8GuildMemberHook@?A@@AE_N01H@Z@ro@@YA_NPBURoHostApi@@P8UIGuildMemberManageWnd@@AE_NAAUMember@GuildInfo@@AAHH@ZP8GuildMemberHook@?A@@AE_N12H@ZAAP82@AE_N12H@ZPBD@Z bf1e15ab2fb76d08
@@ -353,6 +353,7 @@
 @ static:??__Eg_bound@?A@@YAXXZ 5bec7a7193b1c4b0
 @ static:??__Eg_skillSuffix@?A@@YAXXZ 86dff6108c88c04f
 @ static:??__Fg_skillSuffix@?A@@YAXXZ fca3ea6e0f946ff5
+@ static:?AltGrDown@WindowMgrHook@?A@@SA_NXZ 180bef33b4795cba
 @ static:?CommitPriceDetour@ShopHook@?A@@QAEHH@Z f7aa4e92ce4a67d5
 @ static:?Digits@?A@@YA_NPBD@Z 32a3b887f7fb5788
 @ static:?DisplayNameDetour@ItemInfoHook@?A@@QBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@E@Z 18cdb8861bfb78e0
@@ -371,8 +372,8 @@
 @ static:?PaintDetour@RodexHook@?A@@QAEXXZ 3e88fcdc714ff8e4
 @ static:?PrintSellListDetour@ShopHook@?A@@QAEXXZ 7b91154e72a21c89
 @ static:?ProcessHotkeyActionDetour@WindowMgrHook@?A@@QAE_NHH@Z 49ffddbb30ea8c0b
-@ static:?ProcessKeyDownDetour@WindowMgrHook@?A@@QAE_NHHH@Z 650d56cb8f616b0f
-@ static:?ProcessShortcutKeyDetour@WindowMgrHook@?A@@QAE_NH@Z ffe2ecc0ef18a6ad
+@ static:?ProcessKeyDownDetour@WindowMgrHook@?A@@QAE_NHHH@Z 2c9308e06d8a3326
+@ static:?ProcessShortcutKeyDetour@WindowMgrHook@?A@@QAE_NH@Z db0463ffa3d7041d
 @ static:?Restore@ShopHook@?A@@QAEXABUSwappedPrices@2@@Z 1187085f34e689ad
 @ static:?SendMsgDetour@GuildPositionHook@?A@@QAEHPAVUIWindow@@HHHHH@Z 65a12f0719dc7169
 @ static:?SendMsgDetour@PartyBoardHook@?A@@QAEHPAVUIWindow@@HHHHH@Z 6bd694508aa900ea

@@ -1,7 +1,7 @@
 name = "UiTweaks"
 category = "Interface"
-version = "1.6.1"
-description = "Adjusts small UI rules: RoDEx tax per item, guild exp donation limit, adventurer agency level range, English hotkey arrows and identified MVP drop names, a blank guild last login for members never seen, Esc closing the NPC cutin, AltGr characters in chat and a higher vending price limit."
+version = "1.6.2"
+description = "Adjusts small UI rules: RoDEx tax per item, guild exp donation limit, adventurer agency level range, English hotkey arrows and identified MVP drop names, a blank guild last login for members never seen, Esc closing the NPC cutin, AltGr characters in text boxes and a higher vending price limit."
 libs = ["user32.lib"]
 
 [settings.RodexTax]
@@ -61,8 +61,8 @@ default = false
 
 [settings.ChatAltGr]
 type = "bool"
-label = "AltGr characters in chat"
-description = "Characters typed with AltGr (Ctrl+Alt), such as @ on many keyboard layouts, reach the chat box instead of being swallowed by a hotkey. On by default."
+label = "AltGr characters in text boxes"
+description = "Characters typed with AltGr (Ctrl+Alt), such as @ on many keyboard layouts, reach the text box you are typing in (chat, whisper, the Alt+M emote lines and every other box) instead of triggering a hotkey. Alt or Ctrl alone still works as a hotkey. On by default."
 default = true
 
 [settings.VendingLimit]

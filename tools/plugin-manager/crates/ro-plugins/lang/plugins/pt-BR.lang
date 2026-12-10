@@ -984,7 +984,7 @@ TextDrawHooks.description=Plugin base: cuida dos hooks de UIWindow::DrawTextAt e
 TranslateText.description=Mostra em inglês as poucas palavras em coreano que vêm no próprio jogo: alguns títulos de janela e botões, a janela de denúncia de programas ilegais, o aviso de tempo de jogo de hora em hora e a data de exclusão do personagem.
 
 # UiTweaks
-UiTweaks.description=Ajusta pequenas regras da interface: taxa do RoDEx por item, limite de doação de experiência ao clã, faixa de nível da agência de aventureiros, setas de atalho em inglês e nomes identificados dos drops de MVP, último login do clã em branco para membros nunca vistos, Esc fechando a ilustração do NPC, caracteres AltGr no chat e um limite de preço de venda maior.
+UiTweaks.description=Ajusta pequenas regras da interface: taxa do RoDEx por item, limite de doação de experiência ao clã, faixa de nível da agência de aventureiros, setas de atalho em inglês e nomes identificados dos drops de MVP, último login do clã em branco para membros nunca vistos, Esc fechando a ilustração do NPC, caracteres AltGr nas caixas de texto e um limite de preço de venda maior.
 UiTweaks.RodexTax.label=Taxa do RoDEx por item
 UiTweaks.RodexTax.description=Zeny cobrado por item anexado a uma mensagem do RoDEx, mostrado e verificado pelo cliente; 2500 é o do cliente. A taxa de 2% sobre zeny não muda.
 UiTweaks.GuildExpLimit.label=Limite de doação de exp ao clã
@@ -1001,8 +1001,8 @@ UiTweaks.HideZeroLastLogin.label=Último login zero do clã em branco
 UiTweaks.HideZeroLastLogin.description=A lista de membros do clã deixa a data do último login vazia quando o servidor envia 0, em vez de mostrar 1970-01-01.
 UiTweaks.CloseCutinOnEsc.label=Esc fecha a ilustração do NPC
 UiTweaks.CloseCutinOnEsc.description=Esc primeiro fecha uma ilustração de NPC aberta antes de fechar janelas ou abrir o menu de opções.
-UiTweaks.ChatAltGr.label=Caracteres AltGr no chat
-UiTweaks.ChatAltGr.description=Caracteres digitados com AltGr (Ctrl+Alt), como o @ em muitos layouts de teclado, chegam à caixa de chat em vez de serem engolidos por um atalho. Ligado por padrão.
+UiTweaks.ChatAltGr.label=Caracteres AltGr nas caixas de texto
+UiTweaks.ChatAltGr.description=Os caracteres digitados com AltGr (Ctrl+Alt), como o @ em muitos layouts de teclado, chegam Ã  caixa de texto em que vocÃª estÃ¡ digitando (chat, sussurros, as linhas de emoticons do Alt+M e qualquer outra caixa) em vez de acionar um atalho. Alt ou Ctrl sozinhos continuam funcionando como atalho. Ativado por padrÃ£o.
 UiTweaks.VendingLimit.label=Limite de preço de venda
 UiTweaks.VendingLimit.description=Maior preço que uma loja de venda aceita sem limitar (o jogo limita em 1.000.000.000). No máximo 2.147.483.647; o servidor também precisa permitir.
 UiTweaks.PlainNameBrackets.label=Colchetes simples nos nomes
