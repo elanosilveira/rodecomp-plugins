@@ -1,7 +1,7 @@
 // Direct3D 9: the layer on the game's own device, with no translation. reshade::d3d9::device_impl wraps the
 // IDirect3DDevice9 the game created; it is the layer's device and its command list at once (Direct3D 9 draws
 // immediately). Nothing is created while no callback is registered.
-// - World callbacks: CRendererDX9::DrawDepthQueue (hooked) for queue_01E0, the first no-depth queue, is where the world
+// - World callbacks: CRendererDX9::DrawDepthQueue (hooked) for noDepthAdditiveQueue, the first no-depth queue, is where the world
 //   is finished and the interface has not been drawn yet. They run between a state_block capture and apply.
 // - Draw callbacks: CRendererDX9::DrawPrimitive (hooked) is what the renderer's queues draw every command with. A
 //   callback runs with the game's state. The device is put back to what the game's state cache (DeviceStateDX9) says,
@@ -345,7 +345,7 @@ namespace renderlayer {
 
       void DrawDepthQueueDetour(bool sort, std::vector<DepthPrimitive>& queue) {
         Flush();
-        if (&queue == &this->queue_01E0 && HasWorldCallbacks() && Ensure(this->nativeDevice)) {
+        if (&queue == &this->noDepthAdditiveQueue && HasWorldCallbacks() && Ensure(this->nativeDevice)) {
           g_continued = false;
           RenderLayerFrame frame;
           IDirect3DSurface9* target;

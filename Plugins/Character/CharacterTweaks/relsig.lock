@@ -27,7 +27,7 @@
 ?PartyAt@CSession@@QBE?AUMessengerMember@@H@Z 9e8479a363439fe6
 ?PartyCount@CSession@@QBEHXZ a66f824e950bed8e
 ?ProcessActorPick@CGameMode@@QAEXAAHPAUActorPickInfo@@PAVCGameActor@@@Z 3cd1cde9c6df9459
-?ProcessGroundClick@CGameMode@@QAEHH@Z 27a5c87f0b9f0a01
+?ProcessGroundClick@CGameMode@@QAEHH@Z 34b2ccbd7fe711dc
 ?ReceiveActorMoveEntryLegacy@CGameMode@@QAEXPBE@Z c5624643c6508935
 ?ReceiveActorMoveEntryNamed@CGameMode@@QAEXPBE@Z 3ba748934e57a7a5
 ?ReceiveActorMoveEntryOld0@CGameMode@@QAEXPBE@Z af2ee2530d2001e8
@@ -51,10 +51,10 @@
 ?Render@CPc@@UAEXH@Z 8ce4a2e1ee0fdf32
 ?Send@CConnection@@QAE_NHPBX@Z 56fc1ea0d0e5dff4
 ?SendMsg@CCharacterNpc@@UAEXPAVCGameObject@@_J111111@Z 5a5dfc2fa6796fdc
-?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z 35ee0a619b24f231
-?SendMsg@CGameMode@@UAEHHHHHH@Z 59270094e2d93d75
+?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z 1add57ace1bc9f77
+?SendMsg@CGameMode@@UAEHHHHHH@Z 2f06a65c29d7dc24
 ?SendMsg@CPlayer@@UAEXPAVCGameObject@@_J111111@Z 81b814729bae1493
-?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z f40d48c42d1f50fd
+?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z bc2fe832b534bdd2
 ?SetAction@CGameActor@@UAEXIHH@Z b578ff015694ac90
 ?SetClairvoyance@CGameMode@@QAEXE@Z 21932bafca99dbb8
 ?SetSprShield@CPc@@UAEXH@Z 37ad037ca996cca6

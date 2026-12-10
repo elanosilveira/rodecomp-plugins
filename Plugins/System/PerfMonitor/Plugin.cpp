@@ -173,10 +173,10 @@ namespace {
       return 0;
     }
     return static_cast<std::uint32_t>(
-      r->queue_015C.size() + r->queue_0168.size() + r->queue_0174.size() + r->queue_0180.size() + r->queue_018C.size() + r->queue_0198.size() +
-      r->queue_01A4.size() + r->queue_01B0.size() + r->queue_01BC.size() + r->queue_01C8.size() + r->queue_01D4.size() + r->queue_01E0.size() +
-      r->queue_01EC.size() + r->lightmappedFirst.size() + r->lightmappedSecond.size() + r->queue_0210.size() + r->queue_021C.size() +
-      r->queue_0228.size() + r->queue_0234.size() + r->queue_0240.size());
+      r->opaqueQueue.size() + r->preOpaqueQueue.size() + r->postOpaqueQueue.size() + r->depthSortedAlphaQueue.size() + r->alphaTestedQueue.size() + r->noDepthAlphaQueue.size() +
+      r->alphaQueue.size() + r->secondaryOpaqueQueue.size() + r->secondaryAlphaQueue.size() + r->depthSortedAdditiveQueue.size() + r->additiveQueue.size() + r->noDepthAdditiveQueue.size() +
+      r->customBlendQueue.size() + r->lightmappedFirst.size() + r->lightmappedSecond.size() + r->topmostCustomBlendQueue.size() + r->topmostAlphaQueue.size() +
+      r->highAlphaRefQueue.size() + r->noDepthCustomBlendQueue.size() + r->auxiliaryQueue.size());
   }
 
   struct ModeHook : CMode {

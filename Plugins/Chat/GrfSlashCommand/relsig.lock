@@ -3,7 +3,7 @@
 ?Add@PakRegistry@@QAE_NPBD@Z 8cf8f91d348ab4e9
 ?GetTalkType@CSession@@QAEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z 9a7fe4b20e77efb4
 ?Init@CSession@@QAEXXZ 10104963451fb118
-?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z f40d48c42d1f50fd
+?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z bc2fe832b534bdd2
 # source e491287a99689077
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0V?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@$$QAV?$allocator@D@1@@Z 489ac091883789ae

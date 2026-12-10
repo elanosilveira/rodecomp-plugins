@@ -8,11 +8,11 @@
 ?Length@UIEditCtrl@@QBEHXZ 2b90cc2968137614
 ?LookupMessage@@YAPBDH@Z dc6e12be29c10a63
 ?Send@CConnection@@QAE_NHPBX@Z 56fc1ea0d0e5dff4
-?SendMsg@CGameMode@@UAEHHHHHH@Z 59270094e2d93d75
+?SendMsg@CGameMode@@UAEHHHHHH@Z 2f06a65c29d7dc24
 ?SendMsg@UIChangeNameWnd@@UAEHPAVUIWindow@@HHHHH@Z 48315018939350ad
 ?SendMsg@UILoginWnd@@UAEHPAVUIWindow@@HHHHH@Z de25d03897bf5c80
 ?SendMsg@UINewMakeCharWnd@@UAEHPAVUIWindow@@HHHHH@Z a2c25a4381b5836e
-?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z f40d48c42d1f50fd
+?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z bc2fe832b534bdd2
 ?StringFormat@@YAHPADIIPBDZZ 6625f176c01e5647
 ?ValidateCharacterName@CSession@@QAE_NPBD@Z c3ea24f577cac251
 # source becce29d441fa3e5

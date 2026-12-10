@@ -2,7 +2,7 @@
 # relsig-id v1-msvc14.29.30133-968a3e817ad4
 ?CloseWindow@UIWindowMgr@@QAE_NH@Z 82504858a4da90a6
 ?Initialize@CLoginMode@@UAEXPBD@Z d199a777ad7825a2
-?OnChangeState@CLoginMode@@UAEXH@Z 60ffb82140f28570
+?OnChangeState@CLoginMode@@UAEXH@Z 7d2fa9643f9017fb
 ?SendMsg@UILoginWnd@@UAEHPAVUIWindow@@HHHHH@Z de25d03897bf5c80
 ?ShowErrorDialog@@YAHPBDI@Z db4ea46c2caee7da
 # source f7bfa9d70e0fa65f

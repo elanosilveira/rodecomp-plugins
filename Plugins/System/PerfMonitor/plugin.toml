@@ -1,6 +1,6 @@
 name = "PerfMonitor"
 category = "System"
-version = "1.2.1"
+version = "1.2.2"
 description = "Measures how the game performs while you play: frames per second, what each frame spends its time on, a flame graph of the game's code, its threads and the connection's latency. Open the page it serves in a browser on this computer, or connect an AI tool to it. Nothing is sent anywhere else."
 libs = ["ws2_32.lib", "dbghelp.lib", "user32.lib"]
 

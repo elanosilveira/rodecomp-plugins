@@ -22,7 +22,7 @@
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 2f6c558d3fdfd254
 ?Load@ResourceMgr@@QAEPAVCRes@@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z d0a9c24c1ea2f37d
 ?LookupMessage@@YAPBDH@Z dc6e12be29c10a63
-?OnChangeState@CLoginMode@@UAEXH@Z 60ffb82140f28570
+?OnChangeState@CLoginMode@@UAEXH@Z 7d2fa9643f9017fb
 ?OnCreate@UINewMakeCharWnd@@UAEXHH@Z 2157e98bdeb780b8
 ?Paint@UIBitmapButton@@UAEXXZ ca8f51991db21278
 ?Paint@UIDescriptRace@@UAEXXZ c1ec5a9655063de2

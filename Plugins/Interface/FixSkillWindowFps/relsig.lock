@@ -4,7 +4,7 @@
 ??1FuncDrawWNDChar@@UAE@XZ e107fdf82a6e8d57
 ?ClearSurface@UIWindow@@QAEXI@Z 90851ea2c2b0ebb6
 ?DragAndDrop@UIEquipWnd@@UAEXHHH@Z 6545c06959edb493
-?Draw@FuncDrawWNDChar@@QAEX_N@Z 6e04862492851d11
+?Draw@FuncDrawWNDChar@@QAEX_N@Z bd98544364a87226
 ?DrawBitmap@UIWindow@@QAEXHHPAVCBitmapRes@@H@Z f95ec6250429f855
 ?DrawCenteredText@UIWindow@@QAEXHHPBDHHHIE@Z 023001da0b0f7c99
 ?DrawCharacter@UINewSkillListWnd@@QAEXXZ 45bbf121a13c1fc3

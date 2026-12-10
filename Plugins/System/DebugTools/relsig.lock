@@ -6,7 +6,7 @@
 ?Initialize@CLoginMode@@UAEXPBD@Z d199a777ad7825a2
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 2f6c558d3fdfd254
 ?Lookup@PacketLengths@@QBE?AUPacketLengthResult@@H@Z df3ea7b3e73c660c
-?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z f40d48c42d1f50fd
+?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z bc2fe832b534bdd2
 ?Update@CGameMode@@UAEXXZ 7b2c6e65e74be429
 # source 0c94ced467d75192
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c

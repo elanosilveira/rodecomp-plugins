@@ -8,7 +8,7 @@
 ?GetUserCountText@@YAPBDG@Z 5cab1aa45e13a2bd
 ?LookupMessage@@YAPBDH@Z dc6e12be29c10a63
 ?Send@CConnection@@QAE_NHPBX@Z 56fc1ea0d0e5dff4
-?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z f40d48c42d1f50fd
+?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z bc2fe832b534bdd2
 ?SetOption@@YAHPBD_N@Z efb82a080502c56e
 # source 8e2faec1e89bb973
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c

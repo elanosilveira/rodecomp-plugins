@@ -12,7 +12,7 @@
 ?LookupWindow@UIWindowMgr@@QAEPAVUIWindow@@W4WindowId@@@Z 5aa58ca86c078d9a
 ?Paint@UICashShopWnd@@UAEXXZ 6e58d59563a0f76c
 ?ReceivePendingItem1718List@CGameMode@@QAEXPBE@Z 3a899f8d604b1d71
-?ReceiveTypedItemList@CGameMode@@QAEXPBE@Z bc0ae8b787ca9e04
+?ReceiveTypedItemList@CGameMode@@QAEXPBE@Z 94d4dc543d2dcaa5
 ?SendMsg@UICashShopWnd_Cart@@UAEHPAVUIWindow@@HHHHH@Z 6ccadf7ba1923c99
 ?SetItemId@ITEM_INFO@@QAEXH@Z a7cb6a6ce4a94cba
 ?SetName@ITEM_INFO@@QAE_NPBD@Z 465044fa5d443411

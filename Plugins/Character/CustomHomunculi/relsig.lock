@@ -3,7 +3,7 @@
 ?Call@LuaScript@@QAA_NV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PBDZZ b40230800cb69eb7
 ?GetJobName@CSession@@QAEPBDIH@Z 410010dcb34d5bac
 ?GetNpcLocationRadius@CSession@@QAEMHE@Z 145496402ce276a3
-?InitJobNameTable@CSession@@QAEXXZ 7d73acedc3263c73
+?InitJobNameTable@CSession@@QAEXXZ 86745ce668603146
 ?IsCompanionJob@CSession@@QBEHI@Z e6dd99ab3cd4105a
 ?SetActionName@CRenderObject@@QAEXPBD@Z ff8b51dc3f184cd5
 ?SetSprJob@CNpc@@UAEXH@Z 938c860c00365870
