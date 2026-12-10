@@ -1,0 +1,9 @@
+name = "KafraArchives"
+category = "Data"
+version = "1.0.0"
+description = "Lets the game read .kafra archives, a much smaller repack of GRF archives, wherever it reads a .grf: data.kafra replaces a missing data.grf, and a .kafra can be listed like any other archive. Files come back in their original formats."
+libs = ["kernel32.lib", "ntdll.lib", "userenv.lib", "ws2_32.lib", "dbghelp.lib", "synchronization.lib"]
+rust = "ffi"
+
+[dependencies]
+AllowModifiedGrfs = "^1.0.0"

@@ -397,6 +397,9 @@ GrfsEmbedded.Source.DataGrf.description=Only data.grf, like the original game.
 GrfsEmbedded.Archives.label=GRF archives
 GrfsEmbedded.Archives.description=Archives to load instead of data.grf, later ones take priority.
 
+# KafraArchives
+KafraArchives.description=Lets the game read .kafra archives, a much smaller repack of GRF archives, wherever it reads a .grf: data.kafra replaces a missing data.grf, and a .kafra can be listed like any other archive. Files come back in their original formats.
+
 # ReadDataFolderFirst
 ReadDataFolderFirst.description=Reads loose files from the data folder before the GRF archives, for testing and customising without repacking. Loose files are accepted by the client's file check, which would otherwise close the game with "The client file has been tampered with".
 
