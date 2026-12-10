@@ -305,12 +305,16 @@ RUST_TARGET = "i686-pc-windows-msvc"
 
 
 def build_rust(plugin, target_dir: Path) -> Path:
-    """Builds the plugin's Rust static library with cargo (it decides what is up to date) and returns its path."""
+    """Builds the plugin's Rust static library with cargo (it decides what is up to date) and returns its path.
+    Source paths are remapped as release.py does for the manager (cargo home -> cargo/, repository ->
+    rodecomp-plugins/), so panic messages in the DLL carry no path of the build machine."""
     crate = plugin.directory / plugin.rust
     command = ["cargo", "build", "--release", "--locked", "--quiet", "--target", RUST_TARGET,
                "--manifest-path", str(crate / "Cargo.toml"), "--target-dir", str(target_dir)]
+    cargo_home = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo").resolve()
+    remap = [f"--remap-path-prefix={cargo_home}=cargo", f"--remap-path-prefix={ROOT}=rodecomp-plugins"]
     try:
-        result = subprocess.run(command, capture_output=True, text=True)
+        result = subprocess.run(command, capture_output=True, text=True, env=dict(os.environ, RUSTFLAGS=" ".join(remap)))
     except FileNotFoundError:
         sys.exit(f"{plugin.name}: needs Rust (https://rustup.rs) and `rustup target add {RUST_TARGET}`")
     if result.returncode != 0:
