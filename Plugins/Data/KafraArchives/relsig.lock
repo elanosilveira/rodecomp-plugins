@@ -13,7 +13,7 @@
 ?Open@CMemMapPakFile@@QAE_NPBD@Z 36ea1b65e72ef0d8
 ?ReadAuxiliary@CGPak@@QAEXAAV?$vector@EV?$allocator@E@std@@@std@@PA_J@Z dacf93e4f3813d32
 ?ReadAuxiliaryIdentifier@@YA_JV?$span@$$CBE$0PPPPPPPP@@std@@@Z 5c6ceb076562bcf9
-# source ceb0ac3ed94ffbbf
+# source 75777d93ffdc9cf5
 @ ??$?0$$QAPBVCGPak@@$$Z$$V@?$pair@QBVCGPak@@PAUKafra@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAPBVCGPak@@@1@V?$tuple@$$V@1@@Z d5d9a958c60b9a03
 @ ??$?0$$QAPBVCPakFile@@$$Z$$V@?$pair@QBVCPakFile@@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAPBVCPakFile@@@1@V?$tuple@$$V@1@@Z 763399b5eab2d069
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c

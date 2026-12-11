@@ -9,7 +9,7 @@
 // - CGPak::Find: looks the name up in the kafra index. The game's names are CP949 (lowercased, ASCII only), kafra's
 //   UTF-8. The entry gets the rebuilt size, which ReadArchive allocates; a sealed entry also its GRF flags and stored
 //   size, as the GRF's table would give them.
-// - CGPak::Extract: rebuilds the file (pictures from AVIF, sounds from Opus, ...) into the game's buffer. A sealed
+// - CGPak::Extract: rebuilds the file (pictures from JPEG XL, sounds from Opus, ...) into the game's buffer. A sealed
 //   entry (GRF flags 0x80: encrypted with keys from the login server's reply) is kept by kafra as the GRF held it, and
 //   goes to the game's own PakAuxiliary::Extract, as CGPak::Extract does for a GRF.
 // - CGPak::ReadAuxiliary: gives PakRegistry::ApplyAuxiliary (called with the login server's reply) the GRF's
