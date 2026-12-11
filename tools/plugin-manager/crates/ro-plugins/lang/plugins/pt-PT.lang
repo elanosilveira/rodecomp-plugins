@@ -23,6 +23,9 @@ CamAngle.Pitch.description=Inclinação inicial em graus: -65 é a mais baixa, -
 CamAngle.Range.label=Amplitude de inclinação
 CamAngle.Range.description=Até onde Shift+arrastar com o botão direito pode inclinar a câmara a partir de -45 nos mapas exteriores, em graus: 20 é o do próprio jogo; 29.5, 42 e 65 são escolhas comuns (65 pode mostrar falhas gráficas em alguns mapas).
 
+# FixWheelZoom
+FixWheelZoom.description=Faz cada movimento da roda do rato aproximar ou afastar a câmara (ou incliná-la com Shift): o jogo ignora muitos passos da roda, sobretudo com taxas de fotogramas altas ou ao rodá-la depressa.
+
 # FreeIndoorCamera
 FreeIndoorCamera.description=Ignora o indoorRswTable.txt: os mapas lá listados ficam com a câmara de exterior (rotação livre, zoom e inclinação de exterior) em vez da câmara fixa de interior.
 

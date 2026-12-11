@@ -23,6 +23,9 @@ CamAngle.Pitch.description=Starting pitch in degrees: -65 is the lowest, -35 the
 CamAngle.Range.label=Tilt range
 CamAngle.Range.description=How far Shift+right-drag may tilt the camera from -45 on outdoor maps, in degrees: 20 is the game's own; 29.5, 42 and 65 are common choices (65 may show glitches on some maps).
 
+# FixWheelZoom
+FixWheelZoom.description=Makes every turn of the mouse wheel zoom the camera (or tilt it with Shift): the game ignores many wheel notches, especially at high frame rates or when spinning the wheel quickly.
+
 # FreeIndoorCamera
 FreeIndoorCamera.description=Ignores indoorRswTable.txt: maps listed there get the outdoor camera (free rotation, outdoor zoom and pitch) instead of the fixed indoor one.
 
