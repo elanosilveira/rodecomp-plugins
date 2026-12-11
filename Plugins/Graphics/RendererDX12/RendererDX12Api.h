@@ -49,6 +49,9 @@ void SetActiveDeviceDX12(DeviceDX12* device);
 // is created, when the VSync plugin is loaded with vertical sync off.
 void SetUncappedDX12(bool uncapped);
 bool UncappedDX12();
+// Logs through the plugin host (RoPluginHost.log), once SetLogDX12 has its Log (RoPlugin_Init).
+void SetLogDX12(void (*log)(const char*, ...));
+void LogDX12(const char* format, ...);
 void RunFrameCallbacksDX12(DeviceDX12& device);
 bool HasWorldCallbacksDX12();
 void RunWorldCallbacksDX12(const RendererDX12WorldContext& context);

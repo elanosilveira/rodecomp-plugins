@@ -427,6 +427,15 @@ HRESULT DeviceDX12::Initialize(HWND windowHandle, UINT targetWidth, UINT targetH
       debug->EnableDebugLayer();
     }
   }
+  // DRED: if the GPU hangs or faults, the device keeps the last commands it ran and the faulting address, which
+  // ReportDeviceLost logs. Must be set before the device is created; costs a little GPU time per command list.
+  {
+    ComPtr<ID3D12DeviceRemovedExtendedDataSettings> dred;
+    if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&dred)))) {
+      dred->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+      dred->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+    }
+  }
   HRESULT hr = CreateDXGIFactory1(IID_PPV_ARGS(&m_factory));
   if (FAILED(hr)) return hr;
   const ComPtr<IDXGIAdapter1> adapter = FindAdapter(m_factory.Get(), displayDevice);
@@ -889,7 +898,10 @@ void DeviceDX12::Submit() {
 void DeviceDX12::WaitForFence(UINT64 value) {
   if (m_fence->GetCompletedValue() < value) {
     m_fence->SetEventOnCompletion(value, m_fenceEvent);
-    WaitForSingleObject(m_fenceEvent, INFINITE);
+    // A lost device never signals; a fence value of UINT64_MAX is how D3D12 reports it.
+    if (WaitForSingleObject(m_fenceEvent, 5000) == WAIT_TIMEOUT || m_fence->GetCompletedValue() == UINT64_MAX) {
+      ReportDeviceLost("waiting for the GPU", m_device->GetDeviceRemovedReason());
+    }
   }
 }
 
@@ -902,6 +914,9 @@ void DeviceDX12::Flush() {
 
 HRESULT DeviceDX12::Present() {
   const std::lock_guard<std::recursive_mutex> lock(m_lock);
+  if (m_lost) {
+    return DXGI_ERROR_DEVICE_REMOVED;
+  }
   // Dependent plugins draw over the finished frame (scene and HUD) before it is copied to the swap chain.
   RunFrameCallbacksDX12(*this);
   const UINT index = m_swapChain->GetCurrentBackBufferIndex();
@@ -916,8 +931,75 @@ HRESULT DeviceDX12::Present() {
   const HRESULT hr = m_uncapped ? m_swapChain->Present(0, m_swapChainFlags ? DXGI_PRESENT_ALLOW_TEARING : 0)
                                 : m_swapChain->Present(1, 0);
   m_frame = (m_frame + 1) % FrameCount;
+  if (FAILED(hr)) {
+    ReportDeviceLost("presenting", hr == DXGI_ERROR_DEVICE_REMOVED ? m_device->GetDeviceRemovedReason() : hr);
+    return hr;
+  }
   BeginRecording();
   return hr;
+}
+
+namespace {
+  const char* DredOperation(D3D12_AUTO_BREADCRUMB_OP op) {
+    switch (op) {
+    case D3D12_AUTO_BREADCRUMB_OP_SETMARKER: return "SetMarker";
+    case D3D12_AUTO_BREADCRUMB_OP_BEGINEVENT: return "BeginEvent";
+    case D3D12_AUTO_BREADCRUMB_OP_ENDEVENT: return "EndEvent";
+    case D3D12_AUTO_BREADCRUMB_OP_DRAWINSTANCED: return "DrawInstanced";
+    case D3D12_AUTO_BREADCRUMB_OP_DRAWINDEXEDINSTANCED: return "DrawIndexedInstanced";
+    case D3D12_AUTO_BREADCRUMB_OP_COPYBUFFERREGION: return "CopyBufferRegion";
+    case D3D12_AUTO_BREADCRUMB_OP_COPYTEXTUREREGION: return "CopyTextureRegion";
+    case D3D12_AUTO_BREADCRUMB_OP_COPYRESOURCE: return "CopyResource";
+    case D3D12_AUTO_BREADCRUMB_OP_RESOLVESUBRESOURCE: return "ResolveSubresource";
+    case D3D12_AUTO_BREADCRUMB_OP_CLEARRENDERTARGETVIEW: return "ClearRenderTargetView";
+    case D3D12_AUTO_BREADCRUMB_OP_CLEARDEPTHSTENCILVIEW: return "ClearDepthStencilView";
+    case D3D12_AUTO_BREADCRUMB_OP_RESOURCEBARRIER: return "ResourceBarrier";
+    case D3D12_AUTO_BREADCRUMB_OP_EXECUTEBUNDLE: return "ExecuteBundle";
+    case D3D12_AUTO_BREADCRUMB_OP_PRESENT: return "Present";
+    default: return "other";
+    }
+  }
+}
+
+void DeviceDX12::ReportDeviceLost(const char* where, HRESULT result) {
+  if (m_lost) {
+    return;
+  }
+  m_lost = true;
+  LogDX12("RendererDX12: the GPU stopped answering while %s (0x%08X: %s); nothing more is drawn, restart the game",
+          where, static_cast<unsigned>(result),
+          result == DXGI_ERROR_DEVICE_HUNG ? "a command ran too long, the driver was reset" :
+          result == DXGI_ERROR_DEVICE_RESET ? "the driver was reset" :
+          result == DXGI_ERROR_DEVICE_REMOVED ? "device removed" :
+          result == DXGI_ERROR_DRIVER_INTERNAL_ERROR ? "driver internal error" :
+          result == DXGI_ERROR_INVALID_CALL ? "an invalid command (bad resource or state)" : "see the code");
+  ComPtr<ID3D12DeviceRemovedExtendedData> dred;
+  if (FAILED(m_device.As(&dred))) {
+    LogDX12("RendererDX12: no DRED data (unsupported by this Windows or driver)");
+    return;
+  }
+  D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT breadcrumbs = {};
+  if (SUCCEEDED(dred->GetAutoBreadcrumbsOutput(&breadcrumbs))) {
+    // Each command list: the operations it recorded, and how many the GPU finished. The first list not finished
+    // holds the command that hung or faulted.
+    for (const D3D12_AUTO_BREADCRUMB_NODE* node = breadcrumbs.pHeadAutoBreadcrumbNode; node; node = node->pNext) {
+      const UINT done = node->pLastBreadcrumbValue ? *node->pLastBreadcrumbValue : 0;
+      if (done >= node->BreadcrumbCount) {
+        continue;
+      }
+      LogDX12("RendererDX12: DRED: a command list stopped after %u of %u operations:", done, node->BreadcrumbCount);
+      const UINT first = done > 8 ? done - 8 : 0;
+      for (UINT index = first; index < node->BreadcrumbCount && index < done + 4; ++index) {
+        LogDX12("RendererDX12: DRED:   %s%u %s", index == done ? "-> " : "   ", index, DredOperation(node->pCommandHistory[index]));
+      }
+    }
+  }
+  D3D12_DRED_PAGE_FAULT_OUTPUT fault = {};
+  if (SUCCEEDED(dred->GetPageFaultAllocationOutput(&fault)) && fault.PageFaultVA) {
+    LogDX12("RendererDX12: DRED: GPU page fault at 0x%llX (%s)", static_cast<unsigned long long>(fault.PageFaultVA),
+            fault.pHeadRecentFreedAllocationNode ? "near a resource freed just before" :
+            fault.pHeadExistingAllocationNode ? "in a live resource" : "in no known resource");
+  }
 }
 
 void DeviceDX12::SetRenderTarget(GpuResource* target) {

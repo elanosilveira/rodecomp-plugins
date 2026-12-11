@@ -3,6 +3,8 @@
 #include "RenderSystemDX12.h"
 
 #include <algorithm>
+#include <cstdarg>
+#include <cstdio>
 #include <utility>
 #include <vector>
 
@@ -108,6 +110,26 @@ void SetUncappedDX12(bool uncapped) {
 
 bool UncappedDX12() {
   return g_uncapped;
+}
+
+namespace {
+  void (*g_log)(const char*, ...);
+}
+
+void SetLogDX12(void (*log)(const char*, ...)) {
+  g_log = log;
+}
+
+void LogDX12(const char* format, ...) {
+  if (!g_log) {
+    return;
+  }
+  char text[1024];
+  va_list arguments;
+  va_start(arguments, format);
+  std::vsnprintf(text, sizeof(text), format, arguments);
+  va_end(arguments);
+  g_log("%s", text);
 }
 
 void RunFrameCallbacksDX12(DeviceDX12& device) {

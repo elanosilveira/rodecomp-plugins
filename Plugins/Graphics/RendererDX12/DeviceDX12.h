@@ -165,6 +165,10 @@ private:
   void BeginRecording();
   void Submit();
   void WaitForFence(UINT64 value);
+  // Once the GPU stops answering (a driver reset: Windows event 153 from nvlddmkm, or a removed device), logs the
+  // reason and, with DRED, the last commands the GPU ran and the faulting address. Further frames are not drawn.
+  void ReportDeviceLost(const char* where, HRESULT result);
+  bool m_lost = false;
   void BindTarget();
   RendererDX12WorldContext WorldContext();
   // After a callback recorded its own work: the device's heaps, root signature, pipeline, table and target are bound

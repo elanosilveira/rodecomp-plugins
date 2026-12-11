@@ -254,6 +254,7 @@ namespace {
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_host = host;
+  SetLogDX12(host->Log);
   constexpr const char* name = "RendererDX12";
   return host->Replace(FunctionAddress(&EnumerateRenderBackends), FunctionAddress(&EnumerateRenderBackendsDX12), name) &&
          host->Replace(FunctionAddress(&EnumerateRenderAdapters), FunctionAddress(&EnumerateRenderAdaptersDX12), name) &&
