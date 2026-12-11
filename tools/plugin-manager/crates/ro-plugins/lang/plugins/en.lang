@@ -1100,7 +1100,7 @@ ClientInfo.VersionCashShopBits.OldExtended.description=Sends 0x80000002.
 ClientInfo.VersionCashShopBits.Both.label=Both
 ClientInfo.VersionCashShopBits.Both.description=Sends 0x80000003.
 ClientInfo.FixedServer.label=Fixed server
-ClientInfo.FixedServer.description=host:port every connection goes to (login, character and map servers alike), whatever clientinfo.xml or the server says. Empty, as the game does: no fixed server.
+ClientInfo.FixedServer.description=host:port of the login server; every connection (login, character and map servers alike) goes to this host, whatever clientinfo.xml or the server says, and the character and map servers keep the ports the server gives. Empty, as the game does: no fixed server.
 
 # LoginBackground
 LoginBackground.description=Draws the official login screen overlay (logo panels and background layout) on every service type.

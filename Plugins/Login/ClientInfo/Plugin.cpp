@@ -29,15 +29,18 @@
 //   port instead of kRO's. Connect only resolves a host name in overrideAddress, and only as "host:port" (otherwise it
 //   passes the text to inet_addr), so the detour always writes "<domain or address>:<port>" there: a host name in
 //   <address> or a <domain> without a port then connects too (WARP AllowHostnameAddress).
-// - Agency: with a clientinfo address, LMM_SET_STATE_GET_EMAIL_ADDRESS to LOGIN_STATE_CONNECT_AGENCY (the login
-//   window's OK on service type 0: Gravity's original sends 0x2735 with 38, which connects to kro-agency) asks for
-//   LOGIN_STATE_CONNECT_ACCOUNT_SERVER instead, so the account login above goes to the clientinfo server.
+// - Agency: with a clientinfo address or a FixedServer, LMM_SET_STATE_GET_EMAIL_ADDRESS to LOGIN_STATE_CONNECT_AGENCY
+//   (the login window's OK on service type 0: Gravity's original sends 0x2735 with 38, which connects to kro-agency)
+//   asks for LOGIN_STATE_CONNECT_ACCOUNT_SERVER instead, so the account login goes to that server. Left alone, a
+//   FixedServer would receive the agency's ID_CT_AUTH packet, which an emulator answers by disconnecting.
 // - 0007 (LoginVersionFlag): Gravity only reads g_serviceFlag07 as the version of the login packets (0x64, 0x825,
 //   0xC0E and the ban notice), so it is set to 0x80000000 instead of the langtype. VersionCashShopBits ORs in 1 (NEMO
 //   ExtendCashShop) and/or 2 (ExtendOldCashShop), the flags NEMO SendClientFlags sends when those patches are on.
 // - FixedServer (NEMO SetHardcodedServerIp): every CConnection::Connect (account, character and map server alike)
-//   goes to this "host:port", whatever clientinfo.xml or the server's redirects say. Connect resolves a host name
-//   only as "host:port" in overrideAddress, which the detour always fills.
+//   goes to this host, whatever clientinfo.xml or the server's redirects say; the port only replaces the account
+//   server's, since the character and map servers listen on the ports the server sends (forcing 6900 everywhere
+//   sent the character server's 0x65 to rAthena's login server). Connect resolves a host name only as "host:port"
+//   in overrideAddress, which the detour always fills.
 // - Y (AlwaysSendLogin): OnChangeState(4) skips the 0x64 packet for service types 0, 12 and 18 right after
 //   SendExecutableDigest. That detour hides the type (g_serviceType = -1 takes the plain-password path) until
 //   CConnection::Send of the 0x64 packet, whose client type GetClientType then recomputes with the real service
@@ -395,7 +398,7 @@ namespace {
 
   struct LoginModeHook : CLoginMode {
     int SendMsgDetour(int event, int argument1, int argument2, int argument3, int argument4) {
-      if (event == LMM_SET_STATE_GET_EMAIL_ADDRESS && argument1 == LOGIN_STATE_CONNECT_AGENCY && g_hasAddress) {
+      if (event == LMM_SET_STATE_GET_EMAIL_ADDRESS && argument1 == LOGIN_STATE_CONNECT_AGENCY && (g_hasAddress || !g_fixedServer.empty())) {
         argument1 = LOGIN_STATE_CONNECT_ACCOUNT_SERVER;
       }
       if (g_serverList || g_serverListFirst || g_cancelButton) {
@@ -503,13 +506,18 @@ namespace {
   struct ConnectionHook : CConnection {
     bool ConnectDetour(const ConnectionEndpoint& endpoint) {
       if (!g_fixedServer.empty()) {
+        // The host is forced for every server; the port only for the account server: the character and map servers
+        // keep the port the server sends (they listen on their own ports).
         ConnectionEndpoint fixed = endpoint;
         const std::size_t colon = g_fixedServer.rfind(':');
         const std::string hostName = g_fixedServer.substr(0, colon);
         std::strncpy(fixed.address, hostName.c_str(), sizeof(fixed.address) - 1);
         fixed.address[sizeof(fixed.address) - 1] = '\0';
-        fixed.port = std::atoi(g_fixedServer.c_str() + colon + 1);
-        std::strncpy(fixed.overrideAddress, g_fixedServer.c_str(), sizeof(fixed.overrideAddress) - 1);
+        if (g_accountLogin) {
+          fixed.port = std::atoi(g_fixedServer.c_str() + colon + 1);
+        }
+        const std::string target = hostName + ":" + std::to_string(fixed.port);
+        std::strncpy(fixed.overrideAddress, target.c_str(), sizeof(fixed.overrideAddress) - 1);
         fixed.overrideAddress[sizeof(fixed.overrideAddress) - 1] = '\0';
         return (this->*g_connect)(fixed);
       }

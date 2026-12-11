@@ -31,7 +31,7 @@
 ?SetSize@UIWindow@@QAEXHH@Z 70127c9b5401140a
 ?Text@XmlNode@@QAEABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ 1eb17f7416c3cec1
 ?WindowPolicy@UIWindowMgr@@QBEHHH@Z 6afe42e9458bbd1b
-# source 2d0a75b963b93bc5
+# source f5faae68019cc72a
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0AAV?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@AAV?$allocator@D@1@@Z 489ac091883789ae
 @ ??$?0ABV?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@ABV?$allocator@D@1@@Z 489ac091883789ae
@@ -362,7 +362,7 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _ClientInfo_LoginServer cc75f61537aa1492
-@ _RoPlugin_Init d85030ceecee0a25
+@ _RoPlugin_Init 1fa567879bba3ba5
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vsprintf_s_l 862b47106529c4bd
 @ _sprintf_s d0ed2abd08f7642b
@@ -390,7 +390,7 @@
 @ static:?ApplyConnection@?A@@YAXPAUXmlNode@@@Z 44ce4339f8b57b1b
 @ static:?ApplyServiceType@?A@@YAXPAUXmlNode@@@Z 3df587ca436c95bb
 @ static:?ChildText@?A@@YAPBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAUXmlNode@@PBD@Z ab56d7946cdce428
-@ static:?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z 489d9ebd1d23d032
+@ static:?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z 5fe5167e498e97fe
 @ static:?Connection@?A@@YAPAUXmlNode@@H@Z 14fe5e3663c17154
 @ static:?ConnectionCount@?A@@YAHXZ 45d2227627d1e1eb
 @ static:?CopyWithoutColors@?A@@YAXABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PADI@Z cea7da1631222ae7
@@ -413,7 +413,7 @@
 @ static:?RestoreServiceType@?A@@YAXXZ 8761ecb7b2fa95ba
 @ static:?SendDetour@ConnectionHook@?A@@QAE_NHPBX@Z f63bf68931dffe13
 @ static:?SendExecutableDigestDetour@LoginModeHook@?A@@QAEXXZ 2c9c012cbc615981
-@ static:?SendMsgDetour@LoginModeHook@?A@@QAEHHHHHH@Z 94ead817252769b9
+@ static:?SendMsgDetour@LoginModeHook@?A@@QAEHHHHHH@Z e3ea85a393d24b80
 @ static:__catch$??$_Emplace_reallocate@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAEPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@QAV21@ABV21@@Z$0 c9e2da2a6889f3af
 @ static:__catch$??$_Emplace_reallocate@H@?$vector@HV?$allocator@H@std@@@std@@QAEPAHQAH$$QAH@Z$0 3df5df0dc5297855
 @ static:__catch$??$_Emplace_reallocate@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAEPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@QAV21@$$QAV21@@Z$0 c5dc12774b271564
@@ -450,7 +450,7 @@
 @ static:__ehhandler$??_Gbad_array_new_length@std@@UAEPAXI@Z 07e7236f23239636
 @ static:__ehhandler$??_Gexception@std@@UAEPAXI@Z 2a69b55f23d4da86
 @ static:__ehhandler$?ApplyConnection@?A@@YAXPAUXmlNode@@@Z c75e3c62c3c9f733
-@ static:__ehhandler$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z 2ef895e6972f793e
+@ static:__ehhandler$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z fc2ccad060f595de
 @ static:__ehhandler$?FillServerList@?A@@YAHPAVCLoginMode@@@Z 9d8f8064fdb730d3
 @ static:__ehhandler$?InitializeServiceStringsDetour@?A@@YAXPAD@Z a1fe668420efc6d8
 @ static:__ehhandler$?LoadDocument@?A@@YAXXZ f4fb69235b8e89b0
@@ -494,12 +494,15 @@
 @ static:__unwindfunclet$?ApplyConnection@?A@@YAXPAUXmlNode@@@Z$0 c75e3c62c3c9f733
 @ static:__unwindfunclet$?ApplyConnection@?A@@YAXPAUXmlNode@@@Z$2 c75e3c62c3c9f733
 @ static:__unwindfunclet$?ApplyConnection@?A@@YAXPAUXmlNode@@@Z$3 c75e3c62c3c9f733
-@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$0 2ef895e6972f793e
-@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$1 2ef895e6972f793e
-@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$2 2ef895e6972f793e
-@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$3 2ef895e6972f793e
-@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$4 2ef895e6972f793e
-@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$5 2ef895e6972f793e
+@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$0 fc2ccad060f595de
+@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$1 fc2ccad060f595de
+@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$3 fc2ccad060f595de
+@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$4 fc2ccad060f595de
+@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$5 fc2ccad060f595de
+@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$6 fc2ccad060f595de
+@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$7 fc2ccad060f595de
+@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$8 fc2ccad060f595de
+@ static:__unwindfunclet$?ConnectDetour@ConnectionHook@?A@@QAE_NABUConnectionEndpoint@@@Z$9 fc2ccad060f595de
 @ static:__unwindfunclet$?FillServerList@?A@@YAHPAVCLoginMode@@@Z$0 9d8f8064fdb730d3
 @ static:__unwindfunclet$?FillServerList@?A@@YAHPAVCLoginMode@@@Z$1 9d8f8064fdb730d3
 @ static:__unwindfunclet$?InitializeServiceStringsDetour@?A@@YAXPAD@Z$0 a1fe668420efc6d8

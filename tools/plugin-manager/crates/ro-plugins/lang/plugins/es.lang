@@ -1100,7 +1100,7 @@ ClientInfo.VersionCashShopBits.OldExtended.description=Envía 0x80000002.
 ClientInfo.VersionCashShopBits.Both.label=Ambos
 ClientInfo.VersionCashShopBits.Both.description=Envía 0x80000003.
 ClientInfo.FixedServer.label=Servidor fijo
-ClientInfo.FixedServer.description=host:puerto al que va toda conexión (servidores de inicio de sesión, de personajes y de mapas), diga lo que diga clientinfo.xml o el servidor. Vacío, como el juego: sin servidor fijo.
+ClientInfo.FixedServer.description=host:puerto del servidor de inicio de sesión; todas las conexiones (servidores de inicio de sesión, de personajes y de mapas) van a este host, diga lo que diga clientinfo.xml o el servidor, y los servidores de personajes y de mapas conservan los puertos que da el servidor. Vacío, como hace el juego: ningún servidor fijo.
 
 # LoginBackground
 LoginBackground.description=Dibuja la capa oficial de la pantalla de inicio de sesión (paneles del logo y disposición del fondo) en todos los tipos de servicio.
