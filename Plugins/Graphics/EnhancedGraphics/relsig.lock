@@ -153,7 +153,7 @@
 ?Upload@TextureCache@@QAEPAVCTexture@@HHPBIHH_N11@Z 67b20febe4a359ea
 ?VisitChildren@UIWindow@@UAEXXZ 3df36258f54d5b76
 ?WaterLevel@GroundGeometry@@QBEMHH@Z 857ad9398501a031
-# source a39c7ff5d6d3af91
+# source 7254c2cd89902840
 @ ??$?0$$QAH$$Z$$V@?$pair@$$CBHH@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAH@1@V?$tuple@$$V@1@@Z d5d9a958c60b9a03
 @ ??$?0$$QAH$$Z$$V@?$pair@$$CBHV?$CResPtr@VCBitmapRes@@@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAH@1@V?$tuple@$$V@1@@Z 602195c71cb1e9ee
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
@@ -907,7 +907,7 @@
 @ ?InstallPanel@enhanced@@YA_NPBURoHostApi@@@Z 2768cd5ba6bad7f7
 @ ?InstallPostEffect@enhanced@@YA_NXZ 7db155b47ae37012
 @ ?InstallRainOcclusion@enhanced@@YA_NPBURoHostApi@@@Z de9ccdc0b6d61d0a
-@ ?InstallShadows@enhanced@@YA_NPBURoHostApi@@@Z 3672278988ee0afb
+@ ?InstallShadows@enhanced@@YA_NPBURoHostApi@@@Z 9de08af7761f4e32
 @ ?InstallSpriteInterpolation@enhanced@@YA_NPBURoHostApi@@@Z f827fc4d2e08e63e
 @ ?InstallWater@enhanced@@YA_NPBURoHostApi@@@Z 56ff708c8bed6918
 @ ?InstallWorldFrame@enhanced@@YA_NPBURoHostApi@@@Z de7dc0427d7b173d
@@ -1842,7 +1842,7 @@
 @ static:?DrawDetour@GroundHook@?A@enhanced@@QAEXHHAAUGroundCell@@PBM1@Z 22d3bfbc4feab4de
 @ static:?DrawLayerDetour@LayerHook@?A@enhanced@@QAEXHHPBUActionFrame@@USpriteLayerResources@@HH_N@Z 11c9eba1f5b5ac77
 @ static:?DrawQuad@?A@enhanced@@YA_NABURenderLayerDraw@@PAX@Z f97e3c6075c0f5f6
-@ static:?DrawQuadDetour@RenderObjectHook@?A@enhanced@@QAEXABUSpriteQuad@@PBIHMMH@Z dc3a897fb2e37da3
+@ static:?DrawQuadDetour@RenderObjectHook@?A@enhanced@@QAEXABUSpriteQuad@@PBIHMMH@Z d70bbfe9f6c69459
 @ static:?DrawShadowDetour@RenderObjectHook@?A@enhanced@@QAEXHM@Z 9d474cacecaf9ca7
 @ static:?DrawSplashes@?A@enhanced@@YAXPBMMM@Z 8da3f350fae79f09
 @ static:?DrawSpriteDetour@RenderObjectHook@?A@enhanced@@QAEXH_NM@Z 6584ecc1237d409e

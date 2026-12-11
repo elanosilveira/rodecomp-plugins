@@ -284,8 +284,11 @@ namespace enhanced {
 
     struct RenderObjectHook : CRenderObject {
       void DrawQuadDetour(const SpriteQuad& quad, const std::uint32_t* palette, int blend, float offsetX, float offsetY, int depthOffset) {
-        // Sprite cells only: no additive or custom-blend overlays (auras, flashes, outlines), nothing half faded.
-        const bool cast = g_state.gathering && (blend & (RSF_ADDITIVE | RSF_CUSTOM_BLEND)) == 0 && (quad.color >> 24) >= 0x80 && this->render.visible != 0;
+        // Sprite cells only: no additive or custom-blend overlays (auras, flashes, outlines), nothing half faded, and
+        // only objects the game gives a shadow (render.shadowVisible: actors and items; effects such as a warp's
+        // sparkles leave it off, as their particles are light, not bodies).
+        const bool cast = g_state.gathering && (blend & (RSF_ADDITIVE | RSF_CUSTOM_BLEND)) == 0 && (quad.color >> 24) >= 0x80 &&
+                          this->render.visible != 0 && this->render.shadowVisible != 0;
         const CRenderObject* previous = g_caster;
         g_caster = cast ? this : nullptr;
         (this->*g_drawQuad)(quad, palette, blend, offsetX, offsetY, depthOffset);
