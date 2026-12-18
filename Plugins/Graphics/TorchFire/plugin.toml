@@ -1,6 +1,6 @@
 name = "TorchFire"
 category = "Graphics"
-version = "1.9.2"
+version = "1.9.3"
 description = "Draws the torches on the maps anew on renderers that support graphics effects: a live flame instead of the game's blurred red blotch, a soft glow in the air around it, and a warm flickering light on the ground and the walls. On by default."
 
 [dependencies]

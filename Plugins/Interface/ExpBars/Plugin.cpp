@@ -256,6 +256,8 @@ namespace {
   }
 }
 
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Interface/Health & experience"; }
+
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_panel.count ? &g_panel : nullptr; }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {

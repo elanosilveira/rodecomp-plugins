@@ -71,6 +71,8 @@ namespace grass {
   }
 }
 
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Vegetation"; }
+
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
   return grass::g_installed ? &grass::panel : nullptr;
 }

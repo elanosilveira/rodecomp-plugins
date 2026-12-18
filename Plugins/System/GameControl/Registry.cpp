@@ -76,6 +76,7 @@ J Schema(const Provider& p,const std::vector<Binding>& bindings) {
     }
     const char* type=c.kind==ControlKind::Toggle?"boolean":c.kind==ControlKind::Choice?"enum":c.kind==ControlKind::Time?"time":"integer";
     J prop(obj,{{"label",Text(c.label)},{"type",type},{"minimum",c.minimum},{"maximum",c.maximum}});
+    prop["page"]=Text(b.page.c_str());
     if(c.kind==ControlKind::Choice) {
       J choices(arr);
       for(int i=0;i<=c.maximum;++i) choices.push_back(Text(c.choices[i]));

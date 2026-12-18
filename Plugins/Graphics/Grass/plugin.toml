@@ -1,6 +1,6 @@
 name = "Grass"
 category = "Graphics"
-version = "3.0.3"
+version = "3.0.4"
 description = "Grass blades grow out of the green ground of fields and towns, swaying and trodden down where characters walk. Needs a renderer that supports graphics effects. On by default when enabled."
 
 [dependencies]

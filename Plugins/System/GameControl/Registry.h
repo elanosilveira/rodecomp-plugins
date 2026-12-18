@@ -4,7 +4,7 @@
 #include <vector>
 
 namespace gamecontrol {
-  struct Binding { std::string id; const PanelControl* control; };
+  struct Binding { std::string id; const PanelControl* control; std::wstring page; };
   struct Provider {
     std::string plugin;
     PanelSettings settings = nullptr;

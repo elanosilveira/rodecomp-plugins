@@ -1,6 +1,6 @@
 name = "HatEffectDepth"
 category = "Graphics"
-version = "1.1.0"
+version = "1.1.1"
 description = "Screen-space STR effects that follow an actor in the world, such as hat effects, are depth tested at the actor's depth, so walls, models and closer characters hide them."
 
 [settings.ActorDepth]

@@ -119,6 +119,8 @@ namespace {
     }};
 }
 
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Character effects"; }
+
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return &panel; }
 
 RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {

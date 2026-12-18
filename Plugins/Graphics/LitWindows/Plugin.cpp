@@ -63,6 +63,8 @@ namespace litwindows {
   }
 }
 
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Lighting"; }
+
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
   using namespace litwindows;
   return !g_installed ? nullptr : g_startup.fireflies ? &fliesPanel : &plainPanel;

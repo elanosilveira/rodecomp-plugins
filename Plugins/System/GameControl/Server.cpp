@@ -11,7 +11,7 @@ namespace gamecontrol {
 namespace {
   SOCKET g_listener = INVALID_SOCKET;
   int g_port;
-  constexpr char kVersion[] = "2.0.0";
+  constexpr char kVersion[] = "2.1.0";
 
   struct ToolInfo {
     Tool tool;

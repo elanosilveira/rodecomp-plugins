@@ -1,6 +1,6 @@
 name = "MagicPowerGlow"
 category = "Graphics"
-version = "1.1.0"
+version = "1.1.1"
 description = "Makes the weapon glow while Mystical Amplification is active, as in older clients."
 
 [settings.Glow]

@@ -126,6 +126,8 @@ namespace {
     }};
 }
 
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Graphics/Effects"; }
+
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_ready ? &panel : nullptr; }
 
 RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {

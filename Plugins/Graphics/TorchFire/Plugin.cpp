@@ -263,6 +263,8 @@ namespace torchfire {
   }
 }
 
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Lighting"; }
+
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
   return torchfire::g_renderSprites ? &torchfire::panel : nullptr;
 }

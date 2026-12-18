@@ -189,6 +189,8 @@ namespace {
     }};
 }
 
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Vegetation"; }
+
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return &panel; }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {

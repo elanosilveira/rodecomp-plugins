@@ -316,9 +316,22 @@ the CLI stays in English (scripts read its output).
 
 ## GameControl extensions
 
-Enable GameControl only on a test client. Enter a map, press Pause/Break, and select a plugin. The panel edits
-live values. **Save settings** persists them on plugins that support saving. **Explore** opens the plugin's
-structured data and operations. A separate plugin window is never required to read data through MCP.
+Enable GameControl only on a test client. Enter a map, press Pause/Break, and select a page. Click a section
+heading to fold it. **Save settings** and **Restore** apply only to their section. Use `/graphics` to save
+Graphics previews, including weather and overall water strength. MCP still uses the original extension IDs.
+A separate plugin window is never required to read data through MCP.
+
+Plugins can export `RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1()` returning a shared page title
+(e.g. `L"Vegetation"`) or `L"Interface/Chat"` to group across categories. Otherwise the manifest category
+and panel title are used. Registry panels may export `GameControl_ControlOwnerV1(unsigned index)` returning
+the contributing plugin name, paired with `GameControl_RestoreControlV1(unsigned index)` for scoped resets.
+Each control appears once. Page names do not affect MCP property paths.
+`game_describe` includes the player-facing `page` for each property. Colour grade and weather choices
+blend from the current picture, including when a second preset is selected during a transition.
+
+In Video recorder, select the area by dragging its corners, then choose **Apply** or **Cancel**. The X on
+the dotted outline returns to full screen. In Scene Inspector drag the hierarchy scrollbar to browse models,
+click a texture for a preview, or toggle vertices and triangle edges independently on the selected model.
 
 GameControl 2 replaces `game_panels`, `game_panel_set` and plugin-specific tool registrations. Reconnect MCP
 after upgrading. Upgrade MapDebug to 3 and VideoRecorder to 2 with it. Core gameplay tools are unchanged.

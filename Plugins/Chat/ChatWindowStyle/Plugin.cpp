@@ -129,6 +129,8 @@ namespace {
     }};
 }
 
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Interface/Chat"; }
+
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_styled ? &panel : nullptr; }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {

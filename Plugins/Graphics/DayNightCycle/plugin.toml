@@ -1,6 +1,6 @@
 name = "DayNightCycle"
 category = "Graphics"
-version = "2.3.0"
+version = "2.3.1"
 description = "Moves the sun across outdoor maps, changing the light, shadows and water from dawn to night. Choose Real time, Fast cycle or Fixed time to start."
 
 [dependencies]

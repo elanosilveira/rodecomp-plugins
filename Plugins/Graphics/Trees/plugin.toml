@@ -1,6 +1,6 @@
 name = "Trees"
 category = "Graphics"
-version = "1.2.2"
+version = "1.2.3"
 description = "The leaves of the map's trees and bushes sway in the wind, and their crowns get rounder light, sunlight through their edges, a shade of their own and the season's colours. Needs a renderer that supports graphics effects. On by default when enabled."
 
 [dependencies]
