@@ -12,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+std::atomic<unsigned> diagFlagsDX12{0};
+
 namespace {
   DeviceDX12* g_device;
   // RendererDX12_GetStats may run on a background reader (PerfMonitor): it holds this shared while it reads the device,
@@ -40,18 +42,31 @@ bool RendererDX12_SetDiagnosticSink(const RendererDX12DiagnosticSink* sink, void
   if (!sink) {
     g_diagSink = {};
     g_diagUser = nullptr;
-  } else if (sink->version != 1 || sink->size < sizeof(RendererDX12DiagnosticSink)) {
+  } else if (!((sink->version == 1 && sink->size >= offsetof(RendererDX12DiagnosticSink, initializing)) ||
+               (sink->version == 2 && sink->size >= sizeof(*sink)))) {
     ReleaseSRWLockExclusive(&g_diagLock);
     return false;
   } else {
-    g_diagSink = *sink;
+    g_diagSink = {};
+    std::memcpy(&g_diagSink, sink, sink->version == 1 ? offsetof(RendererDX12DiagnosticSink, initializing) : sizeof(*sink));
     g_diagUser = user;
   }
+  diagFlagsDX12.store(!sink ? 0u : DiagActive | (g_diagSink.trackResources ? DiagResources : 0u) |
+                      (g_diagSink.markers ? DiagMarkers : 0u));
   ReleaseSRWLockExclusive(&g_diagLock);
   return true;
 }
 
+void DiagInitializingDX12(ID3D12Device* device, IDXGIFactory4* factory) {
+  AcquireSRWLockShared(&g_diagLock);
+  const auto fn = g_diagSink.initializing;
+  void* user = g_diagUser;
+  ReleaseSRWLockShared(&g_diagLock);
+  if (fn) fn(device, factory, user);
+}
+
 void DiagStageDX12(const char* name, unsigned code, unsigned long long value) {
+  if (!diagFlagsDX12.load(std::memory_order_relaxed)) return;
   AcquireSRWLockShared(&g_diagLock);
   const auto fn = g_diagSink.stage;
   void* user = g_diagUser;

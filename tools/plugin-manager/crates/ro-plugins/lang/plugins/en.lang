@@ -638,13 +638,13 @@ DisableEffects.Hallucination.label=No hallucination screen
 DisableEffects.Hallucination.description=Hallucination no longer makes your screen wave and turn upside down. Damage numbers still show scrambled values.
 
 # DX12Diagnostics
-DX12Diagnostics.description=Creates detailed reports and optional crash dumps in DX12Diagnostics\\ when DirectX 12 fails to start, loses the GPU, or crashes. Turn on only while troubleshooting.
+DX12Diagnostics.description=Stores troubleshooting sessions in DX12Diagnostics beside the game or in the temporary folder. Enable only while troubleshooting.
 DX12Diagnostics.EnableDred.label=Record GPU breadcrumbs (DRED)
 DX12Diagnostics.EnableDred.description=On by default while this plugin is enabled. Records the last GPU commands and page faults before a hang or driver reset. Slows rendering while turned on.
 DX12Diagnostics.DebugLayer.label=Enable Direct3D 12 debug layer
 DX12Diagnostics.DebugLayer.description=Validates DirectX 12 calls and saves warnings and errors into the report. Requires Windows Graphics Tools to be installed and significantly slows rendering.
 DX12Diagnostics.WriteMiniDump.label=Save crash minidump (.dmp)
-DX12Diagnostics.WriteMiniDump.description=On by default while this plugin is enabled. Writes a small .dmp crash dump next to the text report when the game crashes.
+DX12Diagnostics.WriteMiniDump.description=On by default. Crash and stall dumps may contain private data from game memory. Share only with trusted recipients.
 DX12Diagnostics.DisablePsoCache.label=Disable pipeline cache
 DX12Diagnostics.DisablePsoCache.description=Skips loading and saving cached pipelines to test whether a stale or driver-incompatible cache causes the crash.
 DX12Diagnostics.DisableFastDrawing.label=Disable fast sprite drawing
@@ -653,6 +653,19 @@ DX12Diagnostics.DisableDirectSwapChain.label=Disable direct swap chain rendering
 DX12Diagnostics.DisableDirectSwapChain.description=Always renders through an offscreen scene texture instead of drawing directly into the swap chain.
 DX12Diagnostics.DisableTableReuse.label=Disable descriptor table reuse
 DX12Diagnostics.DisableTableReuse.description=Stops reusing descriptor tables inside each frame.
+DX12Diagnostics.GpuBasedValidation.label=Validate on the GPU (enables the debug layer; very slow)
+DX12Diagnostics.SynchronizedQueueValidation.label=Validate queue synchronization (enables the debug layer)
+DX12Diagnostics.EnableDredContexts.label=Include GPU command labels with DRED (on by default)
+DX12Diagnostics.ReportLiveObjects.label=Report remaining GPU objects on shutdown (enables the debug layer)
+DX12Diagnostics.TrackResourceLifetime.label=Trace texture use, memory and release
+DX12Diagnostics.HangWatchdog.label=Save a report when rendering stalls
+DX12Diagnostics.HangTimeoutSeconds.label=Rendering stall threshold (seconds)
+DX12Diagnostics.KeepSessions.label=Sessions to keep (0 keeps all; older reports are deleted)
+DX12Diagnostics.DisableEarlySubmit.label=Disable early submission to the GPU
+DX12Diagnostics.EnableGpuTiming.label=Measure GPU rendering time
+DX12Diagnostics.EnableRendererStats.label=Log rendering statistics
+DX12Diagnostics.Offscreen.label=Test without presenting frames (no visible game updates)
+DX12Diagnostics.SubmissionGroup.label=Frames per submission when limiting presentation or testing offscreen (0 = automatic)
 
 # EnhancedWater
 EnhancedWater.description=Adds waves, reflections, depth, shore foam, wakes, floating boats and swaying sea plants to water. On by default.

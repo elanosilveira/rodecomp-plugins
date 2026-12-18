@@ -143,13 +143,17 @@ struct IDXGIFactory4;
 struct IDXGISwapChain3;
 struct RendererDX12DiagnosticSink {
   unsigned size;
-  unsigned version;  // 1
+  unsigned version;  // 1 or 2
   void (*stage)(const char* name, unsigned code, unsigned long long value, void* user);
   void (*initFailed)(const char* stage, long hr, void* user);
   void (*deviceReady)(ID3D12Device* device, IDXGIFactory4* factory, IDXGISwapChain3* swapChain,
                       const RendererDX12DeviceInfo* info, void* user);
   void (*deviceLost)(ID3D12Device* device, const char* where, long hr, void* user);
   void (*deviceClosing)(ID3D12Device* device, void* user);
+  // v2 (5.3): borrowed until deviceClosing, including failed initialization.
+  void (*initializing)(ID3D12Device* device, IDXGIFactory4* factory, void* user);
+  bool trackResources;
+  bool markers;
 };
 extern "C" RENDERERDX12_API bool RendererDX12_SetDiagnosticSink(const RendererDX12DiagnosticSink* sink, void* user);
 
@@ -163,6 +167,9 @@ void SetLogDX12(void (*log)(const char*, ...));
 void LogDX12(const char* format, ...);
 void DiagStageDX12(const char* name, unsigned code = 0, unsigned long long value = 0);
 void DiagInitFailedDX12(const char* stage, long hr);
+void DiagInitializingDX12(ID3D12Device*, IDXGIFactory4*);
+extern std::atomic<unsigned> diagFlagsDX12;
+enum : unsigned { DiagActive = 1, DiagResources = 2, DiagMarkers = 4 };
 void DiagDeviceReadyDX12(ID3D12Device* device, IDXGIFactory4* factory, IDXGISwapChain3* swapChain,
                          const RendererDX12DeviceInfo& info);
 void DiagDeviceLostDX12(ID3D12Device* device, const char* where, long hr);

@@ -20,6 +20,33 @@
 #pragma comment(lib, "d3dcompiler.lib")
 
 namespace {
+  bool Diagnostics(unsigned flag = DiagActive) {
+    return (diagFlagsDX12.load(std::memory_order_relaxed) & flag) != 0;
+  }
+
+  void NameObject(ID3D12Object* object, const wchar_t* role, UINT index = 0, UINT w = 0, UINT h = 0) {
+    if (!object || !Diagnostics()) return;
+    wchar_t text[128];
+    swprintf_s(text, L"%s[%u] %ux%u @%p", role, index, w, h, static_cast<void*>(object));
+    object->SetName(text);
+  }
+
+  // Scope only active work, never idle frame gaps or an idle worker waiting for new commands.
+  struct DiagnosticWork {
+    const char* stage;
+    explicit DiagnosticWork(const char* name, UINT code = 0, UINT64 value = 0) : stage(Diagnostics() ? name : nullptr) {
+      if (stage) DiagStageDX12(stage, code, value);
+    }
+    ~DiagnosticWork() { if (stage) DiagStageDX12("WorkEnd"); }
+  };
+
+  void TrackTexture(const char* event, const DX12Texture& texture, UINT64 fence) {
+    if (!Diagnostics(DiagResources) || !texture.resource) return;
+    const UINT id = UINT(uintptr_t(texture.resource.Get()));
+    DiagStageDX12(event, id, fence);
+    DiagStageDX12("Resource:SRV/RTV", id, (UINT64(texture.srv) << 32) | texture.rtv);
+  }
+
   constexpr DXGI_FORMAT colorFormat = DXGI_FORMAT_B8G8R8A8_UNORM;
   constexpr DXGI_FORMAT depthFormat = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
   constexpr UINT cpuSrvCapacity = 16384;
@@ -466,6 +493,7 @@ float4 PSMain(PSIn input) : SV_Target {
       }
       case OpType::Table: {
         const auto& op = *reinterpret_cast<const OpTable*>(at);
+        if (Diagnostics()) DiagStageDX12("Runtime:Table", op.index, op.table.ptr);
         list->SetGraphicsRootDescriptorTable(op.index, op.table);
         return OpSize<OpTable>;
       }
@@ -587,11 +615,29 @@ namespace {
 }
 
 HRESULT DeviceDX12::InitializeDirect3D(const char* displayDevice) {
+  const auto fail = [](const char* stage, HRESULT result) {
+    DiagInitFailedDX12(stage, result);
+    return result;
+  };
   // RENDERERDX12_DEBUG=1: the D3D12 debug layer validates every call and reports why one fails (DebugView, debugger).
   if (char flag[4] = {}; GetEnvironmentVariableA("RENDERERDX12_DEBUG", flag, sizeof(flag)) && flag[0] == '1') {
     ComPtr<ID3D12Debug> debug;
-    if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&debug)))) {
+    const HRESULT result = D3D12GetDebugInterface(IID_PPV_ARGS(&debug));
+    DiagStageDX12("DebugLayer:interface", unsigned(result));
+    if (SUCCEEDED(result)) {
       debug->EnableDebugLayer();
+      ComPtr<ID3D12Debug1> advanced;
+      if (SUCCEEDED(debug.As(&advanced))) {
+        char option[2];
+        if (GetEnvironmentVariableA("RENDERERDX12_GPUVALIDATION", option, 2) == 1 && option[0] == '1') {
+          advanced->SetEnableGPUBasedValidation(TRUE);
+          DiagStageDX12("GPUValidation:enabled");
+        }
+        if (GetEnvironmentVariableA("RENDERERDX12_SYNCVALIDATION", option, 2) == 1 && option[0] == '1') {
+          advanced->SetEnableSynchronizedCommandQueueValidation(TRUE);
+          DiagStageDX12("SyncValidation:enabled");
+        }
+      } else DiagStageDX12("AdvancedValidation:unavailable");
     }
   }
   // DRED (RENDERERDX12_DRED=1): if the GPU hangs or faults, the device keeps the last commands it ran and the faulting
@@ -602,7 +648,15 @@ HRESULT DeviceDX12::InitializeDirect3D(const char* displayDevice) {
     if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&dred)))) {
       dred->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
       dred->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
-    }
+      DiagStageDX12("DRED:enabled");
+      if (Diagnostics(DiagMarkers)) {
+        ComPtr<ID3D12DeviceRemovedExtendedDataSettings1> contexts;
+        if (SUCCEEDED(dred.As(&contexts))) {
+          contexts->SetBreadcrumbContextEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+          DiagStageDX12("DRED:contexts");
+        } else DiagStageDX12("DRED:contexts-unavailable");
+      }
+    } else DiagStageDX12("DRED:unavailable");
   }
   const bool gpuTime = [] {
     char flag[2] = {};
@@ -611,6 +665,7 @@ HRESULT DeviceDX12::InitializeDirect3D(const char* displayDevice) {
   DiagStageDX12("InitializeDirect3D:CreateDXGIFactory1");
   HRESULT hr = CreateDXGIFactory1(IID_PPV_ARGS(&m_factory));
   if (FAILED(hr)) { DiagInitFailedDX12("CreateDXGIFactory1", hr); return hr; }
+  DiagInitializingDX12(nullptr, m_factory.Get());
   const ComPtr<IDXGIAdapter1> adapter = FindAdapter(m_factory.Get(), displayDevice);
   DiagStageDX12("InitializeDirect3D:D3D12CreateDevice", unsigned(adapter != nullptr));
   hr = adapter ? D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&m_device)) : E_FAIL;
@@ -619,6 +674,7 @@ HRESULT DeviceDX12::InitializeDirect3D(const char* displayDevice) {
     hr = D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&m_device));
   }
   if (FAILED(hr)) { DiagInitFailedDX12("D3D12CreateDevice", hr); return hr; }
+  DiagInitializingDX12(m_device.Get(), m_factory.Get());
   // Optional: PerfMonitor's driver section. Neither is required to render.
   if (const HMODULE core = GetModuleHandleA("RendererCore.dll")) {
     m_reportDriver = reinterpret_cast<void (*)(const void*)>(GetProcAddress(core, "RendererCore_ReportDriver"));
@@ -633,6 +689,7 @@ HRESULT DeviceDX12::InitializeDirect3D(const char* displayDevice) {
   DiagStageDX12("InitializeDirect3D:CreateCommandQueue");
   hr = m_device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m_queue));
   if (FAILED(hr)) { DiagInitFailedDX12("CreateCommandQueue", hr); return hr; }
+  NameObject(m_queue.Get(), L"GraphicsQueue");
   const bool stats = gpuTime || [] {
     char flag[2] = {};
     return GetEnvironmentVariableA("RENDERERDX12_STATS", flag, sizeof(flag)) && flag[0] == '1';
@@ -693,7 +750,7 @@ HRESULT DeviceDX12::InitializeDirect3D(const char* displayDevice) {
     }
   }
   swapDesc.Flags = m_swapChainFlags;
-  DiagStageDX12("InitializeDirect3D:CreateSwapChainForHwnd", m_swapChainFlags, (unsigned long long(width) << 32) | height);
+  DiagStageDX12("InitializeDirect3D:CreateSwapChainForHwnd", m_swapChainFlags, (UINT64(width) << 32) | height);
   ComPtr<IDXGISwapChain1> swapChain;
   hr = m_factory->CreateSwapChainForHwnd(m_queue.Get(), window, &swapDesc, nullptr, nullptr, &swapChain);
   if (FAILED(hr)) { DiagInitFailedDX12("CreateSwapChainForHwnd", hr); return hr; }
@@ -703,45 +760,53 @@ HRESULT DeviceDX12::InitializeDirect3D(const char* displayDevice) {
 
   for (Frame& frame : m_frames) {
     hr = m_device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&frame.allocator));
-    if (FAILED(hr)) return hr;
+    if (FAILED(hr)) return fail("CreateFrameAllocator", hr);
+    NameObject(frame.allocator.Get(), L"FrameAllocator", UINT(&frame - &m_frames[0]));
     hr = m_device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&frame.callbackAllocator));
-    if (FAILED(hr)) return hr;
+    if (FAILED(hr)) return fail("CreateCallbackAllocator", hr);
+    NameObject(frame.callbackAllocator.Get(), L"CallbackAllocator", UINT(&frame - &m_frames[0]));
   }
   hr = m_device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&m_spareAllocator));
-  if (FAILED(hr)) return hr;
+  if (FAILED(hr)) return fail("CreateSpareAllocator", hr);
+  NameObject(m_spareAllocator.Get(), L"SpareAllocator");
   m_backBuffer = m_swapChain->GetCurrentBackBufferIndex();
   m_stop = false;
   m_workerError = S_OK;
   m_workerWhere = nullptr;
   m_worker = CreateThread(nullptr, 0, &DeviceDX12::WorkerMain, this, 0, nullptr);
-  if (!m_worker) return HRESULT_FROM_WIN32(GetLastError());
+  if (!m_worker) return fail("CreateWorkerThread", HRESULT_FROM_WIN32(GetLastError()));
 
   hr = m_device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_fence));
-  if (FAILED(hr)) return hr;
+  if (FAILED(hr)) return fail("CreateFence", hr);
+  NameObject(m_fence.Get(), L"Fence");
   m_fenceEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-  if (!m_fenceEvent) return HRESULT_FROM_WIN32(GetLastError());
+  if (!m_fenceEvent) return fail("CreateFenceEvent", HRESULT_FROM_WIN32(GetLastError()));
 
   D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
   heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
   heapDesc.NumDescriptors = rtvCapacity;
   hr = m_device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_rtvHeap));
-  if (FAILED(hr)) return hr;
+  if (FAILED(hr)) return fail("CreateRTV", hr);
+  NameObject(m_rtvHeap.Get(), L"RTV");
   heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
   heapDesc.NumDescriptors = 1;
   hr = m_device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_dsvHeap));
-  if (FAILED(hr)) return hr;
+  if (FAILED(hr)) return fail("CreateDSV", hr);
+  NameObject(m_dsvHeap.Get(), L"DSV");
   heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
   heapDesc.NumDescriptors = cpuSrvCapacity;
   hr = m_device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_cpuSrvHeap));
-  if (FAILED(hr)) return hr;
+  if (FAILED(hr)) return fail("CreateCpuSRV", hr);
+  NameObject(m_cpuSrvHeap.Get(), L"CpuSRV");
   heapDesc.NumDescriptors = gpuSrvCapacity;
   heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
   hr = m_device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_gpuSrvHeap));
-  if (FAILED(hr)) return hr;
+  if (FAILED(hr)) return fail("CreateGpuSRV", hr);
+  NameObject(m_gpuSrvHeap.Get(), L"GpuSRV");
   m_rtvSize = m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
   m_srvSize = m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 
-  DiagStageDX12("InitializeDirect3D:CreateSizedResources", 0, (unsigned long long(width) << 32) | height);
+  DiagStageDX12("InitializeDirect3D:CreateSizedResources", 0, (UINT64(width) << 32) | height);
   hr = CreateSizedResources();
   if (FAILED(hr)) { DiagInitFailedDX12("CreateSizedResources", hr); return hr; }
 
@@ -816,7 +881,7 @@ bool DeviceDX12::DrawWanted(const void* command) const { return DrawWantedDX12(c
 
 void DeviceDX12::Close() {
   DiagStageDX12("Close");
-  DiagDeviceClosingDX12(m_device.Get());
+
   // Unpublished first: a background stats reader (RendererDX12_GetStats) no longer reaches the device it tears down.
   SetActiveDeviceDX12(nullptr);
   // Every packet the game handed over is drawn first; the device is the calling thread's from then on.
@@ -893,6 +958,7 @@ void DeviceDX12::Close() {
   m_list = nullptr;
   m_swapChain.Reset();
   m_queue.Reset();
+  DiagDeviceClosingDX12(m_device.Get());
   m_device.Reset();
   m_factory.Reset();
   m_fenceValue = 0;
@@ -905,6 +971,7 @@ HRESULT DeviceDX12::CreateSizedResources() {
     const HRESULT hr = m_swapChain->GetBuffer(i, IID_PPV_ARGS(&buffer.resource));
     if (FAILED(hr)) return hr;
     buffer.state = D3D12_RESOURCE_STATE_PRESENT;
+    NameObject(buffer.resource.Get(), L"BackBuffer", i, width, height);
     buffer.width = width;
     buffer.height = height;
     // Its own RTV for direct frames (BeginSceneFrame); the index survives Resize, the view is made again.
@@ -930,6 +997,7 @@ HRESULT DeviceDX12::CreateSizedResources() {
                                                        &depthClear, IID_PPV_ARGS(&m_depth.resource));
   if (FAILED(hr)) return hr;
   m_depth.state = D3D12_RESOURCE_STATE_DEPTH_WRITE;
+  NameObject(m_depth.resource.Get(), L"Depth", 0, width, height);
   m_depth.width = width;
   m_depth.height = height;
   D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc = {};
@@ -989,7 +1057,8 @@ HRESULT DeviceDX12::Resize(UINT targetWidth, UINT targetHeight) {
     buffer.rtv = rtv;
   }
 
-  DiagStageDX12("Resize", m_swapChainFlags, (unsigned long long(targetWidth) << 32) | targetHeight);
+  DiagStageDX12("Resize", m_swapChainFlags, (UINT64(targetWidth) << 32) | targetHeight);
+  DiagnosticWork work("Work:ResizeBuffers", m_swapChainFlags, (UINT64(targetWidth) << 32) | targetHeight);
   HRESULT hr = m_swapChain->ResizeBuffers(FrameCount, targetWidth, targetHeight, colorFormat, m_swapChainFlags);
   if (SUCCEEDED(hr)) {
     width = targetWidth;
@@ -1005,6 +1074,7 @@ HRESULT DeviceDX12::Resize(UINT targetWidth, UINT targetHeight) {
 }
 
 void DeviceDX12::BeginSceneFrame() {
+  DiagStageDX12("Runtime:BeginFrame", m_backBuffer, m_fenceValue);
   if (m_directEnabled < 0) {
     char flag[2] = {};
     m_directEnabled = !(GetEnvironmentVariableA("RENDERERDX12_DIRECT", flag, sizeof(flag)) && flag[0] == '0');
@@ -1229,6 +1299,7 @@ ComPtr<ID3D12PipelineState> DeviceDX12::BuildPipeline(PsoCacheDX12::Kind kind, s
     desc.CachedPSO = {};
     hr = m_device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pipeline));
   }
+  NameObject(pipeline.Get(), L"Pipeline", key);
   if (FAILED(hr)) {
     if (kind == PsoCacheDX12::Kind::Classic) {
       char line[160];
@@ -1365,6 +1436,12 @@ DeviceDX12::Allocation DeviceDX12::Allocate(UINT64 size, UINT64 alignment) {
   if (!CheckGpu("mapping upload memory", page.buffer->Map(0, &noRead, &cpu))) return {};
   page.cpu = static_cast<std::uint8_t*>(cpu);
   page.gpu = page.buffer->GetGPUVirtualAddress();
+  NameObject(page.buffer.Get(), L"Upload", m_frame);
+  if (Diagnostics(DiagResources)) {
+    const UINT id = UINT(uintptr_t(page.buffer.Get()));
+    DiagStageDX12("Resource:UploadVA", id, page.gpu);
+    DiagStageDX12("Resource:UploadBytes", id, page.size);
+  }
   page.used = size;  // a fresh page starts at offset 0, which satisfies every alignment
   frame.pages.push_back(std::move(page));
   UploadPage& added = frame.pages.back();
@@ -1393,6 +1470,7 @@ bool DeviceDX12::CheckGpu(const char* operation, HRESULT result) {
 }
 
 bool DeviceDX12::BeginRecording() {
+  DiagnosticWork work("Work:BeginRecording", m_frame, m_frames[m_frame].fence);
   Frame& frame = m_frames[m_frame];
   // Once the slot's fence is reached the worker has submitted its lists and the GPU finished them: the allocators can
   // be reset, and the first list too (the worker records nothing on this slot's allocator before the Begin of a
@@ -1404,11 +1482,13 @@ bool DeviceDX12::BeginRecording() {
   if (!list || !CheckGpu("resetting the command list", list->Reset(frame.allocator.Get(), nullptr))) return false;
   m_list = list;
   m_callbackOpen = false;
+  if (Diagnostics(DiagMarkers)) list->SetMarker(1, "Scene", 6);
   for (UploadPage& page : frame.pages) {
     page.used = 0;
   }
   if (!frame.retired.empty()) m_reserveTaken = true;  // a burst releases them by the hundred: not a time to create more
   for (DX12Texture& texture : frame.retired) {
+    TrackTexture("Resource:FencePassed", texture, frame.fence);
     if (texture.srv != UINT(-1)) {
       m_texturePoolBytes += UINT64(texture.width) * texture.height * 4;
       m_reserveInPool += IsReserveTexture(texture);
@@ -1482,6 +1562,7 @@ bool DeviceDX12::Submit() {
 // The worker closes and executes the list, signals the fence and, with `present`, presents; the main thread does not
 // wait for it. One fence signal per call: a frame costs one submission (two when a mid-frame Flush ran).
 bool DeviceDX12::SubmitJob(bool present, bool frame) {
+  DiagnosticWork work("Work:SubmitJob");
   if (m_lost || !CheckWorker()) return false;
   if (m_chunk && m_chunk->size) Publish();
   // A callback's list ends the frame: it goes after the game's lists, and the worker has no open list to close.
@@ -1521,6 +1602,7 @@ ID3D12GraphicsCommandList* DeviceDX12::NextList(std::vector<ComPtr<ID3D12Graphic
     if (!CheckGpu("creating a command list",
                   m_device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, m_spareAllocator.Get(), nullptr, IID_PPV_ARGS(&list))) ||
         !CheckGpu("closing a new command list", list->Close())) return nullptr;
+    NameObject(list.Get(), &pool == &m_frames[m_frame].lists ? L"MainList" : L"CallbackList", m_frame);
     pool.push_back(std::move(list));
   }
   return pool[used++].Get();
@@ -1540,6 +1622,7 @@ void DeviceDX12::OpenCallbackList() {
   Frame& frame = m_frames[m_frame];
   ID3D12GraphicsCommandList* list = NextList(frame.callbackLists, frame.callbackListsUsed);
   if (!list || !CheckGpu("resetting a callback command list", list->Reset(frame.callbackAllocator.Get(), nullptr))) return;
+  if (Diagnostics(DiagMarkers)) list->SetMarker(1, "Callback", 9);
   m_list = list;
   m_callbackOpen = true;
 }
@@ -1561,8 +1644,10 @@ bool DeviceDX12::CheckWorker() {
 }
 
 bool DeviceDX12::WaitForFence(UINT64 value) {
+  DiagnosticWork work("Work:WaitFence", 0, value);
   if (m_lost) return false;
   UINT64 done = m_fence->GetCompletedValue();
+  DiagStageDX12("Runtime:CompletedFence", 0, done);
   if (done < value) {
     LARGE_INTEGER waitStart, waitEnd;
     QueryPerformanceCounter(&waitStart);
@@ -1590,6 +1675,7 @@ bool DeviceDX12::WaitForFence(UINT64 value) {
       const DWORD wait = WaitForSingleObject(m_fenceEvent, 5000);
       if (wait == WAIT_FAILED) return CheckGpu("waiting for the GPU", HRESULT_FROM_WIN32(GetLastError()));
       done = m_fence->GetCompletedValue();
+      DiagStageDX12("Runtime:CompletedFence", 0, done);
       if (wait != WAIT_TIMEOUT || done >= value) break;
       // Slow work is not removal. Keep the same event armed and all referenced resources alive.
       if (!CheckGpu("waiting for the GPU", m_device->GetDeviceRemovedReason())) return false;
@@ -1716,6 +1802,7 @@ void DeviceDX12::Publish() {
 }
 
 void DeviceDX12::WaitSubmitted(UINT64 value) {
+  DiagnosticWork work("Work:WaitSubmitted", 0, value);
   AcquireSRWLockExclusive(&m_queueLock);
   while (m_submittedFence < value && SUCCEEDED(m_workerError) && m_outstanding != 0) {
     SleepConditionVariableSRW(&m_idleWake, &m_queueLock, INFINITE, 0);
@@ -1724,6 +1811,7 @@ void DeviceDX12::WaitSubmitted(UINT64 value) {
 }
 
 void DeviceDX12::WaitIdle() {
+  DiagnosticWork work("Work:WaitIdle");
   AcquireSRWLockExclusive(&m_queueLock);
   while (m_outstanding != 0) SleepConditionVariableSRW(&m_idleWake, &m_queueLock, INFINITE, 0);
   ReleaseSRWLockExclusive(&m_queueLock);
@@ -1756,6 +1844,7 @@ DWORD WINAPI DeviceDX12::WorkerMain(void* self) {
 }
 
 void DeviceDX12::WorkerLoop() {
+  DiagStageDX12("WorkerThread");
   AcquireSRWLockExclusive(&m_queueLock);
   for (;;) {
     if (m_publishedHead == m_published.size()) {
@@ -1779,6 +1868,7 @@ void DeviceDX12::WorkerLoop() {
 }
 
 void DeviceDX12::RunJob(const Job& job) {
+  DiagnosticWork jobWork("Work:WorkerJob", unsigned(job.kind), job.fence);
   const char* where = nullptr;
   HRESULT hr = S_OK;
   switch (job.kind) {
@@ -1821,12 +1911,14 @@ void DeviceDX12::RunJob(const Job& job) {
     where = "closing the command list";
   } else {
     FlushPending();
+    DiagnosticWork signalWork("Work:SignalFence", 0, job.fence);
     hr = m_queue->Signal(m_fence.Get(), job.fence);
     InterlockedIncrement(&m_signals);
     if (FAILED(hr)) {
       where = "signalling the GPU fence";
     } else {
       // Before Present: the main thread waiting for this fence (WaitForFence) can arm its event now.
+      DiagStageDX12("Runtime:SignaledFence", 0, job.fence);
       AcquireSRWLockExclusive(&m_queueLock);
       m_submittedFence = job.fence;
       ReleaseSRWLockExclusive(&m_queueLock);
@@ -1837,9 +1929,11 @@ void DeviceDX12::RunJob(const Job& job) {
     // ALLOW_TEARING is only valid with sync interval 0 and not in exclusive fullscreen (this renderer never enters it).
     LARGE_INTEGER start, end;
     QueryPerformanceCounter(&start);
+    DiagnosticWork presentWork("Work:Present", m_uncapped ? 0 : 1, m_uncapped && m_swapChainFlags ? DXGI_PRESENT_ALLOW_TEARING : 0);
     hr = m_uncapped ? m_swapChain->Present(0, m_swapChainFlags ? DXGI_PRESENT_ALLOW_TEARING : 0) : m_swapChain->Present(1, 0);
     QueryPerformanceCounter(&end);
     InterlockedExchangeAdd64(&m_presentCpuTicks, end.QuadPart - start.QuadPart);
+    DiagStageDX12("Runtime:PresentResult", unsigned(hr), job.fence);
     if (m_gpuTimer) InterlockedExchangeAdd64(&m_presentTicks, end.QuadPart - start.QuadPart);
     if (FAILED(hr)) {
       where = "presenting";
@@ -1863,12 +1957,14 @@ void DeviceDX12::ExecutePending(ID3D12CommandList* list) {
     return;
   }
   FlushPending();
+  DiagnosticWork work("Work:ExecuteCommandLists", 1);
   m_queue->ExecuteCommandLists(1, &list);
   InterlockedIncrement(&m_executes);
 }
 
 void DeviceDX12::FlushPending() {
   if (m_pendingLists.empty()) return;
+  DiagnosticWork work("Work:ExecuteCommandLists", UINT(m_pendingLists.size()));
   m_queue->ExecuteCommandLists(UINT(m_pendingLists.size()), m_pendingLists.data());
   InterlockedIncrement(&m_executes);
   m_pendingLists.clear();
@@ -1880,6 +1976,7 @@ void DeviceDX12::StopWorker() {
     m_stop = true;
     ReleaseSRWLockExclusive(&m_queueLock);
     WakeConditionVariable(&m_queueWake);
+    DiagnosticWork work("Work:WorkerJoin", 0);
     WaitForSingleObject(m_worker, INFINITE);
     CloseHandle(m_worker);
     m_worker = nullptr;
@@ -2391,6 +2488,11 @@ void DeviceDX12::SubmitDraw(D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const v
 void DeviceDX12::DrawRaw(D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void* vertices, UINT vertexCount, UINT stride,
                          const std::uint16_t* indices, std::uint32_t key, const DrawConstants& constants, DX12Texture* texture0,
                          DX12Texture* texture1) {
+  if (Diagnostics()) DiagStageDX12("Runtime:Draw", key, vertexCount);
+  if (Diagnostics(DiagResources)) {
+    if (texture0) TrackTexture("Resource:Use", *texture0, m_fenceValue + 1);
+    if (texture1) TrackTexture("Resource:Use", *texture1, m_fenceValue + 1);
+  }
   // Consecutive draws mostly share their pipeline: the last one found is kept instead of hashing the key again.
   ID3D12PipelineState* pipeline;
   if (m_optimized && key == m_lastPipelineKey) {
@@ -2736,6 +2838,7 @@ bool DeviceDX12::CreateTexture(UINT textureWidth, UINT textureHeight, bool rende
         m_texturePoolBytes -= UINT64(it->width) * it->height * 4;
         m_reserveInPool -= IsReserveTexture(*it);
         output = std::move(*it);
+        TrackTexture("Resource:Reuse", output, m_fenceValue + 1);
         m_texturePool.erase(std::next(it).base());
         if (m_gpuTimer) ++m_gpuTimer->texturesReused;
         m_reserveTaken = true;
@@ -2795,6 +2898,13 @@ bool DeviceDX12::CreateTextureResource(UINT textureWidth, UINT textureHeight, bo
   output.height = textureHeight;
   output.srv = srv;
   output.rtv = rtv;
+  NameObject(output.resource.Get(), &output == &m_scene ? L"Scene" : L"Texture", srv, textureWidth, textureHeight);
+  if (Diagnostics(DiagResources)) {
+    TrackTexture("Resource:Create", output, m_fenceValue + 1);
+    const UINT id = UINT(uintptr_t(output.resource.Get()));
+    DiagStageDX12("Resource:Width/Height", id, (UINT64(textureWidth) << 32) | textureHeight);
+    DiagStageDX12("Resource:BGRA8Bytes", id, m_device->GetResourceAllocationInfo(0, 1, &desc).SizeInBytes);
+  }
   return true;
 }
 
@@ -2813,6 +2923,7 @@ void DeviceDX12::ReleaseTexture(DX12Texture& texture) {
   }
   if (texture.resource) {
     if (m_gpuTimer) ++m_gpuTimer->texturesReleased;
+    TrackTexture("Resource:Retire", texture, m_fenceValue + 1);
     // Kept with its views until the GPU is done with this frame, then pooled (BeginRecording).
     m_frames[m_frame].retired.push_back(std::move(texture));
   } else {
@@ -2858,6 +2969,7 @@ DWORD WINAPI DeviceDX12::RenderThreadMain(void* self) {
 }
 
 void DeviceDX12::RenderLoop() {
+  DiagStageDX12("RenderThread");
   for (;;) {
     AcquireSRWLockExclusive(&m_packetLock);
     while (!m_inFlight && !m_renderStop) SleepConditionVariableSRW(&m_packetWake, &m_packetLock, INFINITE, 0);
@@ -2867,6 +2979,7 @@ void DeviceDX12::RenderLoop() {
     }
     Packet& packet = m_packets[m_packetHead];
     ReleaseSRWLockExclusive(&m_packetLock);
+    DiagnosticWork packetWork("Work:RenderPacket");
     for (auto& op : packet.ops) op();
     for (auto& op : packet.after) op();
     // Destroyed here (captures released on the render thread, as before); the vectors keep their capacity.
@@ -2887,6 +3000,7 @@ void DeviceDX12::StopRenderThread() {
   m_renderStop = true;
   ReleaseSRWLockExclusive(&m_packetLock);
   WakeAllConditionVariable(&m_packetWake);
+  DiagnosticWork work("Work:RenderJoin", 0);
   WaitForSingleObject(m_renderThread, INFINITE);
   CloseHandle(m_renderThread);
   m_renderThread = nullptr;
@@ -2924,6 +3038,7 @@ void DeviceDX12::FrameDrawn(unsigned sequence) {
 }
 
 void DeviceDX12::WaitDrawn(unsigned frames) {
+  DiagnosticWork work("Work:WaitDrawn");
   if (!m_renderThread) return;
   AcquireSRWLockExclusive(&m_packetLock);
   const bool waiting = m_drawnFrames < frames;
@@ -2945,6 +3060,7 @@ void DeviceDX12::WaitDrawn(unsigned frames) {
 }
 
 void DeviceDX12::SubmitPacket() {
+  DiagnosticWork work("Work:SubmitPacket");
   if (!m_renderThread) return;
   // Packets are handed over in the order they were taken: both under m_packetLock.
   AcquireSRWLockExclusive(&m_packetLock);
@@ -2995,6 +3111,7 @@ void DeviceDX12::SyncCall(const std::function<void()>& call) {
     SetEvent(done);
   });
   SubmitPacket();
+  DiagnosticWork work("Work:DeferredWait", 0);
   WaitForSingleObject(done, INFINITE);
   AcquireSRWLockExclusive(&m_packetLock);
   m_syncEvents.push_back(done);
@@ -3007,6 +3124,7 @@ void DeviceDX12::DropRetired(Frame& frame) {
 }
 
 void DeviceDX12::FreeTextureDescriptors(const DX12Texture& texture) {
+  TrackTexture("Resource:FreeDescriptors", texture, m_fenceValue);
   // Only textures no recorded or in-flight frame samples get here (retired ones after their frame's fence, pooled ones,
   // or with the GPU idle), so the persistent shader-visible copy at the index may be overwritten by its next owner.
   if (texture.srv != UINT(-1)) m_freeSrv.push_back(texture.srv);
@@ -3078,6 +3196,7 @@ void DeviceDX12::RememberGlyphTile(DX12Texture& texture, UINT index) {
 }
 
 void DeviceDX12::UploadTexture(GpuResource& output, const std::uint32_t* pixels, UINT pitchPixels, UINT x, UINT y, UINT copyWidth, UINT copyHeight) {
+  if (Diagnostics()) DiagStageDX12("Runtime:Upload", UINT(uintptr_t(&output)), (UINT64(copyWidth) << 32) | copyHeight);
   auto& texture = static_cast<DX12Texture&>(output);
   if (Deferring()) {
     if (copyWidth == 0 || copyHeight == 0) return;
@@ -3252,6 +3371,7 @@ bool DeviceDX12::SubmitSprites(const Sprite* quads, UINT count, std::uint32_t ke
                                bool paired) {
   const std::lock_guard<RenderLock> lock(m_lock);
   if (!m_fastReady || m_lost || !quads || count == 0 || m_target) return false;
+  if (Diagnostics()) DiagStageDX12("Runtime:Sprites", key, count);
   // Both layouts' pipelines are resolved before anything is recorded, so a failure still falls back to plain draws.
   ID3D12PipelineState* const billboardPipeline = FastPipeline(key, PsoCacheDX12::Kind::Billboard);
   ID3D12PipelineState* const spritePipeline = FastPipeline(key, PsoCacheDX12::Kind::Sprite);
