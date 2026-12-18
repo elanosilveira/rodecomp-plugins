@@ -16,7 +16,7 @@
 ?RenderSegmentSprites2@CEffectPrim@@QAEXAAUmatrix@@@Z 216f41a04ffa2802
 ?ScaleByMaster@CEffectPrim@@QBEXAAM@Z 602dc0c9ad0d55c0
 ?ScaleDistance@CRenderer@@QBEMM@Z 9022ab13d91e79e0
-# source f63899511000571c
+# source a2b6ea3d33e5e666
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAHAAVCGameMode@@@Z 6510bd9579a24252
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAXAAVCGameMode@@H@Z 8cc806f6a0e68ae3
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__4@@CAHAAVCGameMode@@@Z 256eaa733e5813a2

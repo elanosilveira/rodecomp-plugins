@@ -4,7 +4,7 @@
 ?DrawLoginOverlay@UIWindowMgr@@QAEXXZ cbe9b437bbdc6110
 ?OnUpdateEx@CLoginMode@@UAEXH@Z cd0abf35067f5615
 ?Update@CLoginMode@@UAEXXZ 9041b1f3e0e0ddf0
-# source f5fde99f6fb8efb7
+# source a884b11168f55639
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CLoginMode@@AEXH@Z@ro@@YAPAXP8CLoginMode@@AEXH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CLoginMode@@AEXXZ@ro@@YAPAXP8CLoginMode@@AEXXZ@Z 93e56a5b52f24625

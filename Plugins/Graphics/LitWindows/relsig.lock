@@ -6,7 +6,7 @@
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 9d25fa04300034c9
 ?Remove@ResourceMgr@@QAEXPAVCRes@@@Z cfe14035460b1872
 ?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z 419b3ede2da61589
-# source a94babb843d383ea
+# source 4204ddc6a5a0cc44
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAHAAVCGameMode@@@Z 23cabb89eed6f91a
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAXAAVCGameMode@@H@Z fe34d49f6af1a748
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__12@@CAHAAVCGameMode@@@Z eed0b06889b95622
@@ -1591,7 +1591,7 @@
 @ static:?Include@Box@?A@litwindows@@QAEXU123@@Z 8024c155f618937b
 @ static:?KeepGlass@?A@litwindows@@YAXABURenderLayerFrame@@Uresource_view@api@reshade@@@Z 447966fcaaab5d3b
 @ static:?Local@?A@litwindows@@YA?AUVec@2@ABUWindow@2@U32@@Z 60213f60ddcb4a7d
-@ static:?Lookup@?A@litwindows@@YAAAUSurface@12@PBVCTexture@@@Z 903c5e28429e2219
+@ static:?Lookup@?A@litwindows@@YAAAUSurface@12@PBVCTexture@@@Z 1aca8b0d2bd55d2a
 @ static:?Luminance@?A@litwindows@@YAII@Z 010c9950d4a41759
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?Parse@?A@litwindows@@YA_NPBDAAUShape@12@@Z 2fde27c375500275

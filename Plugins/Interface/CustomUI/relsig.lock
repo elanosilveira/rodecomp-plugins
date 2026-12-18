@@ -299,7 +299,7 @@
 ?UseSpAmount@CSkillInfo@@QBEHH@Z 34d9a55daf781e1f
 ?UsesLevel@CSkillInfo@@SA_NH@Z 4ba851961efee0e8
 ?WindowProc@@YGJPAUHWND__@@IIJ@Z 58724d8b6d179b24
-# source 4717bd6ae83359f0
+# source 1e1720c00869e38b
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAXAAVCUIGameSettingsUI@@H@Z 33a6ee14a8cf58e4
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAXAAVCUIGameSettingsUI@@H@Z fbd2a63e3d7de907
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__12@@CAXAAVCUIGameSettingsUI@@H@Z bcc261cbc1e9e275
@@ -18605,7 +18605,7 @@
 @ static:?Build@?$ProductionList@VUIMakeTargetListWnd@@@?A@@UAEXAAVControls@cui@@AAVUIWindow@@@Z 4484554aadfc3a6e
 @ static:?Build@?$ProductionList@VUIWeaponRefineWnd@@@?A@@UAEXAAVControls@cui@@AAVUIWindow@@@Z 4484554aadfc3a6e
 @ static:?Build@AchievementTracker@?A@@UAEXAAVControls@cui@@AAVUIWindow@@@Z 741722f7f506d41e
-@ static:?Build@Achievements@?A@@UAEXAAVControls@cui@@AAVUIWindow@@@Z 97363aff9c2d3531
+@ static:?Build@Achievements@?A@@UAEXAAVControls@cui@@AAVUIWindow@@@Z 4c5658b773719a63
 @ static:?Build@AdventureGuideDoc@?A@@UAEXAAVControls@cui@@AAVUIWindow@@@Z cfa2a2292eee2e18
 @ static:?Build@Applicant@?A@@UAEXAAVControls@cui@@AAVUIWindow@@@Z 97472be65ebe8290
 @ static:?Build@Application@?A@@UAEXAAVControls@cui@@AAVUIWindow@@@Z 281f62b7e76ae5a1
@@ -18909,7 +18909,7 @@
 @ static:?HashCombo@?A@@YAXAAUHash@cui@@AAVUIComboBoxDefWnd@@@Z 2b088363e919b8d4
 @ static:?HashOf@?A@@YA_KABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z bb2dce308b107a76
 @ static:?HeadPixels@?A@@YA?AV?$shared_ptr@$$CBUHeadImage@?A@@@std@@HHHH_N@Z 2802d14b1c6a32f8
-@ static:?Header@Achievements@?A@@SAXAAVControls@cui@@@Z 4a40d1b4b4992ab7
+@ static:?Header@Achievements@?A@@SAXAAVControls@cui@@@Z fabf01723d501c89
 @ static:?HideMenu@WorldMap@?A@@QAEXVDataModelHandle@Rml@@@Z 54102026fa373f67
 @ static:?HighlightColumn@Roulette@?A@@SAHXZ b894d8a3f54dddd2
 @ static:?Hint@Minimap@?A@@QAEXVDataModelHandle@Rml@@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z bed99f0a2156b801
@@ -19410,7 +19410,7 @@
 @ static:?Submit@Renderer@?A@@QAEXABUGeometry@2@V?$Vector2@M@Rml@@ABUTexture@2@@Z 4c573752c49ad536
 @ static:?SubmitCached@Renderer@?A@@QAEXAAUGeometry@2@V?$Vector2@M@Rml@@ABUTexture@2@@Z 13dbff7cdc68a403
 @ static:?SubmitClipped@Renderer@?A@@QAEXABUGeometry@2@V?$Vector2@M@Rml@@ABUTexture@2@@Z 1fde1458bbe17740
-@ static:?Summary@Achievements@?A@@SAXAAVControls@cui@@@Z c9ab71571bc7ad31
+@ static:?Summary@Achievements@?A@@SAXAAVControls@cui@@@Z 93368ffb55e52cd4
 @ static:?Tab@?A@@YAPAVUIStylingshopTabParentWnd@@AAVUIStylingShopWnd@@H@Z 961fc1914ab1745f
 @ static:?TabLabel@AdventureGuideDoc@?A@@SA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVCUITab@AdventureGuide@@@Z a572f32d598eefc2
 @ static:?TabLabels@?A@@YA?AV?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@XZ 56c86e8081559941

@@ -87,6 +87,9 @@
 #include <sqltypes.h>
 #include <timeapi.h>
 #include <VersionHelpers.h>
+#include <tlhelp32.h>
+#include <dbghelp.h>
+#include <dxgi1_5.h>
 // Not ddraw.h/d3d.h/d3d9.h: their interfaces are access-free structs, and d3d.h (DirectX 7) before d3d9.h hides the
 // DirectX 9 types (DIRECT3D_VERSION) a plugin such as RendererDX12 needs.
 #include <atlconv.h>

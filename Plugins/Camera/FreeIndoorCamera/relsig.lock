@@ -2,7 +2,7 @@
 # relsig-id v3-msvc14.29.30133-4f775cfb8364
 ?InitializeCamera@CGameMode@@QAEXXZ 312b1a346e4eeff3
 ?IsIndoorMapName@CSession@@QBE_NPBD@Z 9b61040d55918c8f
-# source 11db55fe2877b07b
+# source 021b0965b04cfc85
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CSession@@BE_NPBD@Z@ro@@YAPAXP8CSession@@BE_NPBD@Z@Z 93e56a5b52f24625
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1

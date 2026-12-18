@@ -14,7 +14,7 @@
 ?SetBitmap@UIBitmapButton@@QAE_NPBDHE@Z 4a03e8b4eedfd93a
 ?SetSize@UIWindow@@QAEXHH@Z 70127c9b5401140a
 ?ToggleWindow@UIMenuIconWnd@@QAE_NH@Z dac5223d36f2765a
-# source 918e6319ab6d7a8e
+# source 2c5e46a587f1471f
 @ ??$?0$$QAH$$Z$$V@?$pair@$$CBHPAVUIButton@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAH@1@V?$tuple@$$V@1@@Z d5d9a958c60b9a03
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0ABH$$Z$$V@?$pair@$$CBHPAVUIButton@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@ABH@1@V?$tuple@$$V@1@@Z d5d9a958c60b9a03
@@ -341,7 +341,7 @@
 @ static:??__Fg_hidden@?A@@YAXXZ 74460d7b1a0d07e4
 @ static:?AddSkipped@MenuHook@?A@@QAEXPBDH@Z 41d2d4b51f2fb008
 @ static:?Hidden@?A@@YA_NH@Z 602156dc62e7879e
-@ static:?IdOf@?A@@YAHPBD@Z 78b259a84e92fd78
+@ static:?IdOf@?A@@YAHPBD@Z 8a28b66368031836
 @ static:?NewButton@?A@@YAPAVUIBitmapButton@@PBDH@Z b51a12c3b75be118
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?OnCreateDetour@MenuHook@?A@@QAEXHH@Z 3465483423f45778

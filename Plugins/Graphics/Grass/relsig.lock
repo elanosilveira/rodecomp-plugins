@@ -5,7 +5,7 @@
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 9d25fa04300034c9
 ?Remove@ResourceMgr@@QAEXPAVCRes@@@Z cfe14035460b1872
 ?Resolve@@YAPBDPBD@Z 0d3e4fb1b9fb0a4b
-# source edcc826293b474ce
+# source e7973cdf9be819a4
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAXAAVCGameMode@@H@Z f375929db313c7a1
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__5@@CAHAAVCGameMode@@@Z efe0b715dfb57065
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__6@@CAXAAVCGameMode@@H@Z 778b4411511e8fc9

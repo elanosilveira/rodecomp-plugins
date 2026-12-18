@@ -3,7 +3,7 @@
 ?FadeIn@CSoundMgr@@QAEXXZ 15d341d8e37643ae
 ?FadeOut@CSoundMgr@@QAEXXZ 644c9aa64060fffa
 ?Update@CSoundMgr@@QAEXXZ 6247b315288c9c75
-# source 7cb8582c5f104181
+# source 1a449c4d4d7cbf13
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CSoundMgr@@AEXXZ@ro@@YAPAXP8CSoundMgr@@AEXXZ@Z 93e56a5b52f24625
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1

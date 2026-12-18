@@ -13,7 +13,7 @@ _lua_tointeger 3f3c19caa5127eda
 _lua_tolstring f73b14ff9a8775aa
 _lua_tonumber 7e29dc9defc247d5
 _lua_type b3019664bd51d904
-# source e399b2630a043405
+# source 7da897ee149b688a
 @ ??$?0$$QAI$$Z$$V@?$pair@$$CBIPBD@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAI@1@V?$tuple@$$V@1@@Z d5d9a958c60b9a03
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@U?$_Tree_node@HPAX@std@@@std@@V?$_Tree_val@U?$_Tree_simple_types@H@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z bc64e68c235b440f
@@ -480,7 +480,7 @@ _lua_type b3019664bd51d904
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 5c95ddb0f1022ded
+@ _RoPlugin_Init 2187c594361b3dab
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$ForEach@V<lambda_1>@?1??FillNames@?A@@YAXPAUlua_State@@PBDAAV?$map@IPBDU?$less@I@std@@V?$allocator@U?$pair@$$CBIPBD@std@@@2@@std@@@Z@@?A@@YAXPAUlua_State@@PBDV<lambda_1>@?1??FillNames@0@YAX01AAV?$map@IPBDU?$less@I@std@@V?$allocator@U?$pair@$$CBIPBD@std@@@2@@std@@@Z@@Z 00222cbd2fbe42b3
 @ static:??$ForEach@V<lambda_1>@?1??FillSprites@?A@@YAXPAUlua_State@@PBDAAV?$vector@PBDV?$allocator@PBD@std@@@std@@PAV56@@Z@@?A@@YAXPAUlua_State@@PBDV<lambda_1>@?1??FillSprites@0@YAX01AAV?$vector@PBDV?$allocator@PBD@std@@@std@@PAV45@@Z@@Z 524638b5f4ba799b
