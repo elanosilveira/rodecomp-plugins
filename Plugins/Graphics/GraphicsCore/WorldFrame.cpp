@@ -45,6 +45,17 @@ namespace enhanced {
         g_inWorld = backend == RENDER_BACKEND_DX9 || (backend >= kFirstPluginBackend && backend <= kLastPluginBackend);
         // First: every feature below reads this frame's time of day.
         UpdateSky(g_inWorld);
+        if (g_inWorld) {
+          auto& s=g_settings;
+          const auto now=GetTickCount64();
+          const bool weather=s.weatherMix.Step(s.weather,s.weatherStrength,now);
+          const bool grade=s.gradeMix.Step(s.grade,s.gradeStrength,now);
+          if(grade) {
+            if(s.gradeMix.progress==0) s.previousNightFade=s.visibleNightFade;
+            s.visibleNightFade=s.previousNightFade+(s.gradeNightFade-s.previousNightFade)*s.gradeMix.progress;
+          }
+          if(weather || grade) ++g_settingsRevision;
+        }
         // Read each frame: the panel turns effects on and off while the game runs.
         const bool post = g_inWorld && g_settings.PostProcessing();
         if (post || (g_inWorld && HasGrayProvider())) MeasureFrame(*this);

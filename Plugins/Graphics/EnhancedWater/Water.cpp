@@ -338,8 +338,12 @@ namespace enhanced {
         default:
           break;
       }
-      std::copy_n(sky, 3, frame.sky);
-      std::copy_n(sun, 3, frame.sun);
+      static gamecontrol::Eased skyBlend[3], sunBlend[3];
+      const auto now=GetTickCount64();
+      for(int i=0;i<3;++i) {
+        sky[i]=frame.sky[i]=skyBlend[i].Step(sky[i],now,0.18f);
+        sun[i]=frame.sun[i]=sunBlend[i].Step(sun[i],now,0.18f);
+      }
 
       // Sky green distinguishes moonlight from daylight even when the moon is bright. The
       // red channel of the light falls under cloud cover, while a low sun stays warm.

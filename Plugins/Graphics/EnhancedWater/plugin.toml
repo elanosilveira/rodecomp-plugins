@@ -1,6 +1,6 @@
 name = "EnhancedWater"
 category = "Graphics"
-version = "1.11.3"
+version = "1.11.4"
 description = "Adds waves, reflections, depth, shore foam, wakes, floating boats and swaying sea plants to water. On by default."
 
 [dependencies]

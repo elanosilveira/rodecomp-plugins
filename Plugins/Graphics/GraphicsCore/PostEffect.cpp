@@ -1,6 +1,7 @@
 #include "PostEffect.h"
 
 #include "ColorLut.h"
+#include "LutMath.h"
 #include "FrameState.h"
 #include "PassConstants.h"
 #include "Settings.h"
@@ -351,6 +352,39 @@ technique Post {
       post.seconds = static_cast<float>(now - start) * 0.001f;
     }
 
+    // Build the expensive colour curves once per edit. Retarget from the last uploaded
+    // image, not the last chosen preset: another click can arrive halfway through a fade.
+    struct Transition {
+      static constexpr unsigned size=LutSize*LutSize*LutSize;
+      std::uint32_t from[size], target[size], current[size];
+      unsigned generation=0;
+      float progress=-1;
+      template<class Weights>
+      bool Update(const RenderLayerFrame& frame,Lut which,const Settings& s,const Weights& mix,resource texture) {
+        if(!mix.active) { generation=0; return true; }
+        if(generation!=mix.generation) {
+          if(generation && generation+1==mix.generation) std::memcpy(from,current,sizeof(from));
+          else if(mix.progress<1) lut::Fill(from,0.f,[](lut::Color c){return c;});
+          BuildLut(which,s,target);
+          generation=mix.generation;
+          progress=-1;
+        }
+        if(progress==mix.progress) return true;
+        progress=mix.progress;
+        const unsigned t=unsigned(progress*256+0.5f);
+        if(t==256) std::memcpy(current,target,sizeof(current));
+        else for(unsigned i=0;i<size;++i) {
+          constexpr unsigned mask=0xff00ff;
+          const unsigned a=from[i], b=target[i];
+          const unsigned rb=((a&mask)*(256-t)+(b&mask)*t+0x800080)>>8;
+          const unsigned g=((a&0xff00)*(256-t)+(b&0xff00)*t+0x8000)>>8;
+          current[i]=0xff000000|(rb&mask)|(g&0xff00);
+        }
+        return RenderLayer_UpdateTexture(frame,texture,current,LutSize*4,LutSize*LutSize*4);
+      }
+    };
+    Transition transitions[2];
+
     struct State {
       device* owner = nullptr;
       bool failed = false;
@@ -361,9 +395,6 @@ technique Post {
       // Keep valid 3D views bound even for a disabled transform (RenderLayer's null view is 2D).
       resource luts[2] = {};
       resource_view lutViews[2] = {};
-      Weather weather = Weather::Off;
-      Grade grade = Grade::Off;
-      float weatherStrength = 0, gradeStrength = 0;
       unsigned revision = 0;
       // The world's picture, read by the bloom prefilter and the final pass.
       resource copy = {};
@@ -410,6 +441,7 @@ technique Post {
       }
       RenderLayer_DestroyProgram(g_state.program);
       g_state = {};
+      for(auto& blend:transitions) blend.generation=0;
     }
 
     bool Fail(device* d, const char* why) {
@@ -480,21 +512,9 @@ technique Post {
       if (updateLuts) {
         // A slider edit should only rebuild the transform it changes, never an inactive one.
         const Settings& s = post.settings;
-        const auto upload = [&](Lut which) {
-          static std::uint32_t texels[LutSize * LutSize * LutSize];
-          BuildLut(which, s, texels);
-          return RenderLayer_UpdateTexture(frame, g_state.luts[static_cast<int>(which)], texels, LutSize * 4, LutSize * LutSize * 4);
-        };
-        if (s.weather != Weather::Off && s.weatherStrength > 0 && (g_state.weather != s.weather || g_state.weatherStrength != s.weatherStrength)) {
-          if (!upload(Lut::Weather)) return Fail(frame.device, "its weather transform could not be filled");
-          g_state.weather = s.weather;
-          g_state.weatherStrength = s.weatherStrength;
-        }
-        if (s.grade != Grade::Off && s.gradeStrength > 0 && (g_state.grade != s.grade || g_state.gradeStrength != s.gradeStrength)) {
-          if (!upload(Lut::Grade)) return Fail(frame.device, "its grade transform could not be filled");
-          g_state.grade = s.grade;
-          g_state.gradeStrength = s.gradeStrength;
-        }
+        if (!transitions[0].Update(frame,Lut::Weather,s,s.weatherMix,g_state.luts[0]) ||
+            !transitions[1].Update(frame,Lut::Grade,s,s.gradeMix,g_state.luts[1]))
+          return Fail(frame.device, "its colour transforms could not be filled");
         g_state.revision = post.settingsRevision;
       }
       if (g_state.width != frame.width || g_state.height != frame.height || g_state.copyFormat != frame.format) {

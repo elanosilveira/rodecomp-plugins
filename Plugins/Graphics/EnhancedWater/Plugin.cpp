@@ -41,10 +41,12 @@ namespace enhanced {
     };
     const gamecontrol::ExtensionPanel panel={L"Water",L"100% is the designed look. Changes fade in; Save keeps them.",controls,unsigned(std::size(controls)),
       [](CGameMode&,wchar_t* text,unsigned size){
-        swprintf_s(text,size,L"Water: %.0f%% in Graphics settings   |   DX9 / DX12",g_water*100);
+        swprintf_s(text,size,L"Water strength: %.0f%%   |   DX9 / DX12",g_water*100);
       }};
   }
 }
+
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Water"; }
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return &enhanced::panel; }
 

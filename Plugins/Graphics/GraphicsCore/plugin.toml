@@ -1,7 +1,7 @@
 name = "GraphicsCore"
 category = "Graphics"
 conflicts = ["EnhancedGraphics"]
-version = "1.5.2"
+version = "1.6.0"
 description = "Shared rendering and the /graphics panel for visual effects, on renderers that support them. On its own it leaves the picture unchanged."
 
 [dependencies]

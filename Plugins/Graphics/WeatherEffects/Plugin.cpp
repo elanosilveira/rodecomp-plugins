@@ -4,6 +4,8 @@
 
 #include <iterator>
 
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Sky & Weather"; }
+
 namespace enhanced {
   Weather g_weather = Weather::Off;
   float g_weatherStrength;

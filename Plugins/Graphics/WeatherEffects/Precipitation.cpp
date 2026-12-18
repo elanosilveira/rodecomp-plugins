@@ -267,8 +267,20 @@ namespace enhanced {
   }
 
   void DrawPrecipitation(const CView& view) {
-    const bool rain = g_weather == Weather::Rain, snow = g_weather == Weather::Snow;
-    if (!(rain || snow) || g_weatherStrength <= 0.0f || !view.scene || !view.scene->terrain || !g_renderer) return;
+    // Rain and snow share one particle pool. Fade the old population out before reseeding it.
+    static Weather visible=g_weather;
+    static float density=g_weatherStrength;
+    const auto tick=GetTickCount64();
+    static auto lastTick=tick;
+    const float step=float(tick-lastTick)/325.f;
+    lastTick=tick;
+    if(visible!=Weather::Rain && visible!=Weather::Snow) density=0;
+    if(visible!=g_weather) {
+      density=std::max(0.f,density-step);
+      if(!density) visible=g_weather;
+    } else density+=std::clamp(g_weatherStrength-density,-step,step);
+    const bool rain = visible == Weather::Rain, snow = visible == Weather::Snow;
+    if (!(rain || snow) || density <= 0.0f || !view.scene || !view.scene->terrain || !g_renderer) return;
 
     if (rain) {
       if (!g_state.streak) g_state.streak = MakeStreak();
@@ -290,10 +302,10 @@ namespace enhanced {
     const float* matrix = view.frame.view.values;
     PrepareRainOcclusion(*view.scene);
     const RainCeilings& ceilings = RainCeilingMap();
-    if (!g_state.placed || g_state.weather != g_weather) Rebuild(g_weather, centre);
+    if (!g_state.placed || g_state.weather != visible) Rebuild(visible, centre);
     // A teleport or map change: the old drops are somewhere else; spread the population around the new place.
     const float jumpX = centre.x - g_state.origin.x, jumpZ = centre.z - g_state.origin.z;
-    if (jumpX * jumpX + jumpZ * jumpZ > kHalfWidth * kHalfWidth) Rebuild(g_weather, centre);
+    if (jumpX * jumpX + jumpZ * jumpZ > kHalfWidth * kHalfWidth) Rebuild(visible, centre);
     g_state.origin = centre;
 
     // Gusting wind: a slow sum of sines, so the slant drifts rather than flickers.
@@ -301,7 +313,7 @@ namespace enhanced {
     const float w = g_state.wind;
     const float windX = (0.9f + 0.6f * std::sin(w * 0.23f) + 0.3f * std::sin(w * 0.71f + 1.3f)) * kUnitsPerMetre;
     const float windZ = (0.4f * std::sin(w * 0.17f + 2.1f)) * kUnitsPerMetre;
-    const int active = static_cast<int>(g_state.drops.size() * g_weatherStrength);
+    const int active = static_cast<int>(g_state.drops.size() * density);
 
     for (int i = 0; i < active; ++i) {
       Drop& d = g_state.drops[i];
@@ -357,7 +369,7 @@ namespace enhanced {
         AppendQuad(g_state.flakeQuads, top, bottom, r * 2.0f, color, color);
       }
     }
-    if (rain) DrawSplashes(matrix, dt, g_weatherStrength);
+    if (rain) DrawSplashes(matrix, dt, density);
     SubmitBatch(g_state.streakQuads, g_state.streak);
     SubmitBatch(g_state.flakeQuads, g_state.flake);
     SubmitBatch(g_state.ringQuads, g_state.ring);
