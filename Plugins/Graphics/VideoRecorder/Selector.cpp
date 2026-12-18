@@ -10,24 +10,18 @@ namespace recorder {
   namespace {
     enum Grip { Left = 1, Right = 2, Top = 4, Bottom = 8, Move = 16, Draw = 32 };
     constexpr int kGrips[] = {Left | Top, Top, Top | Right, Right, Right | Bottom, Bottom, Bottom | Left, Left};
-    struct Preset { const wchar_t* name; int w, h; };
-    constexpr Preset kRatios[] = {{L"Free", 0, 0}, {L"16:9", 16, 9}, {L"4:3", 4, 3}, {L"1:1", 1, 1}, {L"9:16", 9, 16}};
-    constexpr Preset kSizes[] = {{L"1920 x 1080", 1920, 1080}, {L"1280 x 720", 1280, 720},
-                                 {L"854 x 480", 854, 480}, {L"640 x 360", 640, 360}};
-    constexpr int kBarWidth = 490, kBarHeight = 134;
+    enum class Button { None, Apply, Cancel, Clear };
+    constexpr int kBarWidth = 196, kBarHeight = 44;
 
     struct Selector {
       HWND game, overlay, keyboard, panel, previousFocus;
-      Area* result;
+      bool editing, recording;
       int width, height;   // viewport pixels
-      int cx, cy, dpi;     // overlay client pixels
+      int cx, cy, dpi;     // game client pixels
       Area box, start;
       POINT down;
-      int grip, ratio;
-      bool barTop, toolbarPressed;
-      int field = -1;
-      int digits = -1;     // -1: replace the focused field on the first keystroke
-      int values[4];
+      int grip;
+      Button pressed;
       HDC dc;
       HBITMAP image;
       HFONT font;
@@ -54,13 +48,6 @@ namespace recorder {
       w = Even(int(scale * rw + 1), maxW);
       h = Even(int(scale * rh + 1), maxH);
       return true;
-    }
-
-    void Center(int w, int h) {
-      const Area a = s.box;
-      s.box.width = w;
-      s.box.height = h;
-      Place(a.x + (a.width - w) / 2, a.y + (a.height - h) / 2);
     }
 
     RECT Frame() {
@@ -106,11 +93,9 @@ namespace recorder {
         if (maxW < 64 || maxH < 64) return;
         int w = (draw ? 0 : a.width) + gx * dx;
         int h = (draw ? 0 : a.height) + gy * dy;
-        if (shift || s.ratio) {
-          const Preset& ratio = kRatios[s.ratio];
-          const int rw = s.ratio ? ratio.w : a.width, rh = s.ratio ? ratio.h : a.height;
-          const bool byWidth = gx && (!gy || std::abs(double(dx)) * rh >= std::abs(double(dy)) * rw);
-          if (!Proportional(w, h, maxW, maxH, rw, rh, byWidth)) return;
+        if (shift) {
+          const bool byWidth = gx && (!gy || std::abs(double(dx)) * a.height >= std::abs(double(dy)) * a.width);
+          if (!Proportional(w, h, maxW, maxH, a.width, a.height, byWidth)) return;
         } else {
           w = Even(w, maxW);
           h = Even(h, maxH);
@@ -120,128 +105,100 @@ namespace recorder {
       Redraw();
     }
 
-    void FocusField(int field) {
-      if (s.field < 0) {
-        s.values[0] = s.box.x;
-        s.values[1] = s.box.y;
-        s.values[2] = s.box.width;
-        s.values[3] = s.box.height;
-      }
-      s.field = field;
-      s.digits = -1;
-      Redraw();
-    }
-
-    bool FieldsValid() {
-      return s.field < 0 || Area{s.values[0], s.values[1], s.values[2], s.values[3]}.Fits(s.width, s.height);
-    }
-
-    void EditDigit(int key) {
-      int& value = s.values[s.field];
-      if (key == VK_BACK || key == VK_DELETE) {
-        if (s.digits < 0 || key == VK_DELETE) s.digits = 0;
-        else if (s.digits) --s.digits;
-        value = s.digits ? value / 10 : 0;
-      } else {
-        if (s.digits == 5) return;
-        if (s.digits < 0) s.digits = value = 0;
-        value = 10 * value + key - '0';
-        ++s.digits;
-      }
-      if (s.ratio && s.field >= 2 && value >= 64) {
-        const Preset& r = kRatios[s.ratio];
-        const int other = s.field == 2 ? 3 : 2;
-        s.values[other] = 2 * (s.field == 2 ? MulDiv(value, r.h, 2 * r.w) : MulDiv(value, r.w, 2 * r.h));
-      }
-      // Allow intermediate out-of-bounds values, e.g. entering X before reducing the width.
-      if (FieldsValid()) s.box = {s.values[0], s.values[1], s.values[2], s.values[3]};
-      Redraw();
-    }
-
-    void Confirm() {
-      if (!FieldsValid()) return;
-      *s.result = s.box;
-      CancelSelection();
-    }
-
     void Key(WPARAM key) {
-      if (key == VK_ESCAPE) { CancelSelection(); return; }
-      if (key == VK_RETURN) { Confirm(); return; }
-      if (s.grip) return;
-      if (key == VK_TAB) {
-        const bool reverse = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
-        FocusField(s.field < 0 ? (reverse ? 3 : 0) : (s.field + (reverse ? 3 : 1)) % 4);
-      } else if (key >= VK_LEFT && key <= VK_DOWN) {
-        s.field = -1;
+      if (key == VK_ESCAPE) { CloseAreaOverlay(); return; }
+      if (key == VK_RETURN) { SetArea(s.box); return; }
+      if (!s.grip && key >= VK_LEFT && key <= VK_DOWN) {
         Place(s.box.x + (key == VK_RIGHT) - (key == VK_LEFT), s.box.y + (key == VK_DOWN) - (key == VK_UP));
         Redraw();
-      } else if (s.field >= 0) {
-        if (key >= VK_NUMPAD0 && key <= VK_NUMPAD9) key = key - VK_NUMPAD0 + '0';
-        if ((key >= '0' && key <= '9') || key == VK_BACK || key == VK_DELETE) EditDigit(int(key));
-        else if (key == 'A' && (GetKeyState(VK_CONTROL) & 0x8000)) FocusField(s.field);
       }
     }
 
     RECT Bar() {
+      const RECT frame = Frame();
       const int x = (s.cx - Px(kBarWidth)) / 2;
-      const int y = s.barTop ? Px(8) : s.cy - Px(kBarHeight + 8);
-      return {x, y, x + Px(kBarWidth), y + Px(kBarHeight)};
+      const int h = Px(kBarHeight), gap = Px(12);
+      // Leave the bottom grip accessible even when the selection fills the window.
+      int y = frame.bottom + gap;
+      if (y + h > s.cy) y = frame.top >= h + gap ? frame.top - gap - h : std::max(0, s.cy - h - gap);
+      return {x, y, x + Px(kBarWidth), y + h};
     }
 
-    void Fill(RECT rect, COLORREF color) {
-      SetDCBrushColor(s.dc, color);
-      FillRect(s.dc, &rect, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
-    }
-
-    // Use the exact same rectangles for drawing and hit testing, including after DPI scaling.
-    void Toolbar(const POINT* click) {
+    RECT ButtonRect(Button button) {
+      if (button == Button::Clear) {
+        const RECT r = Frame();
+        const int right = r.right - r.left;
+        const int size = std::min<int>({Px(24), right, int(r.bottom - r.top)});
+        return {right - size, 0, right, size};
+      }
       const RECT bar = Bar();
-      if (!click) Fill(bar, RGB(26, 30, 37));
-      const auto item = [&](int x, int y, int w, const wchar_t* text, bool active = false, bool enabled = true, bool label = false) {
-        RECT r{bar.left + Px(x), bar.top + Px(y), bar.left + Px(x + w), bar.top + Px(y + 26)};
-        if (click) return enabled && PtInRect(&r, *click) != FALSE;
-        if (!label) Fill(r, active ? RGB(0, 101, 159) : RGB(46, 52, 62));
-        SetTextColor(s.dc, enabled ? RGB(242, 245, 249) : RGB(134, 141, 152));
-        DrawTextW(s.dc, text, -1, &r, DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_NOPREFIX);
-        return false;
+      const int x = bar.left + Px(button == Button::Apply ? 6 : 102);
+      return {x, bar.top + Px(6), x + Px(88), bar.bottom - Px(6)};
+    }
+
+    Button ButtonAt(POINT p) {
+      if (!s.editing) {
+        const RECT clear = ButtonRect(Button::Clear);
+        return !s.recording && PtInRect(&clear, p) ? Button::Clear : Button::None;
+      }
+      for (Button button : {Button::Apply, Button::Cancel}) {
+        const RECT r = ButtonRect(button);
+        if (PtInRect(&r, p)) return button;
+      }
+      return Button::None;
+    }
+
+    void Fill(HDC dc, RECT rect, COLORREF color) {
+      SetDCBrushColor(dc, color);
+      FillRect(dc, &rect, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+    }
+
+    void Toolbar() {
+      Fill(s.dc, Bar(), RGB(26, 30, 37));
+      SetTextColor(s.dc, RGB(242, 245, 249));
+      for (Button button : {Button::Apply, Button::Cancel}) {
+        RECT r = ButtonRect(button);
+        const bool apply = button == Button::Apply;
+        Fill(s.dc, r, apply ? RGB(0, 120, 212) : RGB(46, 52, 62));
+        DrawTextW(s.dc, apply ? L"Apply" : L"Cancel", -1, &r, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+      }
+    }
+
+    // A separate owned popup, never the renderer's back buffer. Color-keyed gaps pass input straight through;
+    // WM_NCHITTEST also passes through the visible dots. Unlike the editor this needs no retained CPU bitmap.
+    void PaintOutline(HWND hwnd) {
+      PAINTSTRUCT ps;
+      HDC dc = BeginPaint(hwnd, &ps);
+      RECT client;
+      GetClientRect(hwnd, &client);
+      Fill(dc, client, RGB(0, 0, 0));
+      const int dot = std::max(2, Px(3)), step = dot * 2;
+      auto mark = [&](int x, int y) {
+        Fill(dc, {x - 1, y - 1, x + dot + 1, y + dot + 1}, RGB(17, 32, 42));
+        Fill(dc, {x, y, x + dot, y + dot}, RGB(57, 197, 255));
       };
-      const wchar_t* labels[] = {L"X", L"Y", L"Width", L"Height"};
-      const int values[] = {s.box.x, s.box.y, s.box.width, s.box.height};
-      for (int i = 0; i < 4; ++i) {
-        wchar_t text[24];
-        const bool selected = s.field == i;
-        swprintf_s(text, L"%s  %d%s", labels[i], s.field < 0 ? values[i] : s.values[i], selected && s.digits >= 0 ? L"|" : L"");
-        if (item(9 + i * 100, 8, 95, text, selected)) { FocusField(i); return; }
+      for (int x = 1; x < client.right; x += step) {
+        mark(x, 1);
+        mark(x, client.bottom - dot - 1);
       }
-      if (item(409, 8, 72, s.barTop ? L"Bottom" : L"Top")) { s.barTop = !s.barTop; Redraw(); return; }
-      for (int i = 0; i < int(std::size(kRatios)); ++i) {
-        const Preset& r = kRatios[i];
-        int w = s.box.width, h = s.box.height;
-        const bool fits = !i || Proportional(w, h, s.width, s.height, r.w, r.h, true);
-        if (item(9 + i * 61, 39, 56, r.name, i == s.ratio, fits)) {
-          s.field = -1;
-          s.ratio = i;
-          Center(w, h);
-          Redraw();
-          return;
-        }
+      for (int y = step + 1; y < client.bottom - dot; y += step) {
+        mark(1, y);
+        mark(client.right - dot - 1, y);
       }
-      if (item(314, 39, 81, L"Apply", true, FieldsValid())) { Confirm(); return; }
-      if (item(400, 39, 81, L"Cancel")) { CancelSelection(); return; }
-      for (int i = 0; i < int(std::size(kSizes)); ++i) {
-        const Preset& r = kSizes[i];
-        if (item(9 + i * 119, 70, 114, r.name, s.box.width == r.w && s.box.height == r.h, r.w <= s.width && r.h <= s.height)) {
-          s.field = -1;
-          s.ratio = 0;
-          Center(r.w, r.h);
-          Redraw();
-          return;
-        }
+      if (!s.recording) {
+        const RECT r = ButtonRect(Button::Clear);
+        Fill(dc, r, RGB(26, 30, 37));
+        const int inset = r.bottom / 4;
+        HPEN pen = CreatePen(PS_SOLID, std::max(1, Px(2)), RGB(255, 255, 255));
+        HGDIOBJ old = SelectObject(dc, pen);
+        MoveToEx(dc, r.left + inset, inset, nullptr);
+        LineTo(dc, r.right - inset, r.bottom - inset);
+        MoveToEx(dc, r.right - inset, inset, nullptr);
+        LineTo(dc, r.left + inset, r.bottom - inset);
+        SelectObject(dc, old);
+        DeleteObject(pen);
       }
-      item(0, 101, kBarWidth, !FieldsValid() ? L"Stay inside the frame. Use even dimensions of at least 64 px."
-                             : s.field >= 0 ? L"Type pixels to replace   /   Tab next   /   Enter apply   /   Esc cancel"
-                                            : L"Drag to move or resize   /   Shift locks ratio   /   Arrows 1 px   /   Enter or Esc",
-           false, true, true);
+      EndPaint(hwnd, &ps);
     }
 
     bool Paint() {
@@ -272,7 +229,7 @@ namespace recorder {
         strip(Handle(r, grip, Px(6)), 0xff11202a);
         strip(Handle(r, grip, Px(5)), accent);
       }
-      Toolbar(nullptr);
+      Toolbar();
       // GDI does not preserve the DIB's alpha byte. Only the toolbar uses GDI text and needs opacity restored.
       GdiFlush();
       const RECT bar = Bar();
@@ -286,8 +243,8 @@ namespace recorder {
 
     void Cursor(POINT p) {
       const RECT bar = Bar();
-      const int grip = s.grip ? s.grip : PtInRect(&bar, p) ? 0 : Hit(p);
-      LPCTSTR cursor = IDC_ARROW;
+      const int grip = s.grip ? s.grip : !s.editing || PtInRect(&bar, p) ? 0 : Hit(p);
+      LPCTSTR cursor = ButtonAt(p) != Button::None ? IDC_HAND : IDC_ARROW;
       switch (grip) {
       case Draw: cursor = IDC_CROSS; break;
       case Move: cursor = IDC_SIZEALL; break;
@@ -300,12 +257,18 @@ namespace recorder {
     }
 
     LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-      if (msg == WM_KEYDOWN) { Key(wp); return 0; }
-      if (msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL) return 0;
+      if (s.editing && msg == WM_KEYDOWN) { Key(wp); return 0; }
+      if (s.editing && (msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL)) return 0;
       if (hwnd != s.overlay) return DefWindowProcW(hwnd, msg, wp, lp);
       const POINT point{short(LOWORD(lp)), short(HIWORD(lp))};
       switch (msg) {
       case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+      case WM_NCHITTEST: {
+        if (s.editing) return HTCLIENT;
+        POINT p = point;
+        ScreenToClient(hwnd, &p);
+        return ButtonAt(p) == Button::Clear ? HTCLIENT : HTTRANSPARENT;
+      }
       case WM_SETCURSOR: {
         POINT p;
         GetCursorPos(&p);
@@ -314,15 +277,14 @@ namespace recorder {
         return TRUE;
       }
       case WM_LBUTTONDOWN: {
-        SetFocus(s.keyboard);
-        const RECT bar = Bar();
-        if (PtInRect(&bar, point)) {
-          s.toolbarPressed = true;
-          s.down = point;
+        if (s.editing) SetFocus(s.keyboard);
+        s.pressed = ButtonAt(point);
+        if (s.pressed != Button::None) {
           SetCapture(hwnd);
           return 0;
         }
-        s.field = -1;
+        const RECT bar = Bar();
+        if (!s.editing || PtInRect(&bar, point)) return 0;
         s.start = s.box;
         s.down = Pixel(point);
         s.grip = Hit(point);
@@ -332,41 +294,55 @@ namespace recorder {
       }
       case WM_MOUSEMOVE:
       case WM_LBUTTONUP:
-        if (s.toolbarPressed && msg == WM_LBUTTONUP) {
+        if (msg == WM_MOUSEMOVE) Cursor(point);
+        if (s.pressed != Button::None && msg == WM_LBUTTONUP) {
+          const Button pressed = s.pressed;
           ReleaseCapture();
-          if (std::abs(point.x - s.down.x) <= Px(8) && std::abs(point.y - s.down.y) <= Px(8)) Toolbar(&s.down);
+          if (ButtonAt(point) != pressed) return 0;
+          if (pressed == Button::Apply) SetArea(s.box);
+          else if (pressed == Button::Cancel) CloseAreaOverlay();
+          else if (!s.recording && !Accepting()) SetArea({});
         } else if (s.grip) {
           Drag(Pixel(point), (wp & MK_SHIFT) != 0);
           if (msg == WM_LBUTTONUP) ReleaseCapture();
         }
         return 0;
-      case WM_CAPTURECHANGED: s.grip = 0; s.toolbarPressed = false; return 0;
+      case WM_CAPTURECHANGED: s.grip = 0; s.pressed = Button::None; return 0;
       case WM_TIMER: {
         RECT rect;
         POINT origin{};
-        if (!GetClientRect(s.game, &rect) || rect.right != s.cx || rect.bottom != s.cy || IsIconic(s.game)) {
-          CancelSelection();
+        if (!GetClientRect(s.game, &rect) || rect.right != s.cx || rect.bottom != s.cy || IsIconic(s.game) ||
+            !IsWindowVisible(s.game) || GetForegroundWindow() != s.game || !ClientToScreen(s.game, &origin)) {
+          CloseAreaOverlay();
           return 0;
         }
-        ClientToScreen(s.game, &origin);
+        if (!s.editing) {
+          const RECT frame = Frame();
+          origin.x += frame.left;
+          origin.y += frame.top;
+        }
         GetWindowRect(hwnd, &rect);
         if (rect.left != origin.x || rect.top != origin.y)
           SetWindowPos(hwnd, nullptr, origin.x, origin.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-        if (GetActiveWindow() == s.game && GetFocus() != s.keyboard) SetFocus(s.keyboard);
+        if (s.editing && GetActiveWindow() == s.game && GetFocus() != s.keyboard) SetFocus(s.keyboard);
         return 0;
       }
       case WM_PAINT:
-        ValidateRect(hwnd, nullptr);
-        Paint();
+        if (s.editing) {
+          ValidateRect(hwnd, nullptr);
+          Paint();
+        } else PaintOutline(hwnd);
         return 0;
       case WM_DESTROY:
         if (GetCapture() == hwnd) ReleaseCapture();
-        if (GetFocus() == s.keyboard && IsWindow(s.previousFocus)) SetFocus(s.previousFocus);
-        if (IsWindow(s.keyboard)) DestroyWindow(s.keyboard);
-        if (IsWindow(s.panel)) ShowWindow(s.panel, SW_SHOWNOACTIVATE);
-        DeleteDC(s.dc);
-        DeleteObject(s.image);
-        DeleteObject(s.font);
+        if (s.editing) {
+          if (GetActiveWindow() == s.game && GetFocus() == s.keyboard && IsWindow(s.previousFocus)) SetFocus(s.previousFocus);
+          if (IsWindow(s.keyboard)) DestroyWindow(s.keyboard);
+          if (IsWindow(s.panel)) ShowWindow(s.panel, SW_SHOWNOACTIVATE);
+          DeleteDC(s.dc);
+          DeleteObject(s.image);
+          DeleteObject(s.font);
+        }
         s = {};
         return 0;
       }
@@ -380,55 +356,81 @@ namespace recorder {
       s.panel = window;
       return FALSE;
     }
+
+    bool OpenOverlay(HWND game, int width, int height, const Area& area, bool editing, bool recording) {
+      RECT client;
+      POINT origin{};
+      if (!game || GetForegroundWindow() != game || IsIconic(game) || !IsWindowVisible(game) ||
+          !GetClientRect(game, &client) || !ClientToScreen(game, &origin)) return false;
+      WNDCLASSW cls{};
+      cls.hInstance = GetModuleHandleW(L"VideoRecorder.dll");
+      cls.lpszClassName = L"RoVideoRecorderSelector";
+      cls.lpfnWndProc = Proc;
+      if (!RegisterClassW(&cls) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        g_host->Log("%s: cannot register the area selector (%lu)", kName, GetLastError());
+        return false;
+      }
+      s.game = game;
+      s.editing = editing;
+      s.recording = recording;
+      s.width = width;
+      s.height = height;
+      s.cx = client.right;
+      s.cy = client.bottom;
+      HDC dc = GetDC(game);
+      s.dpi = std::min({GetDeviceCaps(dc, LOGPIXELSY), 96 * s.cx / (kBarWidth + 16), 96 * s.cy / (kBarHeight + 16)});
+      ReleaseDC(game, dc);
+      if (s.dpi <= 0) return false;
+      s.box = area;
+      if (editing && !area.Fits(width, height)) {
+        const int w = Even(width * 3 / 4, width), h = Even(height * 3 / 4, height);
+        s.box = {(width - w) / 2, (height - h) / 2, w, h};
+      }
+      RECT bounds = editing ? client : Frame();
+      if (IsRectEmpty(&bounds)) return false;
+      OffsetRect(&bounds, origin.x, origin.y);
+      s.overlay = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, cls.lpszClassName, L"Recording area",
+                                  WS_POPUP, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
+                                  game, nullptr, cls.hInstance, nullptr);
+      if (!s.overlay || !SetTimer(s.overlay, 1, 100, nullptr)) {
+        g_host->Log("%s: cannot create the area overlay (%lu)", kName, GetLastError());
+        CloseAreaOverlay();
+        return false;
+      }
+      EnumThreadWindows(GetCurrentThreadId(), FindPanel, 0);
+      return true;
+    }
   }
 
-  bool Selecting() { return s.overlay != nullptr; }
+  bool Selecting() { return s.overlay && s.editing; }
 
-  void CancelSelection() {
+  void CloseAreaOverlay() {
     if (s.overlay) DestroyWindow(s.overlay);
   }
 
-  void SelectArea(HWND game, int width, int height, Area& area) {
-    if (Selecting() || width < 64 || height < 64) return;
-    RECT client;
-    POINT origin{};
-    if (!GetClientRect(game, &client) || !ClientToScreen(game, &origin) || IsIconic(game)) return;
-    WNDCLASSW cls{};
-    cls.hInstance = GetModuleHandleW(L"VideoRecorder.dll");
-    cls.lpszClassName = L"RoVideoRecorderSelector";
-    cls.lpfnWndProc = Proc;
-    if (!RegisterClassW(&cls) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-      g_host->Log("%s: cannot register the area selector (%lu)", kName, GetLastError());
-      return;
+  void SyncAreaOverlay(HWND game, int width, int height, const Area& area, bool recording) {
+    if (s.overlay) {
+      const bool sameArea = s.editing || (s.box.x == area.x && s.box.y == area.y && s.box.width == area.width && s.box.height == area.height);
+      if (s.game == game && s.width == width && s.height == height && s.recording == recording && sameArea) return;
+      CloseAreaOverlay();
     }
-    s.game = game;
-    s.result = &area;
-    s.width = width;
-    s.height = height;
-    s.cx = client.right;
-    s.cy = client.bottom;
-    HDC dc = GetDC(game);
-    s.dpi = std::min({GetDeviceCaps(dc, LOGPIXELSY), 96 * s.cx / (kBarWidth + 16), 96 * s.cy / (kBarHeight + 16)});
-    ReleaseDC(game, dc);
-    if (s.dpi <= 0) return;
-    s.box = {0, 0, width & ~1, height & ~1};
-    if (area.Fits(width, height)) s.box = area;
-    else {
-      const int inset = MulDiv(Px(kBarHeight + 20), height, s.cy);
-      Center(Even(width * 3 / 4, width), Even(height * 3 / 4, height));
-      s.box.y = std::clamp(height - inset - s.box.height, 0, s.box.y);
+    if (!area.Fits(width, height) || !OpenOverlay(game, width, height, area, false, recording)) return;
+    // Keep the palette above the outline, including when a crop was applied from the palette itself.
+    if (!SetLayeredWindowAttributes(s.overlay, RGB(0, 0, 0), 0, LWA_COLORKEY) ||
+        !SetWindowPos(s.overlay, s.panel, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW)) {
+      g_host->Log("%s: cannot display the recording area (%lu)", kName, GetLastError());
+      CloseAreaOverlay();
     }
+  }
 
-    // Activating a second top-level window deactivates the renderer. Keep the game active and give a zero-size
-    // child keyboard focus instead. The ordinary game message pump dispatches both windows asynchronously.
-    s.overlay = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, cls.lpszClassName, L"Recording area",
-                                WS_POPUP, origin.x, origin.y, s.cx, s.cy, game, nullptr, cls.hInstance, nullptr);
-    if (!s.overlay) {
-      g_host->Log("%s: cannot create the area selector (%lu)", kName, GetLastError());
-      return;
-    }
+  void SelectArea(HWND game, int width, int height, const Area& area) {
+    if (Selecting() || width < 64 || height < 64) return;
+    CloseAreaOverlay();
+    if (!OpenOverlay(game, width, height, area, true, false)) return;
+    // Activating a second top-level window deactivates the renderer. Only the editor needs keyboard focus.
     s.previousFocus = GetFocus();
-    s.keyboard = CreateWindowExW(0, cls.lpszClassName, nullptr, WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, game, nullptr, cls.hInstance, nullptr);
+    s.keyboard = CreateWindowExW(0, L"RoVideoRecorderSelector", nullptr, WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, game, nullptr,
+                                 GetModuleHandleW(L"VideoRecorder.dll"), nullptr);
     s.dc = CreateCompatibleDC(nullptr);
     BITMAPINFO info{};
     info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
@@ -439,19 +441,18 @@ namespace recorder {
     info.bmiHeader.biCompression = BI_RGB;
     s.image = CreateDIBSection(s.dc, &info, DIB_RGB_COLORS, reinterpret_cast<void**>(&s.pixels), nullptr, 0);
     s.font = CreateFontW(-Px(14), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
-    if (!s.keyboard || !s.dc || !s.image || !s.font || !SetTimer(s.overlay, 1, 100, nullptr)) {
+    if (!s.keyboard || !s.dc || !s.image || !s.font) {
       g_host->Log("%s: cannot initialize the area selector (%lu)", kName, GetLastError());
-      CancelSelection();
+      CloseAreaOverlay();
       return;
     }
     SelectObject(s.dc, s.image);
     SelectObject(s.dc, s.font);
     SetBkMode(s.dc, TRANSPARENT);
-    EnumThreadWindows(GetCurrentThreadId(), FindPanel, 0);
     if (s.panel) ShowWindow(s.panel, SW_HIDE);
     if (!Paint()) {
       g_host->Log("%s: cannot display the area selector (%lu)", kName, GetLastError());
-      CancelSelection();
+      CloseAreaOverlay();
       return;
     }
     ShowWindow(s.overlay, SW_SHOWNOACTIVATE);

@@ -39,6 +39,7 @@ namespace recorder {
     enum class Hotkey { None, ScrollLock, CtrlShiftF9 };
 
     Config g_config;           // the panel's values; the folder and encoder come from plugin.toml
+    Area g_clipArea;           // includes a possible one-clip override from GameControl
     Hotkey g_hotkey = Hotkey::None;
     bool g_keyHeld;
     unsigned g_lastFrame;      // CRenderer::frame at the last plugin renderer read
@@ -84,6 +85,7 @@ namespace recorder {
         g_host->Log("%s: cannot record: %s", kName, utf8);
         return false;
       }
+      g_clipArea = config.area;
       g_lastError.clear();
       return true;
     }
@@ -229,9 +231,7 @@ namespace recorder {
           }
         }
         if (setArea) {
-          CancelSelection();
-          g_config.area = area;
-          g_lastError.clear();
+          SetArea(area);
           *success = true;
           return "{\"applied\":true}";
         }
@@ -307,11 +307,14 @@ namespace recorder {
         PollHotkey();
         if (!g_nativePresented && (Recording() || g_readbackAsked)) CapturePluginFrame();
         g_nativePresented = false;
+        const bool recording = Recording();
+        SyncAreaOverlay(hWnd, g_renderer ? g_renderer->viewport.width : 0, g_renderer ? g_renderer->viewport.height : 0,
+                        recording ? g_clipArea : g_config.area, recording);
       }
     };
 
     void ShutdownManagersDetour() {
-      CancelSelection();
+      CloseAreaOverlay();
       if (Recording()) {
         StopRecording();
         g_host->Log("%s: the game is closing, finishing the recording", kName);
@@ -338,10 +341,7 @@ namespace recorder {
          SelectArea(hWnd, g_renderer->viewport.width, g_renderer->viewport.height, g_config.area);
        }},
       {L"Reset to full screen", gamecontrol::ControlKind::Action, nullptr, 0, 0, nullptr, [](CGameMode&, int) {
-         if (Recording()) return;
-         CancelSelection();
-         g_config.area = {};
-         g_lastError.clear();
+         if (!Recording()) SetArea({});
        }},
       {L"Video format", gamecontrol::ControlKind::Choice, kCodecLabels, 0, 1, [](CGameMode&) { return static_cast<int>(g_config.codec); },
        [](CGameMode&, int v) { g_config.codec = static_cast<Codec>(v); }},
@@ -389,6 +389,12 @@ namespace recorder {
     const gamecontrol::ExtensionPanel kPanel = {
       L"Video recorder", L"Stop recording to save the MP4 in your video folder.",
       kControls, static_cast<unsigned>(std::size(kControls)), PanelStatus};
+  }
+
+  void SetArea(Area area) {
+    CloseAreaOverlay();
+    g_config.area = area;
+    g_lastError.clear();
   }
 }
 

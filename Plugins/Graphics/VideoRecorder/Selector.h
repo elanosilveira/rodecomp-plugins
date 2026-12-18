@@ -5,8 +5,10 @@
 namespace recorder {
   struct Area;
 
-  // Game thread. The caller keeps area alive until the overlay closes. Only confirmation writes to it.
-  void SelectArea(HWND game, int width, int height, Area& area);
+  // Game thread. The recorder owns the configured area; a clip can temporarily override it.
+  void SetArea(Area area);
+  void SelectArea(HWND game, int width, int height, const Area& area);
+  void SyncAreaOverlay(HWND game, int width, int height, const Area& area, bool recording);
   bool Selecting();
-  void CancelSelection();
+  void CloseAreaOverlay();
 }
