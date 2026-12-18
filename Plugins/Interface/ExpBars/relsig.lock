@@ -16,7 +16,7 @@
 ?SetAlpha@CDCBitmap@@QAEXE@Z 5d2b1d992dbb1ccc
 ?SetColor@TextContext@@QAEXK@Z e45b7c81347ec533
 ?SetFont@TextContext@@QAEXHHEE@Z f88a0fb3f40ac9bc
-# source d6e2fb2674d56c53
+# source a1c457195431922c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CMapInfoMgr@@AEXXZ@ro@@YAPAXP8CMapInfoMgr@@AEXXZ@Z 93e56a5b52f24625
 @ ??$Address@P8CSession@@BEHH@Z@ro@@YAPAXP8CSession@@BEHH@Z@Z 93e56a5b52f24625
@@ -125,6 +125,7 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 696c675ed9bde601
+@ _GameControl_PageV1 426fd88062a9c7d6
 @ _RoPlugin_Init b919aaa77b823c9a
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vsnprintf_l 35357b6c05e7a4b6

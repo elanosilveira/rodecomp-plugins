@@ -5,7 +5,7 @@
 ??1CEffect@@UAE@XZ 414c2f81cc1172e8
 ?ActorExists@CEffect@@QBE_NXZ 21440c75f1a71af8
 ?AdvanceFrame@CEffect@@UAEXM@Z 6d2a7422bc832ab4
-?AppendXRotation@matrix@@QAEXM@Z 83c2bd7f33d393fd
+?AppendXRotation@matrix@@QAEXM@Z 76a244694e74eca3
 ?AppendYRotation@matrix@@QAEXM@Z 4310a00561ce4e4d
 ?Call@LuaScript@@QAA_NV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PBDZZ b40230800cb69eb7
 ?CheckRange@CEffect@@UAEXXZ 5e5af1d075d42d41
@@ -56,7 +56,7 @@
 ?SetWindowOffset@CEffect@@UAEXUvector3d@@HH@Z 9e0c71f839a27b14
 ?SetYaw@CEffect@@UAEXM@Z 6d2a7422bc832ab4
 ?UpdateMaxLevelAura@CGameActor@@QAEXXZ c0a675bef048fc90
-# source 99d9dcbe831a43f3
+# source 178e2cff3996c679
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@PAVCParticle@@@std@@V?$_Vector_val@U?$_Simple_types@PAVCParticle@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0ABI@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@IPAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@IPAX@std@@@1@ABI@Z 69f29a6223a42490
@@ -376,6 +376,7 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 c3f3701d95c03984
+@ _GameControl_PageV1 b68acf908162a993
 @ _GameControl_PanelSettingsV1 21603f659ea79f73
 @ _RoPlugin_Init c7b2d993d3362b26
 @ ___local_stdio_printf_options a431d737766799e3

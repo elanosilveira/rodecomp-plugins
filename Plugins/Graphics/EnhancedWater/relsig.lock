@@ -10,7 +10,7 @@
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 9d25fa04300034c9
 ?UpdateWater@GroundGeometry@@UAEXXZ 622407639190e64c
 ?WaterLevel@GroundGeometry@@QBEMHH@Z 857ad9398501a031
-# source 4bd113703a0e4adf
+# source 54d2440af3e40926
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAXAAVCGameMode@@H@Z aba1d4bc576d526a
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAHAAVCGameMode@@@Z 6736705ec1f96dcb
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__12@@CAXAAVCGameMode@@H@Z 55f09bee7b5a5796
@@ -181,7 +181,6 @@
 @ ??$construct_at@MMX@std@@YAPAMQAM$$QAM@Z 074ae1766f7197f8
 @ ??$construct_at@PADAAPADX@std@@YAPAPADQAPADAAPAD@Z 074ae1766f7197f8
 @ ??$construct_at@PADABQADX@std@@YAPAPADQAPADABQAD@Z 074ae1766f7197f8
-@ ??$copy_n@PAMHPAM@std@@YAPAMPAMH0@Z b88d4b4210153901
 @ ??$copy_n@PBMHPAM@std@@YAPAMPBMHPAM@Z b88d4b4210153901
 @ ??$end@H@std@@YAPBHV?$initializer_list@H@0@@Z 6df3a864d1e4c451
 @ ??$fill@PAEE@std@@YAXQAE0ABE@Z 666c7609ddc9b04d
@@ -525,6 +524,7 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 877b38b8a5675ae4
+@ _GameControl_PageV1 c5cb2cb58bd44328
 @ _GameControl_PanelSettingsV1 01617734843bdff8
 @ _RoPlugin_Init 1bddcdd6173299a7
 @ ___local_stdio_printf_options a431d737766799e3
@@ -542,7 +542,7 @@
 @ _swprintf_s 017f670c5eb16381
 @ _vsnprintf 20570089cdf569ff
 @ _wmemcpy 5bcc5c06d718b520
-@ static:?<lambda_invoker_cdecl>@_Closure_wrapper__19@@CAXAAVCGameMode@@PA_WI@Z c0143827ab7090e5
+@ static:?<lambda_invoker_cdecl>@_Closure_wrapper__19@@CAXAAVCGameMode@@PA_WI@Z d081c492044f42cf
 @ static:??$?0$$QAPBVCGameActor@@$$Z$$V@?$pair@QBVCGameActor@@UTracked@?A@enhanced@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAPBVCGameActor@@@1@V?$tuple@$$V@1@@Z 2fcb385ede31da58
 @ static:??$?0$$V@?$_Compressed_pair@V?$allocator@U?$pair@PBXUCorners@?A@enhanced@@@std@@@std@@V?$_Vector_val@U?$_Simple_types@U?$pair@PBXUCorners@?A@enhanced@@@std@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ static:??$?0AAPAU?$_List_node@U?$pair@QBVCGameActor@@UTracked@?A@enhanced@@@std@@PAX@std@@_N$0A@@?$pair@PAU?$_List_node@U?$pair@QBVCGameActor@@UTracked@?A@enhanced@@@std@@PAX@std@@_N@std@@QAE@AAPAU?$_List_node@U?$pair@QBVCGameActor@@UTracked@?A@enhanced@@@std@@PAX@1@$$QA_N@Z 2421e4d885bb61de
@@ -749,7 +749,7 @@
 @ static:??R<lambda_1>@?1???$Amount@$0BM@@?A@enhanced@@YA?AUPanelControl@gamecontrol@@PB_W@Z@QBE@AAVCGameMode@@@Z 6bb985e14f63384b
 @ static:??R<lambda_1>@?1???$Amount@$0CA@@?A@enhanced@@YA?AUPanelControl@gamecontrol@@PB_W@Z@QBE@AAVCGameMode@@@Z ab06f98ad0007fc8
 @ static:??R<lambda_1>@?1???$Amount@$0M@@?A@enhanced@@YA?AUPanelControl@gamecontrol@@PB_W@Z@QBE@AAVCGameMode@@@Z d81c2d13081a45d3
-@ static:??R<lambda_1>@?1??CaptureFrame@?A@enhanced@@YA?AUWaterFrame@3@XZ@QBE@HH@Z 6b96bc988f45c7e7
+@ static:??R<lambda_1>@?1??CaptureFrame@?A@enhanced@@YA?AUWaterFrame@3@XZ@QBE@HH@Z 01fd54978a421929
 @ static:??R<lambda_1>@?1??Follow@?A@enhanced@@YAXMM@Z@QBE@AAV?$vector@MV?$allocator@M@std@@@std@@_N@Z 357ea30d8dd465d1
 @ static:??R<lambda_1>@?1??IncludeWater@?A@enhanced@@YA_NAAUWorldSpatialTree@@H@Z@QBE@HMM@Z a7091beb9e71b3b5
 @ static:??R<lambda_1>@?1??Reflections@?A@enhanced@@YAXAAUWaterFrame@3@@Z@QBE@PBM1@Z dd4de31d41fabaeb
@@ -765,7 +765,7 @@
 @ static:??R<lambda_2>@?1???$Amount@$0CA@@?A@enhanced@@YA?AUPanelControl@gamecontrol@@PB_W@Z@QBE@AAVCGameMode@@H@Z 8f55a626b2ca0ddc
 @ static:??R<lambda_2>@?1???$Amount@$0M@@?A@enhanced@@YA?AUPanelControl@gamecontrol@@PB_W@Z@QBE@AAVCGameMode@@H@Z 7bec63a3476538c8
 @ static:??R<lambda_2>@?1??WaterPalette@?A@enhanced@@YA?AUPalette@23@PBD@Z@QBE@0@Z de88881e24d766ef
-@ static:??R<lambda_2>@?A@enhanced@@QBE@AAVCGameMode@@PA_WI@Z 3316ccde311fdc9c
+@ static:??R<lambda_2>@?A@enhanced@@QBE@AAVCGameMode@@PA_WI@Z bfee0fccb760fa7b
 @ static:??__Eg_actors@?A@enhanced@@YAXXZ f34ddc6af719a9d0
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:??__Eg_building@?A@enhanced@@YAXXZ 2f86165b5c644107
@@ -786,7 +786,7 @@
 @ static:?At@?A@enhanced@@YAAAMAAV?$vector@MV?$allocator@M@std@@@std@@HH@Z e7dee450734b1e38
 @ static:?BuildShore@?A@enhanced@@YAXABVGroundGeometry@@@Z 8c0515578b2ac681
 @ static:?Byte@?A@enhanced@@YAEM@Z 84dafe03d8cf8986
-@ static:?CaptureFrame@?A@enhanced@@YA?AUWaterFrame@2@XZ e6701913659a1f30
+@ static:?CaptureFrame@?A@enhanced@@YA?AUWaterFrame@2@XZ 3cb5eca9e45b0a43
 @ static:?CellOf@?A@enhanced@@YA_NABVGroundGeometry@@MMAAH1@Z 61e91f4f09ebf6ca
 @ static:?ClockFor@?A@enhanced@@YAABUFrameClock@12@I@Z 1ea0d5defdcf5240
 @ static:?CreateWakes@?A@enhanced@@YA_NABURenderLayerFrame@@@Z 20942810a161d6b8
@@ -816,9 +816,9 @@
 @ static:?Motion@?A@enhanced@@YA_NAAUFloater@12@ABUFrameClock@12@AAUmatrix@@@Z 5152ccd573e0cdf3
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?Prepare@?A@enhanced@@YA_NABURenderLayerFrame@@@Z 769ff099f0be6b9a
-@ static:?Publish@?A@enhanced@@YAXPAX@Z a7b0e2fe2b25133d
+@ static:?Publish@?A@enhanced@@YAXPAX@Z becab807a230b0ba
 @ static:?ReadPlants@?A@enhanced@@YAXXZ fbca1bd0f946d4e1
-@ static:?Reflections@?A@enhanced@@YAXAAUWaterFrame@2@@Z 19cde39a138da1ce
+@ static:?Reflections@?A@enhanced@@YAXAAUWaterFrame@2@@Z 2164bba4b4830bbb
 @ static:?Release@?A@enhanced@@YAXPAUdevice@api@reshade@@PAX@Z 7c17331c19f701eb
 @ static:?ReleaseCopy@?A@enhanced@@YAXXZ e72f52fcdb311b65
 @ static:?Reset@?A@enhanced@@YAXAAVCGameMode@@H@Z 7fe356fcb3eae32b

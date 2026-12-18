@@ -5,7 +5,7 @@
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 9d25fa04300034c9
 ?Remove@ResourceMgr@@QAEXPAVCRes@@@Z cfe14035460b1872
 ?Resolve@@YAPBDPBD@Z 0d3e4fb1b9fb0a4b
-# source 3f6363210550d382
+# source 2f868d8d5219be44
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@E@std@@V?$_Vector_val@U?$_Simple_types@E@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@U?$pair@PBVCTexture@@H@std@@@std@@V?$_Vector_val@U?$_Simple_types@U?$pair@PBVCTexture@@H@std@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -911,6 +911,7 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 60b1f663c8c9e8ae
+@ _GameControl_PageV1 42d20aeaf9a5aa4f
 @ _RoPlugin_Init 26007c581bbe64ef
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vswprintf_s_l 97d6eecb9302d0fb

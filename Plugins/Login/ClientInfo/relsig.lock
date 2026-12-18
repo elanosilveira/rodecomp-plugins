@@ -15,7 +15,7 @@
 ?InitializeServiceStrings@@YAXPAD@Z 11d4882471a423f0
 ?LookupMessage@@YAPBDH@Z dc6e12be29c10a63
 ?LookupWindow@UIWindowMgr@@QAEPAVUIWindow@@W4WindowId@@@Z 5aa58ca86c078d9a
-?OnChangeState@CLoginMode@@UAEXH@Z a28599717b360247
+?OnChangeState@CLoginMode@@UAEXH@Z f208f6c5522833f7
 ?OnCreate@UILoginWnd@@UAEXHH@Z e2176930bad43c3f
 ?OnLBtnUp@UIButton@@UAEXHH@Z cd169dc5b21875a9
 ?OnLBtnUp@UIStylingShopButton@@UAEXHH@Z ebdf47a836880935
@@ -31,7 +31,7 @@
 ?SetSize@UIWindow@@QAEXHH@Z 70127c9b5401140a
 ?Text@XmlNode@@QAEABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@XZ 20e1fe3ba60f9096
 ?WindowPolicy@UIWindowMgr@@QBEHHH@Z 6afe42e9458bbd1b
-# source bdb87b71cb6918dc
+# source f5faae68019cc72a
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0AAV?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@AAV?$allocator@D@1@@Z 489ac091883789ae
 @ ??$?0ABV?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@ABV?$allocator@D@1@@Z 489ac091883789ae

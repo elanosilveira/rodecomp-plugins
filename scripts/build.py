@@ -765,16 +765,9 @@ def main():
             sys.exit('This toolchain lacks x86 profiling support. Pass --pgo-tools <full MSVC toolset folder>.')
     config = json.loads((RODECOMP / "data" / "compile.json").read_text(encoding="utf-8"))
     if not args.no_exe:
-        # ClientMessenger includes format-inl.h after its forced prelude has already
-        # selected compiled fmt. Keep the implementation in ThirdParty/fmt/src/format.cc
-        # alone; format.h declares the two locale instantiations that format.cc supplies.
-        messenger = "Source/Contents/Messenger/ClientMessenger.cpp"
-        shapes = config["shapes"]
-        flags = [*shapes[config["units"][messenger]], "/DFMT_FORMAT_INL_H_"]
-        exe_config = {**config, "shapes": [*shapes, flags], "units": {**config["units"], messenger: len(shapes)}}
         objects = RODECOMP / "build" / "exe"
         objects.mkdir(parents=True, exist_ok=True)
-        _, failures, _ = build_exe.compile_units(tc, exe_config, objects, os.cpu_count())
+        _, failures, _ = build_exe.compile_units(tc, config, objects, os.cpu_count())
         if failures:
             sys.exit("rodecomp exe compilation failed")
         command = [sys.executable, str(RODECOMP / "scripts" / "exe" / "build_exe.py"), "--link-only"]

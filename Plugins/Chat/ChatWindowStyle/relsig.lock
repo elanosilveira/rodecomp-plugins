@@ -7,7 +7,7 @@
 ?ProcessInput@CGameMode@@QAEXXZ 0eede09aba40471f
 ?SetFocus@UIWindowMgr@@QAEXPAVUIWindow@@@Z caa4307fc21b4364
 ?ToScreen@UIWindow@@QBEXAAH0@Z 15f4fd638ecfe281
-# source def4a6897d88c1ae
+# source 8cb4205a16082fbc
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__2@@CAHAAVCGameMode@@@Z 66cfeb0ad19eb2d2
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__3@@CAXAAVCGameMode@@H@Z 5123ce31eb24f78b
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__4@@CAHAAVCGameMode@@@Z 31a5aaf75ecd677f
@@ -125,6 +125,7 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 f840524b2aa64d13
+@ _GameControl_PageV1 715549f56ba9c953
 @ _RoPlugin_Init 6d58ba8ea5134bee
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vswprintf_s_l 97d6eecb9302d0fb

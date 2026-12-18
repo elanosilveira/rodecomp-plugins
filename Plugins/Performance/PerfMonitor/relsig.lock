@@ -17,7 +17,7 @@
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 9d25fa04300034c9
 ?Load@ResourceMgr@@QAEPAVCRes@@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z 84a073e659b002c2
 ?Measure@TextContext@@QAEXPBDHPAUtagSIZE@@@Z 314c744c89a98e1c
-?OnProcess@CEffectPrim@@UAE_NXZ b0901f4cd124af5b
+?OnProcess@CEffectPrim@@UAE_NXZ 33092206cf921aa3
 ?OnProcess@CItem@@UAE_NXZ fcb4f544d02f94c8
 ?OnProcess@CMsgEffect@@UAE_NXZ bdff66d43dfca04c
 ?OnProcess@CNpc@@UAE_NXZ 9bd50e44b686941e
@@ -31,13 +31,13 @@
 ?Present@CRendererDX7@@UAEX_N@Z e645d1659f8c7ad1
 ?Present@CRendererDX9@@UAEX_N@Z 17e47f50e8d91c99
 ?Process@CTimeScheduler@@QAEXXZ fac92510b1ab0d9c
-?ProcessIncomingPackets@CGameMode@@QAEXXZ 16e285b54d64aa42
+?ProcessIncomingPackets@CGameMode@@QAEXXZ 9be5f4cba0b274b4
 ?ProcessInput@CGameMode@@QAEXXZ 0eede09aba40471f
 ?ProcessState@CGameActor@@UAE_NXZ 0ffaa3a88c81bd28
 ?ProcessState@CPc@@UAE_NXZ 906226a01a8624c5
 ?PumpApplicationMessages@@YAXXZ 49ed75a2d8f1cd48
 ?ReadPacket@CConnection@@QAE_NPAXPAG@Z f5e19a21924e121a
-?Render@CEffectPrim@@UAEXH@Z 49bc90641b2e8508
+?Render@CEffectPrim@@UAEXH@Z 0832171587af1e9e
 ?Render@CItem@@UAEXH@Z 26c6f609122b64ed
 ?Render@CMsgEffect@@UAEXH@Z ce2786b107d50477
 ?Render@CNpc@@UAEXH@Z bf7aa22187cf3673
@@ -54,10 +54,10 @@
 ?Update@CView@@UAEXXZ 37b3e3e9f3122455
 ?Update@EffectLists@@QAEXXZ 05efda1d187ce258
 ?Update@UIScrollWnd@@UAE_NH@Z 9b3d7d5ab875d7a2
-?Update@UIWindow@@UAE_NH@Z 9434e03a92613a1e
+?Update@UIWindow@@UAE_NH@Z df0471c747f3d30b
 ?UpdateCache@CDCBitmap@@QAEXXZ c947e83c621ed8b9
 ?UploadTexture@CDCBitmap@@QAEXAAPAVCTexture@@@Z 2ec77c1d050b3ba5
-# source 825cd3bc767b21b7
+# source ee8cffe2e2a7808b
 @ ??$<move>@ABU?$pair@V?$_List_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@std@@@std@@@std@@@std@@_N@std@@@@YA$$QBU?$pair@V?$_List_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@std@@@std@@@std@@@std@@_N@std@@ABU01@@Z 93e56a5b52f24625
 @ ??$<move>@ABU?$pair@V?$_List_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@$$CB_KI@std@@@std@@@std@@@std@@_N@std@@@@YA$$QBU?$pair@V?$_List_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@$$CB_KI@std@@@std@@@std@@@std@@_N@std@@ABU01@@Z 93e56a5b52f24625
 @ ??$?0$$CBII$0A@@?$pair@II@std@@QAE@ABU?$pair@$$CBII@1@@Z c04b01b187ae1368

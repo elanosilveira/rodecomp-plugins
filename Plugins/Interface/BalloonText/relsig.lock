@@ -6,7 +6,7 @@
 ??0UIVerticalNameBalloonText@@QAE@XZ 160224ac4a7237c8
 ?InitializeServiceStrings@@YAXPAD@Z 11d4882471a423f0
 ?UpdateCharInfoBalloon@UISelCharForUServerWnd@@QAEXHHI@Z 42d46bc088794631
-# source dbf0befd7fbc3bda
+# source 135b8104022c3ed0
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0V?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@$$QAV?$allocator@D@1@@Z 489ac091883789ae
 @ ??$?HDU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@ABV10@QBD@Z 888c97e0f953df7b
@@ -125,6 +125,7 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 f4351de146552b85
+@ _GameControl_PageV1 97fc5e90680225bd
 @ _RoPlugin_Init ab9d6796e7842f02
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vswprintf_s_l 97d6eecb9302d0fb

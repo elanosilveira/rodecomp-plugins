@@ -2,8 +2,8 @@
 # relsig-id v3-msvc14.29.30133-4f775cfb8364
 ?InitWorld@CWorld@@QAEXXZ 3995c727327d4124
 ?PickScreenTerrain@CGameMode@@QAE_NAAH0@Z 2ece161d322d8681
-?Ray@CRenderer@@QBEXHHPBM0PAM@Z d0241965608b1965
-# source 346ad1b4a5356d81
+?Ray@CRenderer@@QBEXHHPBM0PAM@Z b9a4e1915fcda541
+# source 960d27380dc0b90d
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CGameMode@@AE_NAAH0@Z@ro@@YAPAXP8CGameMode@@AE_NAAH0@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CWorld@@AEXXZ@ro@@YAPAXP8CWorld@@AEXXZ@Z 93e56a5b52f24625

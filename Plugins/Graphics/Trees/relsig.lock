@@ -6,7 +6,7 @@
 ?Instance@ResourceMgr@@SAAAV1@XZ 5590d0e9fb60c3ec
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 9d25fa04300034c9
 ?Remove@ResourceMgr@@QAEXPAVCRes@@@Z cfe14035460b1872
-# source 6f8a0aca57df562f
+# source b10a227960c76e95
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__3@@CAHAAVCGameMode@@@Z 0ec20e3b025296e9
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__4@@CAXAAVCGameMode@@H@Z 286d8f985d83a113
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__5@@CAHAAVCGameMode@@@Z 968d40f6c3ac1d31
@@ -699,6 +699,7 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 163fb90a1e5e2355
+@ _GameControl_PageV1 42d20aeaf9a5aa4f
 @ _RoPlugin_Init 578e25b4ae7c3b89
 @ _Trees_Crowns a25b3eef57842f74
 @ ___local_stdio_printf_options a431d737766799e3

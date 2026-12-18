@@ -11,7 +11,7 @@
 ?IsPlayerJob@CSession@@QBEHH@Z f7e52f155a2f7136
 ?SetRenderInfo@CGameActor@@UAEXPBMMM@Z 2c4a8871c9605663
 ?UiScaleX@CRenderer@@QBEMXZ be4ae968fb69777b
-# source 4f25200f6a457811
+# source 83d0cfda848aa57f
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@U?$_List_node@PAUActorPickInfo@@PAX@std@@@std@@V?$_List_val@U?$_List_simple_types@PAUActorPickInfo@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z bc64e68c235b440f
 @ ??$?0AAPAUActorPickInfo@@@?$_Compressed_pair@U?$default_delete@$$BY0A@UActorPickInfo@@@std@@PAUActorPickInfo@@$00@std@@QAE@U_Zero_then_variadic_args_t@1@AAPAUActorPickInfo@@@Z affa44c6a98090e0

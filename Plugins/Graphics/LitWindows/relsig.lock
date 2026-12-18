@@ -6,7 +6,7 @@
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 9d25fa04300034c9
 ?Remove@ResourceMgr@@QAEXPAVCRes@@@Z cfe14035460b1872
 ?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z 419b3ede2da61589
-# source 1cce622d0040821d
+# source a94babb843d383ea
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAHAAVCGameMode@@@Z 23cabb89eed6f91a
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAXAAVCGameMode@@H@Z fe34d49f6af1a748
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__12@@CAHAAVCGameMode@@@Z eed0b06889b95622
@@ -936,6 +936,7 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 e6fc86c3bc073edd
+@ _GameControl_PageV1 0b8d49c6a9ea8e5a
 @ _RoPlugin_Init f03bd612ee5a369a
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vfprintf_l 26e6e44f47eeb0ec

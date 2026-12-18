@@ -2,7 +2,7 @@
 # relsig-id v3-msvc14.29.30133-4f775cfb8364
 ?PlaceWindowAtActor@CGameMode@@QAEXPAVUIWindow@@PAVCRenderObject@@@Z 6f9ab2ca0dfbe0e5
 ?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z c4f9f998cfce37c2
-# source 972d7ae17a1448d1
+# source d5da382deeb72cb9
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?8DU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@QBD@Z 5144e286e5834d27
 @ ??$Address@P8CGameActor@@AEXPAVCGameObject@@_J111111@Z@ro@@YAPAXP8CGameActor@@AEXPAVCGameObject@@_J111111@Z@Z 93e56a5b52f24625
@@ -118,6 +118,7 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 696c675ed9bde601
+@ _GameControl_PageV1 97fc5e90680225bd
 @ _RoPlugin_Init 850aa2ff7b240d4f
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vswprintf_s_l 97d6eecb9302d0fb

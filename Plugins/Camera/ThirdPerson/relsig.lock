@@ -16,7 +16,7 @@
 ?PrepareSprite@CRenderObject@@UAE_NHHMABUSpriteFrameCell@@MMPBMMPAM2PBUSpriteRleImage@@PAUSpriteQuad@@PAUtagRECT@@PAIHH_N@Z 11ef4fb03bc42050
 ?ProcessInput@CGameMode@@QAEXXZ 0eede09aba40471f
 ?ProcessKeyDown@UIWindowMgr@@QAE_NHHH@Z b7f5ab64de9d6fc4
-?ProcessMouseWheel@CGameMode@@QAEXH@Z c0e611ad991d164e
+?ProcessMouseWheel@CGameMode@@QAEXH@Z afca3f8ea9754d5e
 ?ProcessRightButtonDrag@CGameMode@@QAEXXZ 7f864ab45f9c41fa
 ?ProcessState@CGameActor@@UAE_NXZ 0ffaa3a88c81bd28
 ?Render@CPc@@UAEXH@Z 8ce4a2e1ee0fdf32
@@ -25,7 +25,7 @@
 ?Update@CMouse@@QAEXXZ b0a6a95a7a37657d
 ?Update@CView@@UAEXXZ 37b3e3e9f3122455
 ?UpdateHpGauge@CGameActor@@QAEXXZ b937e310e6d6529d
-# source 106b149abf92b55b
+# source 813c183cb590ef6f
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@PAVC3dActor@@@std@@V?$_Vector_val@U?$_Simple_types@PAVC3dActor@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@UAimBox@behind@@@std@@V?$_Vector_val@U?$_Simple_types@UAimBox@behind@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759

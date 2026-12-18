@@ -27,7 +27,7 @@
 ?DrawRectOutline@UIWindow@@QAEXHHHHI@Z 240b3e5230a2f315
 ?DrawTextAt@UIWindow@@QAEXHHPBDHHHIEE@Z 7bcefe6d1782c54d
 ?DrawTransBox@UIWindow@@UAEXXZ a1e928dac7d269cb
-?EnsureWindow@UIWindowMgr@@QAEPAVUIWindow@@H@Z 361a7b555fbc35b1
+?EnsureWindow@UIWindowMgr@@QAEPAVUIWindow@@H@Z 5c3b6d6b99c6036a
 ?FillRegion@UIWindow@@QAEXHHHHI@Z d7070a7539613005
 ?GetCustomTransBoxInfo@UIWindow@@UAE_NPAX@Z baf3ef37d41e475a
 ?GetEditWindow@UIWindow@@UAEPAV1@XZ 03ca90960a9ca28f
@@ -128,9 +128,9 @@
 ?Submit@CRenderer@@QAEXPAURenderCommand@@H@Z 889fc3562a5d559c
 ?TextWidth@UIWindow@@QAEHPBDIHHEE@Z ae0fcdd4ba883a60
 ?Unlock@CRes@@QAEIXZ 99c2d17fceb46550
-?Update@UIWindow@@UAE_NH@Z 9434e03a92613a1e
+?Update@UIWindow@@UAE_NH@Z df0471c747f3d30b
 ?VisitChildren@UIWindow@@UAEXXZ 3df36258f54d5b76
-# source 6bd61ed08540cd5a
+# source 4e14e8547e91b04d
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAXAAVCGameMode@@H@Z 13f6be4282efba95
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAHAAVCGameMode@@@Z 3162856478f64151
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__12@@CAXAAVCGameMode@@H@Z ab7e43e28b414b3a
@@ -1097,13 +1097,13 @@
 @ ??_H@YGXPAXIIP6EPAX0@Z@Z d73ec0f7fa80cd8f
 @ ??__Finstance@?1??conv_error_category@jsoncons@@YAABVerror_category@std@@XZ@YAXXZ a1e928dac7d269cb
 @ ??__Ksv@string_view_literals@literals@std@@YA?AV?$basic_string_view@DU?$char_traits@D@std@@@3@PBDI@Z 5fdecd8b8b216511
-@ ?Bloom@Settings@enhanced@@QBE_N_N@Z a8e2eed7081cb3a1
+@ ?Bloom@Settings@enhanced@@QBE_N_N@Z 4f8157390b24cd1e
 @ ?BloomLevelSize@enhanced@@YAIII@Z ea5a75d6b9ea670d
 @ ?BuildLut@enhanced@@YAXW4Lut@1@ABUSettings@1@PAI@Z 64fdcffbc3c2bb64
 @ ?Contrast@lut@enhanced@@YA?AUColor@12@ABU312@M@Z 516995e524f08613
 @ ?Curve@lut@enhanced@@YAMMM@Z 36b4b7e9f7ca3744
 @ ?DefaultSettings@enhanced@@YA_NXZ 99933c505db9f5b4
-@ ?FillFinalConstants@enhanced@@YAXAAUConstants@1@IIABUPostFrame@1@@Z 78a01d5dc0b084c5
+@ ?FillFinalConstants@enhanced@@YAXAAUConstants@1@IIABUPostFrame@1@@Z d1c45f62c7141ffd
 @ ?FillPassConstants@enhanced@@YAXAAUConstants@1@IIMM@Z 8fe4658d3b9c8d6c
 @ ?ForgetWindows@enhanced@@YAXXZ 13b87e8441a24df1
 @ ?FromView@PlaneProjection@enhanced@@SA?AU12@AAY0M@$$CBMNNNNN@Z 3d44feaae2fe23c6
@@ -1112,8 +1112,8 @@
 @ ?HasGrayProvider@enhanced@@YA_NXZ baa8bb3dbf49079d
 @ ?HasWindowLighting@enhanced@@YA_NXZ 4926b76bc12dfb5f
 @ ?InstallPanel@enhanced@@YA_NPBURoHostApi@@@Z 0e46b4ae02f548c6
-@ ?InstallPostEffect@enhanced@@YA_NXZ d4aa8faf1cf5d544
-@ ?InstallWorldFrame@enhanced@@YA_NPBURoHostApi@@@Z 649e732a906ba5a0
+@ ?InstallPostEffect@enhanced@@YA_NXZ b2e17c2944c68c48
+@ ?InstallWorldFrame@enhanced@@YA_NPBURoHostApi@@@Z 5725d5bf7b9d0559
 @ ?InstallWorldSubmit@enhanced@@YA_NPBURoHostApi@@@Z a3a2ae25be66cd96
 @ ?Invert@PlaneProjection@enhanced@@QBE_NAAU12@@Z ca34d4e421ed0349
 @ ?Lift@lut@enhanced@@YA?AUColor@12@ABU312@M@Z 6bb5f914eaf59d9e
@@ -1123,7 +1123,7 @@
 @ ?MeasureGray@enhanced@@YAMABVCView@@_NN@Z 6581c2a81c7b4095
 @ ?Mix@lut@enhanced@@YA?AUColor@12@ABU312@0M@Z 57c2e9cbe097f57d
 @ ?PersistentSetting@enhanced@@YAMH@Z 72c6fcd6b26fc1b5
-@ ?PostProcessing@Settings@enhanced@@QBE_NXZ c7eb66683bf6403c
+@ ?PostProcessing@Settings@enhanced@@QBE_NXZ 93a80012850946d1
 @ ?PrepareWindows@enhanced@@YAXABVCView@@@Z 0983f7e48d7c69c2
 @ ?Saturation@lut@enhanced@@YA?AUColor@12@ABU312@M@Z e0425812e5e469b3
 @ ?SaveSettings@enhanced@@YA_NXZ 86f0cc9a46cb8ace
@@ -1137,6 +1137,8 @@
 @ ?SkyActive@enhanced@@YA_NXZ b4a1a00eb4798078
 @ ?SkyNight@enhanced@@YAMXZ a08ca03d9da7871d
 @ ?SplitTone@lut@enhanced@@YA?AUColor@12@ABU312@00M@Z f321e503212981bc
+@ ?Step@?$Mix@W4Grade@enhanced@@$06@enhanced@@QAE_NW4Grade@2@M_K@Z 96de246b9b645727
+@ ?Step@?$Mix@W4Weather@enhanced@@$09@enhanced@@QAE_NW4Weather@2@M_K@Z e574f6dfb388a81b
 @ ?SunShadowScale@enhanced@@YAMXZ 6023d881ebdeeaa6
 @ ?Swap@?$CResPtr@VCBitmapRes@@@@QAEXAAV1@@Z 1acb7ba0b8bcf2b4
 @ ?UpdateSky@enhanced@@YAX_N@Z a5472afc9829611f
@@ -1538,9 +1540,11 @@
 @ ?vformat@std@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@V?$basic_string_view@DU?$char_traits@D@std@@@1@V?$basic_format_args@V?$basic_format_context@V?$back_insert_iterator@V?$_Fmt_buffer@D@std@@@std@@D@std@@@1@@Z c45b28c85cfa9026
 @ ?wcsrchr@@YAPA_WPA_W_W@Z c0523fb5a0f95a4a
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
+@ _GameControl_ControlOwnerV1 a7e9f37c27438652
 @ _GameControl_GetPanelV1 7b3e6f9a1669c5b4
+@ _GameControl_RestoreControlV1 8a0fabd9c49ceff0
 @ _GraphicsCore_InWorldRender 19d0e16ec4bc240e
-@ _GraphicsCore_LightPool 7c08ceb2ac3661ec
+@ _GraphicsCore_LightPool cb96b0cc4a732070
 @ _GraphicsCore_RegisterCleanup 811e00b842535f8f
 @ _GraphicsCore_RegisterGray 7f33e065b5e173d5
 @ _GraphicsCore_RegisterLightPool eb4f444463e72617
@@ -1556,7 +1560,7 @@
 @ _GraphicsCore_SkyLook b86cd3c17cac42c6
 @ _GraphicsCore_SkyNight a08ca03d9da7871d
 @ _GraphicsCore_SunTowards 87f613d3e1eae261
-@ _GraphicsCore_TorchPool 14348a58279792dc
+@ _GraphicsCore_TorchPool b774dfd6c352747b
 @ _GraphicsCore_Weather dd136cef4efed3c3
 @ _GraphicsCore_WeatherStrength 045eec5a87e0a0d4
 @ _RoPlugin_Init 0ef22e08d818c3cc
@@ -1571,7 +1575,7 @@
 @ _vsnprintf 20570089cdf569ff
 @ _wmemcpy 5bcc5c06d718b520
 @ _wmemset 1d9180b527567bab
-@ static:?<lambda_invoker_cdecl>@_Closure_wrapper__1@@CA_NII@Z ddaebd5f44834652
+@ static:?<lambda_invoker_cdecl>@_Closure_wrapper__1@@CA_NII@Z 80ac1ebff26c91d8
 @ static:??$?0ABV<lambda_1>@?1??Arrow@GraphicsPanel@?A@enhanced@@QAEPAVCUIImageButton@@HHPBDH@Z@$0A@@?$_Func_impl_no_alloc@V<lambda_1>@?1??Arrow@GraphicsPanel@?A@enhanced@@QAEPAVCUIImageButton@@HHPBDH@Z@X$$V@std@@QAE@ABV<lambda_1>@?1??Arrow@GraphicsPanel@?A@enhanced@@QAEPAVCUIImageButton@@HHPBDH@Z@@Z 63194708d788937a
 @ static:??$?0ABV<lambda_1>@?1??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@$0A@@?$_Func_impl_no_alloc@V<lambda_1>@?1??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@X$$V@std@@QAE@ABV<lambda_1>@?1??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@@Z e22893a8b89bb38a
 @ static:??$?0ABV<lambda_1>@?4??TogglePanel@?A@enhanced@@YAXXZ@$0A@@?$_Func_impl_no_alloc@V<lambda_1>@?4??TogglePanel@?A@enhanced@@YAXXZ@PAVCUIFrameWnd@@$$V@std@@QAE@ABV<lambda_1>@?4??TogglePanel@?A@enhanced@@YAXXZ@@Z e22893a8b89bb38a
@@ -1601,6 +1605,8 @@
 @ static:??$?0V<lambda_7>@?1??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@$0A@@?$function@$$A6AXXZ@std@@QAE@V<lambda_7>@?1??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@@Z d70bd8c6c06bd4d2
 @ static:??$BuildPanel@$0A@$00$01$02$03$04$05$06$07$08$09$0L@$0M@$0N@$0O@$0P@$0BA@$0BB@$0BC@$0BD@$0BE@$0BF@$0BG@$0BH@$0BI@$0BJ@$0BK@$0BL@$0BM@$0BN@$0BO@$0BP@@?A@enhanced@@YA?AUExtensionPanel@gamecontrol@@U?$integer_sequence@I$0A@$00$01$02$03$04$05$06$07$08$09$0L@$0M@$0N@$0O@$0P@$0BA@$0BB@$0BC@$0BD@$0BE@$0BF@$0BG@$0BH@$0BI@$0BJ@$0BK@$0BL@$0BM@$0BN@$0BO@$0BP@@std@@@Z d138da8b4c444a89
 @ static:??$Fill@V<lambda_1>@?4??BuildLut@enhanced@@YAXW4Lut@3@ABUSettings@3@PAI@Z@@lut@enhanced@@YAXPAIMV<lambda_1>@?4??BuildLut@1@YAXW4Lut@1@ABUSettings@1@0@Z@@Z 8e3153acac5ede88
+@ static:??$Fill@V<lambda_1>@?N@???$Update@U?$Mix@W4Grade@enhanced@@$06@enhanced@@@Transition@?A@enhanced@@QAE_NABURenderLayerFrame@@W4Lut@4@ABUSettings@4@ABU?$Mix@W4Grade@enhanced@@$06@4@Uresource@api@reshade@@@Z@@lut@enhanced@@YAXPAIMV<lambda_1>@?N@???$Update@U?$Mix@W4Grade@enhanced@@$06@enhanced@@@Transition@?A@1@QAE_NABURenderLayerFrame@@W4Lut@1@ABUSettings@1@ABU?$Mix@W4Grade@enhanced@@$06@1@Uresource@api@reshade@@@Z@@Z c565b64f31adcaac
+@ static:??$Fill@V<lambda_1>@?N@???$Update@U?$Mix@W4Weather@enhanced@@$09@enhanced@@@Transition@?A@enhanced@@QAE_NABURenderLayerFrame@@W4Lut@4@ABUSettings@4@ABU?$Mix@W4Weather@enhanced@@$09@4@Uresource@api@reshade@@@Z@@lut@enhanced@@YAXPAIMV<lambda_1>@?N@???$Update@U?$Mix@W4Weather@enhanced@@$09@enhanced@@@Transition@?A@1@QAE_NABURenderLayerFrame@@W4Lut@1@ABUSettings@1@ABU?$Mix@W4Weather@enhanced@@$09@1@Uresource@api@reshade@@@Z@@Z c565b64f31adcaac
 @ static:??$Hook@P8CRenderer@@AEXPAURenderCommand@@H@ZP8RendererHook@?A@enhanced@@AEX0H@Z@ro@@YA_NPBURoHostApi@@P8CRenderer@@AEXPAURenderCommand@@H@ZP8RendererHook@?A@enhanced@@AEX1H@ZAAP82@AEX1H@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CSession@@AEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8SessionHook@?A@enhanced@@AEH012@Z@ro@@YA_NPBURoHostApi@@P8CSession@@AEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8SessionHook@?A@enhanced@@AEH123@ZAAP82@AEH123@Z1@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CWorld@@AEXXZP8WorldHook@?A@enhanced@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CWorld@@AEXXZP8WorldHook@?A@enhanced@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
@@ -1637,6 +1643,8 @@
 @ static:??$MakeControl@$0N@@?A@enhanced@@YA?AUPanelControl@gamecontrol@@XZ fc71f58a84527d6f
 @ static:??$MakeControl@$0O@@?A@enhanced@@YA?AUPanelControl@gamecontrol@@XZ 7a71a8c6ca83d158
 @ static:??$MakeControl@$0P@@?A@enhanced@@YA?AUPanelControl@gamecontrol@@XZ 1903177ff54d630c
+@ static:??$Update@U?$Mix@W4Grade@enhanced@@$06@enhanced@@@Transition@?A@enhanced@@QAE_NABURenderLayerFrame@@W4Lut@2@ABUSettings@2@ABU?$Mix@W4Grade@enhanced@@$06@2@Uresource@api@reshade@@@Z 2eaa6fe613023764
+@ static:??$Update@U?$Mix@W4Weather@enhanced@@$09@enhanced@@@Transition@?A@enhanced@@QAE_NABURenderLayerFrame@@W4Lut@2@ABUSettings@2@ABU?$Mix@W4Weather@enhanced@@$09@2@Uresource@api@reshade@@@Z cd481bed6b2fcb0f
 @ static:??$_Call@AAV<lambda_1>@?1??Arrow@GraphicsPanel@?A@enhanced@@QAEPAVCUIImageButton@@HHPBDH@Z@$$V@?$_Invoker_ret@X$00@std@@SAXAAV<lambda_1>@?1??Arrow@GraphicsPanel@?A@enhanced@@QAEPAVCUIImageButton@@HHPBDH@Z@@Z b9977ff148c701af
 @ static:??$_Call@AAV<lambda_1>@?1??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@$$V@?$_Invoker_ret@X$00@std@@SAXAAV<lambda_1>@?1??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@@Z 166e92ca94c705a9
 @ static:??$_Call@AAV<lambda_1>@?4??TogglePanel@?A@enhanced@@YAXXZ@$$V@?$_Invoker_ret@PAVCUIFrameWnd@@$0A@@std@@SAPAVCUIFrameWnd@@AAV<lambda_1>@?4??TogglePanel@?A@enhanced@@YAXXZ@@Z e3b4b60eca013e09
@@ -1711,7 +1719,6 @@
 @ static:??$move@AAV<lambda_7>@?1??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@@std@@YA$$QAV<lambda_7>@?1??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@AAV1?1??2345@UAEXHH@Z@@Z 93e56a5b52f24625
 @ static:??0<lambda_1>@?1??Arrow@GraphicsPanel@?A@enhanced@@QAEPAVCUIImageButton@@HHPBDH@Z@QAE@PAV234@ABH2@Z 4478c0dd6b23cb41
 @ static:??0<lambda_1>@?4??BuildLut@enhanced@@YAXW4Lut@2@ABUSettings@2@PAI@Z@QAE@ABW4Weather@2@@Z 885aaa5cd55a6a4a
-@ static:??0<lambda_1>@?BD@??Prepare@?A@enhanced@@YA_NABURenderLayerFrame@@ABUPostFrame@3@_N@Z@QAE@ABUSettings@3@0@Z bd32e9d837d43420
 @ static:??0<lambda_2>@?6??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@QAE@PAV234@@Z e8f6a3b3591e8dbb
 @ static:??0<lambda_3>@?N@??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@QAE@PAV234@ABH@Z 6501cf5cf7d0ec55
 @ static:??0<lambda_4>@?BG@??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@QAE@PAV234@@Z e8f6a3b3591e8dbb
@@ -1725,10 +1732,12 @@
 @ static:??1Manifest@?A@enhanced@@QAE@XZ 830319cfcbd673b8
 @ static:??1Slider@?A@enhanced@@UAE@XZ 677cffee40ceb40b
 @ static:??1State@?A@enhanced@@QAE@XZ 35130c941e26eca8
-@ static:??4State@?A@enhanced@@QAEAAU012@$$QAU012@@Z 6ccbcf13911d9670
-@ static:??B_Closure_wrapper__1@@QBEP6A_NII@ZXZ 5c17cdbd7333c729
+@ static:??4State@?A@enhanced@@QAEAAU012@$$QAU012@@Z ac95ca6810cd71af
+@ static:??B_Closure_wrapper__1@@QBEP6A_NII@ZXZ a68171a2034f9773
 @ static:??R<lambda_1>@?1???$BuildPanel@$0A@$00$01$02$03$04$05$06$07$08$09$0L@$0M@$0N@$0O@$0P@$0BA@$0BB@$0BC@$0BD@$0BE@$0BF@$0BG@$0BH@$0BI@$0BJ@$0BK@$0BL@$0BM@$0BN@$0BO@$0BP@@?A@enhanced@@YA?AUExtensionPanel@gamecontrol@@U?$integer_sequence@I$0A@$00$01$02$03$04$05$06$07$08$09$0L@$0M@$0N@$0O@$0P@$0BA@$0BB@$0BC@$0BD@$0BE@$0BF@$0BG@$0BH@$0BI@$0BJ@$0BK@$0BL@$0BM@$0BN@$0BO@$0BP@@std@@@Z@QBE@AAVCGameMode@@H@Z 7ffd820c6dff8d13
 @ static:??R<lambda_1>@?1???$Fill@V<lambda_1>@?4??BuildLut@enhanced@@YAXW4Lut@3@ABUSettings@3@PAI@Z@@lut@enhanced@@YAXPAIMV0?4??BuildLut@2@YAXW4Lut@2@ABUSettings@2@0@Z@@Z@QBE@M@Z 1e7128ef339007a3
+@ static:??R<lambda_1>@?1???$Fill@V<lambda_1>@?N@???$Update@U?$Mix@W4Grade@enhanced@@$06@enhanced@@@Transition@?A@enhanced@@QAE_NABURenderLayerFrame@@W4Lut@4@ABUSettings@4@ABU?$Mix@W4Grade@enhanced@@$06@4@Uresource@api@reshade@@@Z@@lut@enhanced@@YAXPAIMV0?N@???$Update@U?$Mix@W4Grade@enhanced@@$06@enhanced@@@Transition@?A@2@QAE_NABURenderLayerFrame@@W4Lut@2@ABUSettings@2@ABU?$Mix@W4Grade@enhanced@@$06@2@Uresource@api@reshade@@@Z@@Z@QBE@M@Z 1e7128ef339007a3
+@ static:??R<lambda_1>@?1???$Fill@V<lambda_1>@?N@???$Update@U?$Mix@W4Weather@enhanced@@$09@enhanced@@@Transition@?A@enhanced@@QAE_NABURenderLayerFrame@@W4Lut@4@ABUSettings@4@ABU?$Mix@W4Weather@enhanced@@$09@4@Uresource@api@reshade@@@Z@@lut@enhanced@@YAXPAIMV0?N@???$Update@U?$Mix@W4Weather@enhanced@@$09@enhanced@@@Transition@?A@2@QAE_NABURenderLayerFrame@@W4Lut@2@ABUSettings@2@ABU?$Mix@W4Weather@enhanced@@$09@2@Uresource@api@reshade@@@Z@@Z@QBE@M@Z 1e7128ef339007a3
 @ static:??R<lambda_1>@?1???$MakeControl@$00@?A@enhanced@@YA?AUPanelControl@gamecontrol@@XZ@QBE@AAVCGameMode@@@Z c6f9a1c6bb0d1a4c
 @ static:??R<lambda_1>@?1???$MakeControl@$01@?A@enhanced@@YA?AUPanelControl@gamecontrol@@XZ@QBE@AAVCGameMode@@@Z c4056a18a88615ea
 @ static:??R<lambda_1>@?1???$MakeControl@$02@?A@enhanced@@YA?AUPanelControl@gamecontrol@@XZ@QBE@AAVCGameMode@@@Z e1be930979ede144
@@ -1762,11 +1771,12 @@
 @ static:??R<lambda_1>@?1???$MakeControl@$0O@@?A@enhanced@@YA?AUPanelControl@gamecontrol@@XZ@QBE@AAVCGameMode@@@Z d37ae79d2d2d4601
 @ static:??R<lambda_1>@?1???$MakeControl@$0P@@?A@enhanced@@YA?AUPanelControl@gamecontrol@@XZ@QBE@AAVCGameMode@@@Z 5965993573fc4f1d
 @ static:??R<lambda_1>@?1??Arrow@GraphicsPanel@?A@enhanced@@QAEPAVCUIImageButton@@HHPBDH@Z@QBE@XZ 4546dcfd9df63bfe
-@ static:??R<lambda_1>@?1??InstallPostEffect@enhanced@@YA_NXZ@QBE@II@Z ec45d56b57493eb8
+@ static:??R<lambda_1>@?1??InstallPostEffect@enhanced@@YA_NXZ@QBE@II@Z 164f97d63a7bf176
 @ static:??R<lambda_1>@?1??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@QBE@XZ 166e92ca94c705a9
 @ static:??R<lambda_1>@?4??BuildLut@enhanced@@YAXW4Lut@2@ABUSettings@2@PAI@Z@QBE@UColor@lut@2@@Z 6bbab42904b95b3f
 @ static:??R<lambda_1>@?4??TogglePanel@?A@enhanced@@YAXXZ@QBEPAVCUIFrameWnd@@XZ e3b4b60eca013e09
-@ static:??R<lambda_1>@?BD@??Prepare@?A@enhanced@@YA_NABURenderLayerFrame@@ABUPostFrame@3@_N@Z@QBE@W4Lut@3@@Z 7934259f7b4f2b28
+@ static:??R<lambda_1>@?N@???$Update@U?$Mix@W4Grade@enhanced@@$06@enhanced@@@Transition@?A@enhanced@@QAE_NABURenderLayerFrame@@W4Lut@3@ABUSettings@3@ABU?$Mix@W4Grade@enhanced@@$06@3@Uresource@api@reshade@@@Z@QBE@UColor@lut@3@@Z 41dcc3f216e139fa
+@ static:??R<lambda_1>@?N@???$Update@U?$Mix@W4Weather@enhanced@@$09@enhanced@@@Transition@?A@enhanced@@QAE_NABURenderLayerFrame@@W4Lut@3@ABUSettings@3@ABU?$Mix@W4Weather@enhanced@@$09@3@Uresource@api@reshade@@@Z@QBE@UColor@lut@3@@Z 41dcc3f216e139fa
 @ static:??R<lambda_2>@?1???$BuildPanel@$0A@$00$01$02$03$04$05$06$07$08$09$0L@$0M@$0N@$0O@$0P@$0BA@$0BB@$0BC@$0BD@$0BE@$0BF@$0BG@$0BH@$0BI@$0BJ@$0BK@$0BL@$0BM@$0BN@$0BO@$0BP@@?A@enhanced@@YA?AUExtensionPanel@gamecontrol@@U?$integer_sequence@I$0A@$00$01$02$03$04$05$06$07$08$09$0L@$0M@$0N@$0O@$0P@$0BA@$0BB@$0BC@$0BD@$0BE@$0BF@$0BG@$0BH@$0BI@$0BJ@$0BK@$0BL@$0BM@$0BN@$0BO@$0BP@@std@@@Z@QBE@AAVCGameMode@@PA_WI@Z f5ecee132a0cfa0e
 @ static:??R<lambda_2>@?1???$MakeControl@$00@?A@enhanced@@YA?AUPanelControl@gamecontrol@@XZ@QBE@AAVCGameMode@@H@Z ec23ab661366fb11
 @ static:??R<lambda_2>@?1???$MakeControl@$01@?A@enhanced@@YA?AUPanelControl@gamecontrol@@XZ@QBE@AAVCGameMode@@H@Z fb3ad81f20f6952b
@@ -1910,10 +1920,10 @@
 @ static:?Backend@?A@enhanced@@YAHXZ 67fcbcb494c17214
 @ static:?Button@GraphicsPanel@?A@enhanced@@QAEPAVCUIBasicButton@@PBDHV?$function@$$A6AXXZ@std@@@Z be81d720f8cc65c1
 @ static:?Commit@GraphicsPanel@?A@enhanced@@QAEXXZ 30ed43354ca48d50
-@ static:?CreateBloom@?A@enhanced@@YA_NABURenderLayerFrame@@@Z 2de75f1833a095fc
+@ static:?CreateBloom@?A@enhanced@@YA_NABURenderLayerFrame@@@Z 71c2be7817eb1cd7
 @ static:?CreateLuts@?A@enhanced@@YA_NPAUdevice@api@reshade@@@Z e2a9e59c57ada530
-@ static:?CreateSized@?A@enhanced@@YA_NABURenderLayerFrame@@@Z 76e01a424452167a
-@ static:?Fail@?A@enhanced@@YA_NPAUdevice@api@reshade@@PBD@Z f2d8f0738d54f192
+@ static:?CreateSized@?A@enhanced@@YA_NABURenderLayerFrame@@@Z cc6d47905a803c80
+@ static:?Fail@?A@enhanced@@YA_NPAUdevice@api@reshade@@PBD@Z a867cfbb1ba5f274
 @ static:?FilePath@?A@enhanced@@YA?AV?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@std@@PBD@Z 60e90a8ceaff3d43
 @ static:?Formatted@?A@enhanced@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@H@Z b7a18b1f679e7cf1
 @ static:?Gamma@?A@enhanced@@YA?AUColor@lut@2@ABU342@M@Z 45114c852c820b58
@@ -1934,15 +1944,15 @@
 @ static:?Paint@GraphicsPanel@?A@enhanced@@UAEXXZ cab1a9d689648b04
 @ static:?Paint@Slider@?A@enhanced@@UAEXXZ 545efdc6a13e4486
 @ static:?ParseDefault@?A@enhanced@@YA_NABUSettingInfo@2@V?$basic_string_view@DU?$char_traits@D@std@@@std@@AAM@Z 87302040e6e4e625
-@ static:?Prepare@?A@enhanced@@YA_NABURenderLayerFrame@@ABUPostFrame@2@_N@Z 73c7484b8296d97d
+@ static:?Prepare@?A@enhanced@@YA_NABURenderLayerFrame@@ABUPostFrame@2@_N@Z d9e849184662ca7e
 @ static:?PreviewSetting@enhanced@@YAXHM@Z 4e93d4c78ca6f30c
-@ static:?Publish@?A@enhanced@@YAXPAX@Z 69920fd783f79439
+@ static:?Publish@?A@enhanced@@YAXPAX@Z 99dca40881a76f2e
 @ static:?Read@Manifest@?A@enhanced@@QAE_NHH@Z 74d1b6c29c22f445
 @ static:?ReadFileText@?A@enhanced@@YA_NABV?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@std@@AAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@4@@Z 5661e8d226562ac1
-@ static:?Release@?A@enhanced@@YAXPAUdevice@api@reshade@@PAX@Z 5c5347935afd18dd
-@ static:?ReleaseAll@?A@enhanced@@YAXPAUdevice@api@reshade@@@Z fe70bf8e0754f491
-@ static:?ReleaseSized@?A@enhanced@@YAXXZ 2c92dd7242343188
-@ static:?RenderDetour@ViewHook@?A@enhanced@@QAEXXZ afb666b6b527bfd0
+@ static:?Release@?A@enhanced@@YAXPAUdevice@api@reshade@@PAX@Z 961a5bb7f582e1a5
+@ static:?ReleaseAll@?A@enhanced@@YAXPAUdevice@api@reshade@@@Z 25981cf2dd05bd3a
+@ static:?ReleaseSized@?A@enhanced@@YAXXZ b8e9f15df0f74308
+@ static:?RenderDetour@ViewHook@?A@enhanced@@QAEXXZ 484a88ccceab4eb0
 @ static:?ReplaceFileText@?A@enhanced@@YA_NABV?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@std@@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@4@@Z 75f600f3be9ec819
 @ static:?Run@?A@enhanced@@YAXABURenderLayerFrame@@W4Pass@12@PAURenderLayerTarget@@Uresource_view@api@reshade@@33333@Z 1007fbb051a33520
 @ static:?Save@Manifest@?A@enhanced@@QBE_NXZ aca81e5d67c181fb
@@ -1953,7 +1963,7 @@
 @ static:?TogglePanel@?A@enhanced@@YAXXZ f84d16ef8605db71
 @ static:?Trim@?A@enhanced@@YA?AV?$basic_string_view@DU?$char_traits@D@std@@@std@@V34@@Z 702718940a087936
 @ static:?WeatherLook@?A@enhanced@@YA?AUColor@lut@2@U342@W4Weather@2@@Z 8f5a64d9437baa42
-@ static:?World@?A@enhanced@@YAXABURenderLayerFrame@@PAX@Z a200d69766de8b3f
+@ static:?World@?A@enhanced@@YAXABURenderLayerFrame@@PAX@Z 7693f54542a10cec
 @ static:?_Copy@?$_Func_impl_no_alloc@V<lambda_1>@?1??Arrow@GraphicsPanel@?A@enhanced@@QAEPAVCUIImageButton@@HHPBDH@Z@X$$V@std@@EBEPAV?$_Func_base@X$$V@2@PAX@Z 644525251b795201
 @ static:?_Copy@?$_Func_impl_no_alloc@V<lambda_1>@?1??OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z@X$$V@std@@EBEPAV?$_Func_base@X$$V@2@PAX@Z 7f900f806aacb3d0
 @ static:?_Copy@?$_Func_impl_no_alloc@V<lambda_1>@?4??TogglePanel@?A@enhanced@@YAXXZ@PAVCUIFrameWnd@@$$V@std@@EBEPAV?$_Func_base@PAVCUIFrameWnd@@$$V@2@PAX@Z 7f900f806aacb3d0
@@ -2174,10 +2184,10 @@
 @ static:__ehhandler$?GetTalkTypeDetour@SessionHook@?A@enhanced@@QAEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z 0e213bfafce703d7
 @ static:__ehhandler$?LoadSkin@Slider@?A@enhanced@@UAEX_N@Z e2bdc747f30ef2d7
 @ static:__ehhandler$?OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z 87ce6ea50e8f911c
-@ static:__ehhandler$?Prepare@?A@enhanced@@YA_NABURenderLayerFrame@@ABUPostFrame@2@_N@Z c1c30483d4e2941e
+@ static:__ehhandler$?Prepare@?A@enhanced@@YA_NABURenderLayerFrame@@ABUPostFrame@2@_N@Z c1a8a5d482f369ff
 @ static:__ehhandler$?Publish@?A@enhanced@@YAXPAX@Z b426100c78c7050b
 @ static:__ehhandler$?Read@Manifest@?A@enhanced@@QAE_NHH@Z 196db6c028eb61a2
-@ static:__ehhandler$?ReleaseAll@?A@enhanced@@YAXPAUdevice@api@reshade@@@Z c3b9a880306a84f5
+@ static:__ehhandler$?ReleaseAll@?A@enhanced@@YAXPAUdevice@api@reshade@@@Z fac6925cedaf4268
 @ static:__ehhandler$?ReplaceFileText@?A@enhanced@@YA_NABV?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@std@@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@4@@Z 247f89d960fb033a
 @ static:__ehhandler$?Save@Manifest@?A@enhanced@@QBE_NXZ a037e4555a8d094e
 @ static:__ehhandler$?SaveSettings@enhanced@@YA_NXZ 61bed86aa340a3e0
@@ -2655,12 +2665,12 @@
 @ static:__unwindfunclet$?OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z$7 87ce6ea50e8f911c
 @ static:__unwindfunclet$?OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z$8 87ce6ea50e8f911c
 @ static:__unwindfunclet$?OnCreate@GraphicsPanel@?A@enhanced@@UAEXHH@Z$9 87ce6ea50e8f911c
-@ static:__unwindfunclet$?Prepare@?A@enhanced@@YA_NABURenderLayerFrame@@ABUPostFrame@2@_N@Z$0 c1c30483d4e2941e
+@ static:__unwindfunclet$?Prepare@?A@enhanced@@YA_NABURenderLayerFrame@@ABUPostFrame@2@_N@Z$0 c1a8a5d482f369ff
 @ static:__unwindfunclet$?Publish@?A@enhanced@@YAXPAX@Z$0 b426100c78c7050b
 @ static:__unwindfunclet$?Read@Manifest@?A@enhanced@@QAE_NHH@Z$0 196db6c028eb61a2
-@ static:__unwindfunclet$?ReleaseAll@?A@enhanced@@YAXPAUdevice@api@reshade@@@Z$0 c3b9a880306a84f5
-@ static:__unwindfunclet$?ReleaseAll@?A@enhanced@@YAXPAUdevice@api@reshade@@@Z$1 c3b9a880306a84f5
-@ static:__unwindfunclet$?ReleaseAll@?A@enhanced@@YAXPAUdevice@api@reshade@@@Z$2 c3b9a880306a84f5
+@ static:__unwindfunclet$?ReleaseAll@?A@enhanced@@YAXPAUdevice@api@reshade@@@Z$0 fac6925cedaf4268
+@ static:__unwindfunclet$?ReleaseAll@?A@enhanced@@YAXPAUdevice@api@reshade@@@Z$1 fac6925cedaf4268
+@ static:__unwindfunclet$?ReleaseAll@?A@enhanced@@YAXPAUdevice@api@reshade@@@Z$2 fac6925cedaf4268
 @ static:__unwindfunclet$?ReplaceFileText@?A@enhanced@@YA_NABV?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@std@@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@4@@Z$0 247f89d960fb033a
 @ static:__unwindfunclet$?Save@Manifest@?A@enhanced@@QBE_NXZ$0 a037e4555a8d094e
 @ static:__unwindfunclet$?Save@Manifest@?A@enhanced@@QBE_NXZ$1 a037e4555a8d094e

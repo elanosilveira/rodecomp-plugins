@@ -3,7 +3,7 @@
 ?AcquireBackBuffer@DeviceOwnerDX9@@QAEJXZ 65fecb634b90f667
 ?CreateDevice@DeviceOwnerDX9@@QAEJI@Z 9f7fa97d51431398
 ?Present@DeviceOwnerDX7@@QAEJ_N@Z 5ca772066bb2e1ad
-# source 787765eae7338d02
+# source 7a52156a1992c98a
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8DeviceOwnerDX7@@AEJ_N@Z@ro@@YAPAXP8DeviceOwnerDX7@@AEJ_N@Z@Z 93e56a5b52f24625
 @ ??$Address@P8DeviceOwnerDX9@@AEJI@Z@ro@@YAPAXP8DeviceOwnerDX9@@AEJI@Z@Z 93e56a5b52f24625

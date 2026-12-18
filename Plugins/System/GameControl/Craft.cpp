@@ -734,7 +734,7 @@ namespace {
         mgr.RequestRandomEnchant(w.group, index, slot);
       } else if (kind == EnchantKind::UpgradeRandom) {
         const auto choice = options.randomUpgrades.find(item.cards[slot]);
-        if (choice == options.randomUpgrades.end() || !Affordable(choice->second)) throw runtime_error("Random upgrade unavailable or too expensive.");
+        if (choice == options.randomUpgrades.end() || !Affordable(choice->second.require)) throw runtime_error("Random upgrade unavailable or too expensive.");
         mgr.RequestUpgradeRandomEnchant(w.group, index, slot);
       } else {
         const int id = Int(args, "item", 1);
@@ -771,7 +771,7 @@ Json EnchantOptions(CGameMode&, const Json& args) {
     Json row(jsoncons::json_object_arg, {{"slot", slot}, {"current", base}});
     if (base) {
       const auto random = options.randomUpgrades.find(base);
-      if (random != options.randomUpgrades.end()) row.insert_or_assign("random_upgrade", Price(random->second));
+      if (random != options.randomUpgrades.end()) row.insert_or_assign("random_upgrade", Price(random->second.require));
       const auto perfect = options.perfectUpgrades.find(base);
       if (perfect != options.perfectUpgrades.end()) row.insert_or_assign("perfect_upgrades", PerfectOptions(perfect->second));
     } else {

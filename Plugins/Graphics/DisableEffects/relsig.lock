@@ -14,7 +14,7 @@
 ?SetSequenceInterval@CRenderObject@@QAEXE@Z fe8aacaafb0ef7a7
 ?SetStatusStates@CGameActor@@QAEXHIH_N@Z 2799d70a609fd90c
 ?Start@CView@@QAEXHIMMM@Z 094ebfc53092a9dd
-# source 9ed09f4cfad57267
+# source 650625a36cf20275
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CGameActor@@AEXHIH_N@Z@ro@@YAPAXP8CGameActor@@AEXHIH_N@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CGameActor@@AEXPAVCGameObject@@_J111111@Z@ro@@YAPAXP8CGameActor@@AEXPAVCGameObject@@_J111111@Z@Z 93e56a5b52f24625
@@ -129,6 +129,7 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 3f285d01d7e63b48
+@ _GameControl_PageV1 1dc30b8c0bbd22d6
 @ _GameControl_PanelSettingsV1 336614b4690da1ef
 @ _RoPlugin_Init fdaad676e4c3488a
 @ ___local_stdio_printf_options a431d737766799e3

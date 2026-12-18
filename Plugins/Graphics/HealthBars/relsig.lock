@@ -6,7 +6,7 @@
 ?SendMsg@CGameMode@@UAEHHHHHH@Z 5e5f83d178afd20b
 ?SetSize@UIWindow@@QAEXHH@Z 70127c9b5401140a
 ?UpdateBalloons@CGameMode@@QAEXXZ 636d79f35ed7f06d
-# source ee0658270135ae12
+# source 773223195ff9a921
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAXAAVCGameMode@@H@Z aed1c10e732e17d6
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAHAAVCGameMode@@@Z 48459d739b4d2b3f
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__12@@CAXAAVCGameMode@@H@Z 41e32a535ddadb50
@@ -139,6 +139,7 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 696c675ed9bde601
+@ _GameControl_PageV1 426fd88062a9c7d6
 @ _RoPlugin_Init 6f13d98034b51d15
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vswprintf_s_l 97d6eecb9302d0fb
