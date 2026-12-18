@@ -19,6 +19,10 @@ namespace modeldebug {
   extern const wchar_t* const kBoxNames[4];
   bool Labels();
   void SetLabels(bool labels);
+  bool Vertices();
+  void SetVertices(bool vertices);
+  bool Faces();
+  void SetFaces(bool faces);
   void CollectTextures(CGameMode& game, std::set<const CTexture*>& textures);
   jsoncons::ojson Query(CGameMode& game, std::string_view id, const jsoncons::ojson& args);
 }

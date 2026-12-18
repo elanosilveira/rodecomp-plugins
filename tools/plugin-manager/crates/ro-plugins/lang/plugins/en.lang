@@ -1753,7 +1753,7 @@ LuaOverrides.LoadAfter.label=Files loaded after
 LuaOverrides.LoadAfter.description=Original=Extra, both under Lua Files\\ without extension: the extra file is loaded right after the original. A name starting with \\ is taken from the data folder instead, e.g. \\system\\OngoingQuestInfoList_True=\\system\\MyQuests for custom quests.
 
 # MapDebug
-MapDebug.description=Inspect terrain, textures, water, lighting and objects through GameControl. Press Ctrl+Shift+F8 to cycle map overlays. Press Pause/Break and choose MapDebug > Scene Inspector: every 3D model of the map with its bounding box, position, size, nodes and textures; Alt+click a model in the game to select it. Both start off.
+MapDebug.description=Inspect terrain, textures, water, lighting and objects through GameControl. Press Ctrl+Shift+F8 to cycle map overlays. Press Pause/Break and choose MapDebug > Scene Inspector. Scroll the hierarchy or Alt+click a model in the game to inspect its bounds, transform and nodes. Click a texture to preview it, or toggle vertices and wireframe faces. Both overlays and inspector start off.
 
 # RelaunchOnRestart
 RelaunchOnRestart.description=When a Game Settings change needs a restart (resolution, window mode) and you press OK, the client starts itself again with the same arguments instead of opening the restart web address.

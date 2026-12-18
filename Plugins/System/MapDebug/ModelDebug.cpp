@@ -9,6 +9,7 @@
 // window paints a snapshot built in Frame, never the game's objects, so a map change between frames can't be read
 // half-way. Selection is a model pointer, checked against CWorld::models every frame.
 #include "ModelDebug.h"
+#include "MeshOverlay.h"
 
 #include "RoPlugin.h"
 #include "Client/Application/ApplicationWindow.h"
@@ -25,6 +26,7 @@
 #include "Resource/ResourceMgr.h"
 #include "Resource/World/TerrainResource.h"
 #include "Resource/World/WorldResource.h"
+#include "TexturePreview.h"
 
 #include <algorithm>
 #include <cmath>
@@ -51,8 +53,9 @@ bool g_shown;
 int g_boxes = 1;
 constexpr std::string_view boxIds[] = {"off", "selected", "nearby", "all"};
 bool g_labels = true;
-const C3dActor* g_selected;
-const C3dActor* g_hovered;
+bool g_showVertices, g_showFaces;
+C3dActor* g_selected;
+C3dActor* g_hovered;
 std::string g_map;
 bool g_altWasDown;
 
@@ -65,13 +68,14 @@ struct Field {
   std::wstring text;
   float v[3];
   int depth;  // node tree indentation
+  int textureIndex = -1;
 };
 struct Section {
   std::wstring title;
   std::vector<Field> fields;
 };
 struct Row {
-  const C3dActor* actor;
+  C3dActor* actor;
   int index;
   std::wstring name;
   std::wstring file;
@@ -84,6 +88,7 @@ struct Snapshot {
   std::wstring title;   // selected model's name
   std::wstring subtitle;
   std::vector<Section> sections;
+  std::vector<const CTexture*> textures;  // identities only outside Frame and Query
 } g_snap;
 
 std::wstring Wide(const char* text, size_t size, UINT codePage = 949) {
@@ -132,7 +137,11 @@ void LoadRecords(CGameMode& game) {
 
 bool IsV2(const C3dActor& actor) { return dynamic_cast<const C3dActorV2*>(&actor) != nullptr; }
 
-void AddNode(Section& section, const C3dNode& node, int depth, std::set<const CTexture*>& textures) {
+struct MeshSummary {
+  int vertices = 0, faces = 0;
+  std::map<const CTexture*, int> indices;
+};
+void AddNode(Section& section, const C3dNode& node, int depth, MeshSummary& meshInfo, Snapshot& s) {
   const auto* mesh = node.mesh;
   int twoSided = 0;
   if (mesh) for (int i = 0; i < mesh->faceCount; ++i) twoSided += mesh->faces[i].twoSided != 0;
@@ -141,19 +150,23 @@ void AddNode(Section& section, const C3dNode& node, int depth, std::set<const CT
                            : L"no mesh";
   if (node.alpha < 1.0f) text += Format(L"  ·  alpha %.2f", node.alpha);
   section.fields.push_back({Kind::Text, Wide(node.name), text, {}, depth});
-  std::wstring names;
+  if (mesh) {
+    meshInfo.vertices += mesh->vertexCount;
+    meshInfo.faces += mesh->faceCount;
+  }
   for (const auto* texture : node.textures) {
     if (!texture) continue;
-    textures.insert(texture);
-    if (!names.empty()) names += L", ";
-    names += BaseName(Wide(texture->m_name, sizeof(texture->m_name)));
+    const auto [it, added] = meshInfo.indices.try_emplace(texture, int(s.textures.size()));
+    if (added) s.textures.push_back(texture);
+    section.fields.push_back({Kind::Text, L"textures", BaseName(Wide(texture->m_name, sizeof(texture->m_name))),
+                              {}, depth + 1, it->second});
   }
-  if (!names.empty()) section.fields.push_back({Kind::Text, L"textures", names, {}, depth + 1});
-  for (const auto* child : node.children) if (child) AddNode(section, *child, depth + 1, textures);
+  for (const auto* child : node.children) if (child) AddNode(section, *child, depth + 1, meshInfo, s);
 }
 
 void Inspect(CGameMode& game, const C3dActor& actor, int index, Snapshot& s) {
   s.sections.clear();
+  s.textures.clear();
   const auto* record = Record(actor);
   s.title = record ? Wide(record->name, sizeof(record->name)) : L"";
   if (s.title.empty()) s.title = Format(L"Model %d", index);
@@ -214,37 +227,30 @@ void Inspect(CGameMode& game, const C3dActor& actor, int index, Snapshot& s) {
   s.sections.push_back(std::move(renderer));
 
   Section nodes{L"Nodes"};
-  std::set<const CTexture*> textures;
-  int nodeCount = 0;
+  MeshSummary summary;
   if (const auto* v2 = dynamic_cast<const C3dActorV2*>(&actor)) {
-    for (const auto* root : v2->roots) if (root) AddNode(nodes, *root, 0, textures), ++nodeCount;
+    for (const auto* root : v2->roots) if (root) AddNode(nodes, *root, 0, summary, s);
   } else if (const auto* v1 = dynamic_cast<const C3dActorV1*>(&actor); v1 && v1->root) {
-    AddNode(nodes, *v1->root, 0, textures);
-    ++nodeCount;
+    AddNode(nodes, *v1->root, 0, summary, s);
   }
-  int vertices = 0, faces = 0;
-  for (const auto& f : nodes.fields) {
-    int v = 0, fc = 0;
-    if (f.label != L"textures" && swscanf_s(f.text.c_str(), L"%d verts  ·  %d faces", &v, &fc) == 2) vertices += v, faces += fc;
-  }
-  nodes.fields.insert(nodes.fields.begin(), {Kind::Header, L"Total", Format(L"%d verts  ·  %d faces", vertices, faces)});
+  nodes.fields.insert(nodes.fields.begin(), {Kind::Header, L"Total", Format(L"%d verts  ·  %d faces", summary.vertices, summary.faces)});
   s.sections.push_back(std::move(nodes));
 
-  Section texturesSection{Format(L"Textures (%u)", unsigned(textures.size()))};
-  for (const auto* texture : textures) {
+  Section texturesSection{Format(L"Textures (%u)", unsigned(s.textures.size()))};
+  for (int i = 0; i < int(s.textures.size()); ++i) {
+    const auto* texture = s.textures[i];
     texturesSection.fields.push_back({Kind::Text, BaseName(Wide(texture->m_name, sizeof(texture->m_name))),
                                       Format(L"%u×%u  (stored %u×%u)", texture->m_width, texture->m_height,
-                                             texture->m_textureWidth, texture->m_textureHeight)});
+                                             texture->m_textureWidth, texture->m_textureHeight), {}, 0, i});
   }
   s.sections.push_back(std::move(texturesSection));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // World gizmos: screen-space quads in the no-depth queue, like the terrain overlay.
-constexpr int kChunk = 8192, kChunks = 3;
-RenderVertex g_vertices[kChunk * kChunks * 4];
+constexpr int kChunk = 8192;
+std::vector<RenderVertex> g_vertices;
 std::uint16_t g_indices[kChunk * 6];
-int g_quads;
 
 bool Project(CGameMode& game, const float* p, float& x, float& y) {
   RenderVertex v;
@@ -255,11 +261,10 @@ bool Project(CGameMode& game, const float* p, float& x, float& y) {
   return true;
 }
 void Quad(float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, std::uint32_t color) {
-  if (g_quads >= kChunk * kChunks) return;
-  auto* v = g_vertices + g_quads * 4;
+  if (std::max({x0, x1, x2, x3}) < 0 || std::min({x0, x1, x2, x3}) >= g_renderer->viewport.width ||
+      std::max({y0, y1, y2, y3}) < 0 || std::min({y0, y1, y2, y3}) >= g_renderer->viewport.height) return;
   const float xs[] = {x0, x1, x2, x3}, ys[] = {y0, y1, y2, y3};
-  for (int k = 0; k < 4; ++k) v[k] = {xs[k], ys[k], 0.000001f, 0.999999f, {color}, 0xFF000000u, 0, 0};
-  ++g_quads;
+  for (int k = 0; k < 4; ++k) g_vertices.push_back({xs[k], ys[k], 0.000001f, 0.999999f, {color}, 0xFF000000u, 0, 0});
 }
 void Line(float ax, float ay, float bx, float by, float width, std::uint32_t color) {
   float dx = bx - ax, dy = by - ay;
@@ -333,10 +338,11 @@ void Axes(CGameMode& game, const C3dActor& actor) {
   }
 }
 void Submit() {
-  for (int first = 0; first < g_quads; first += kChunk) {
-    const int count = std::min(kChunk, g_quads - first);
+  const int quads = int(g_vertices.size() / 4);
+  for (int first = 0; first < quads; first += kChunk) {
+    const int count = std::min(kChunk, quads - first);
     auto* cmd = g_renderer->AcquireCommand();
-    cmd->vertices = g_vertices + first * 4;
+    cmd->vertices = g_vertices.data() + first * 4;
     cmd->indices = g_indices;
     cmd->vertexCount = count * 4;
     cmd->indexCount = count * 6;
@@ -346,10 +352,10 @@ void Submit() {
 }
 
 // The model under screen point (x, y): the smallest projected box containing it.
-const C3dActor* Pick(CGameMode& game, float x, float y) {
-  const C3dActor* best = nullptr;
+C3dActor* Pick(CGameMode& game, float x, float y) {
+  C3dActor* best = nullptr;
   float bestArea = 0;
-  for (const auto* model : game.scene->models) {
+  for (auto* model : game.scene->models) {
     if (!model) continue;
     float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
     int seen = 0;
@@ -390,12 +396,42 @@ constexpr COLORREF chrome = RGB(24, 24, 24), editor = RGB(31, 31, 31), line = RG
                    xTag = RGB(176, 60, 52), yTag = RGB(104, 160, 52), zTag = RGB(52, 108, 176), hoverBg = RGB(45, 46, 48);
 HFONT g_font, g_bold, g_mono, g_title, g_small;
 int g_listScroll, g_inspectorScroll, g_dpi = 96;
+constexpr int kVisibleRows = (H - kListTop) / kRow, kTrackHeight = H - kListTop, kTrackLeft = kSplit - 15;
+int g_dragOffset = -1;
+int MaxScroll() { return std::max(0, int(g_snap.rows.size()) - kVisibleRows); }
+int ThumbHeight() {
+  return std::max(24, MulDiv(kTrackHeight, kVisibleRows, MaxScroll() + kVisibleRows));
+}
+void DragThumb(int y) {
+  const int travel = kTrackHeight - ThumbHeight();
+  if (travel > 0) g_listScroll = MulDiv(std::clamp(y - kListTop - g_dragOffset, 0, travel), MaxScroll(), travel);
+}
+struct Preview {
+  int index = -1;
+  const CTexture* source = nullptr;
+  std::wstring title;
+  TexturePreview image;
+  bool loaded = false;
+} g_preview;
+int g_previewRequest = -1;
+void ClearPreview() {
+  g_previewRequest = -1;
+  g_preview = {};
+}
+void OpenPreview(int index) {
+  ClearPreview();
+  const auto* texture = g_snap.textures[index];
+  g_preview.index = index;
+  g_preview.source = texture;
+  g_preview.title = Wide(texture->m_name, sizeof(texture->m_name)) + Format(L"  ·  %u×%u", texture->m_width, texture->m_height);
+  g_preview.loaded = LoadTexturePreview(*texture, g_preview.image);
+}
 int Px(int n) { return MulDiv(n, g_dpi, 96); }
 int Logical(int n) { return MulDiv(n, 96, g_dpi); }
-enum class Hit { None, Close, Boxes, Labels, Copy, Row };
+enum class Hit { None, Close, Boxes, Labels, Vertices, Faces, Copy, Row, Track, Thumb, Texture, Back };
 struct Button { RECT box; Hit hit; int value; };
 std::vector<Button> g_buttons;
-int g_hover = -1;
+Button g_hover{};
 
 void Fill(HDC dc, RECT r, COLORREF c) {
   SetDCBrushColor(dc, c);
@@ -407,7 +443,7 @@ void Text(HDC dc, HFONT font, COLORREF color, RECT r, const std::wstring& text, 
   DrawTextW(dc, text.c_str(), int(text.size()), &r, DT_NOPREFIX | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | align);
 }
 int Hovered(Hit hit, int value) {
-  return g_hover >= 0 && g_hover < int(g_buttons.size()) && g_buttons[g_hover].hit == hit && g_buttons[g_hover].value == value;
+  return g_hover.hit == hit && g_hover.value == value;
 }
 void Pill(HDC dc, RECT r, const std::wstring& text, bool on, Hit hit, int value) {
   Fill(dc, r, on ? accent : Hovered(hit, value) ? hoverBg : field);
@@ -444,16 +480,18 @@ void Paint(HDC dc) {
   SetBkMode(dc, TRANSPARENT);
   Fill(dc, {0, 0, W, H}, editor);
 
-  // Title bar: name, box modes, labels, copy, close.
+  // Title bar: name, gizmos, copy, close.
   Fill(dc, {0, 0, W, kTitle}, chrome);
   Fill(dc, {0, kTitle - 1, W, kTitle}, line);
   Text(dc, g_bold, white, {14, 0, 200, kTitle}, L"Scene Inspector");
-  Text(dc, g_small, dim, {136, 0, 300, kTitle}, g_snap.map);
-  Text(dc, g_small, dim, {300, 0, 350, kTitle}, L"Boxes");
-  for (int i = 0; i < 4; ++i) Pill(dc, {350 + i * 70, 8, 350 + i * 70 + 66, kTitle - 8}, kBoxNames[i], g_boxes == i, Hit::Boxes, i);
-  Pill(dc, {642, 8, 712, kTitle - 8}, L"Labels", g_labels, Hit::Labels, 0);
-  Pill(dc, {720, 8, 820, kTitle - 8}, L"Copy details", false, Hit::Copy, 0);
-  Text(dc, g_small, dim, {830, 0, W - 44, kTitle}, L"Alt+click: pick", DT_RIGHT);
+  Text(dc, g_small, dim, {136, 0, 230, kTitle}, g_snap.map);
+  Text(dc, g_small, dim, {238, 0, 274, kTitle}, L"Boxes");
+  for (int i = 0; i < 4; ++i) Pill(dc, {274 + i * 66, 8, 336 + i * 66, kTitle - 8}, kBoxNames[i], g_boxes == i, Hit::Boxes, i);
+  Pill(dc, {546, 8, 604, kTitle - 8}, L"Labels", g_labels, Hit::Labels, 0);
+  Pill(dc, {608, 8, 676, kTitle - 8}, L"Vertices", g_showVertices, Hit::Vertices, 0);
+  Pill(dc, {680, 8, 738, kTitle - 8}, L"Faces", g_showFaces, Hit::Faces, 0);
+  Pill(dc, {748, 8, 840, kTitle - 8}, L"Copy details", false, Hit::Copy, 0);
+  Text(dc, g_small, dim, {844, 0, W - 44, kTitle}, L"Alt+click: pick", DT_RIGHT);
   const RECT close = {W - 38, 0, W, kTitle};
   Fill(dc, close, Hovered(Hit::Close, 0) ? RGB(232, 17, 35) : chrome);
   Text(dc, g_font, white, close, L"✕", DT_CENTER);
@@ -465,19 +503,29 @@ void Paint(HDC dc) {
   Text(dc, g_bold, ink, {12, kTitle, kSplit, kListTop - 4}, L"Hierarchy");
   Text(dc, g_small, dim, {90, kTitle, kSplit - 12, kListTop - 4},
        Format(L"%u models  ·  %d RSM1  ·  %d RSM2", unsigned(g_snap.rows.size()), g_snap.v1, g_snap.v2), DT_RIGHT);
-  const int visibleRows = (H - kListTop) / kRow;
-  g_listScroll = std::clamp(g_listScroll, 0, std::max(0, int(g_snap.rows.size()) - visibleRows));
-  for (int i = 0; i < visibleRows && g_listScroll + i < int(g_snap.rows.size()); ++i) {
+  g_listScroll = std::clamp(g_listScroll, 0, MaxScroll());
+  const int rowRight = MaxScroll() ? kTrackLeft : kSplit;
+  if (MaxScroll()) {
+    const RECT track{kTrackLeft, kListTop, kSplit, H};
+    const int height = ThumbHeight();
+    const int top = kListTop + MulDiv(g_listScroll, kTrackHeight - height, MaxScroll());
+    Fill(dc, track, chrome);
+    Fill(dc, {kTrackLeft + 2, top, kSplit - 2, top + height},
+         g_dragOffset >= 0 ? accentLine : Hovered(Hit::Thumb, 0) ? ink : dim);
+    g_buttons.push_back({track, Hit::Track, 0});
+    g_buttons.push_back({{kTrackLeft, top, kSplit, top + height}, Hit::Thumb, 0});
+  }
+  for (int i = 0; i < kVisibleRows && g_listScroll + i < int(g_snap.rows.size()); ++i) {
     const int index = g_listScroll + i;
     const auto& row = g_snap.rows[index];
-    const RECT r = {0, kListTop + i * kRow, kSplit, kListTop + (i + 1) * kRow};
+    const RECT r = {0, kListTop + i * kRow, rowRight, kListTop + (i + 1) * kRow};
     const bool selected = index == g_snap.selectedRow;
     if (selected) Fill(dc, r, accent);
     else if (Hovered(Hit::Row, index)) Fill(dc, r, hoverBg);
     if (row.actor == g_hovered) Fill(dc, {0, r.top, 3, r.bottom}, orange);
     Text(dc, g_mono, selected ? white : dim, {10, r.top, 58, r.bottom}, Format(L"%d", row.index), DT_RIGHT);
     Text(dc, g_font, selected ? white : ink, {66, r.top, 200, r.bottom}, row.name);
-    Text(dc, g_small, selected ? white : dim, {204, r.top, kSplit - 10, r.bottom}, row.file, DT_RIGHT);
+    Text(dc, g_small, selected ? white : dim, {204, r.top, rowRight - 10, r.bottom}, row.file, DT_RIGHT);
     g_buttons.push_back({r, Hit::Row, index});
   }
 
@@ -485,6 +533,12 @@ void Paint(HDC dc) {
   const int left = kSplit + 18, right = W - 18;
   if (g_snap.selectedRow < 0) {
     Text(dc, g_font, dim, {left, kTitle, right, H}, L"Select a model in the hierarchy, or Alt+click it in the game.", DT_CENTER);
+    return;
+  }
+  if (g_preview.index >= 0) {
+    Pill(dc, {left, kTitle + 12, left + 82, kTitle + 36}, L"‹  Back", false, Hit::Back, 0);
+    Text(dc, g_bold, ink, {left + 94, kTitle + 12, right, kTitle + 36}, g_preview.title);
+    DrawTexturePreview(dc, {left, kTitle + 48, right, H - 18}, g_preview.image);
     return;
   }
   HRGN clip = CreateRectRgn(Px(kSplit + 1), Px(kTitle), Px(W), Px(H));
@@ -502,8 +556,21 @@ void Paint(HDC dc) {
     Text(dc, g_bold, ink, {left, y, right, y + 24}, L"▾  " + s.title);
     y += 30;
     for (const auto& f : s.fields) {
+      if (y + 20 <= kTitle || y >= H) { y += kRow; continue; }
+      if (f.textureIndex >= 0) {
+        const RECT r{left, std::max(kTitle, y), right, std::min(H, y + 20)};
+        if (Hovered(Hit::Texture, f.textureIndex)) Fill(dc, r, hoverBg);
+        const int x = f.depth ? valueX : left;
+        if (f.depth) Text(dc, g_small, dim, {left + std::min(f.depth * 16, 80), y, x, y + 20}, L"Texture");
+        Text(dc, g_font, RGB(110, 190, 255), {x, y, f.depth ? right - 70 : left + 284, y + 20}, f.depth ? f.text : f.label);
+        if (!f.depth) Text(dc, g_mono, ink, {left + 290, y, right - 70, y + 20}, f.text);
+        Text(dc, g_small, dim, {right - 68, y, right, y + 20}, L"Preview  ›", DT_RIGHT);
+        g_buttons.push_back({r, Hit::Texture, f.textureIndex});
+        y += kRow;
+        continue;
+      }
       const int indent = f.depth * 16;
-      Text(dc, f.kind == Kind::Header ? g_bold : g_font, f.label == L"textures" ? dim : ink, {left + indent, y, valueX - 6, y + 20}, f.label);
+      Text(dc, f.kind == Kind::Header ? g_bold : g_font, ink, {left + indent, y, valueX - 6, y + 20}, f.label);
       if (f.kind == Kind::Vec) {
         const int cell = (right - valueX) / 3;
         constexpr COLORREF tags[] = {xTag, yTag, zTag};
@@ -516,7 +583,7 @@ void Paint(HDC dc) {
           Text(dc, g_mono, white, {x + 22, y + 1, x + cell - 10, y + 19}, Format(L"%.3f", f.v[k]));
         }
       } else {
-        Text(dc, f.label == L"textures" ? g_small : g_mono, f.label == L"textures" ? dim : white,
+        Text(dc, g_mono, white,
              {std::max(valueX, left + indent + 120), y, right, y + 20}, f.text);
       }
       y += 22;
@@ -524,12 +591,16 @@ void Paint(HDC dc) {
     y += 8;
   }
   const int content = y + g_inspectorScroll - kTitle;
-  if (g_inspectorScroll > std::max(0, content - (H - kTitle))) g_inspectorScroll = std::max(0, content - (H - kTitle));
+  const int maxScroll = std::max(0, content - (H - kTitle));
+  if (g_inspectorScroll > maxScroll) {
+    g_inspectorScroll = maxScroll;
+    InvalidateRect(g_window, nullptr, FALSE);
+  }
   SelectClipRgn(dc, nullptr);
   DeleteObject(clip);
 }
 
-void Select(const C3dActor* actor);
+void Select(C3dActor* actor);
 
 LRESULT CALLBACK Proc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
   const auto point = [&](LPARAM p) { return POINT{Logical(short(LOWORD(p))), Logical(short(HIWORD(p)))}; };
@@ -546,16 +617,41 @@ LRESULT CALLBACK Proc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
     return q.y < kTitle && hit(q) < 0 ? HTCAPTION : HTCLIENT;
   }
   case WM_MOUSEMOVE: {
+    if (g_dragOffset >= 0) {
+      DragThumb(point(lp).y);
+      InvalidateRect(window, nullptr, FALSE);
+      return 0;
+    }
     const int h = hit(point(lp));
-    if (h != g_hover) {
-      g_hover = h;
+    const Button next = h >= 0 ? g_buttons[h] : Button{};
+    if (!Hovered(next.hit, next.value)) {
+      g_hover = next;
       InvalidateRect(window, nullptr, FALSE);
       TRACKMOUSEEVENT track = {sizeof(track), TME_LEAVE, window, 0};
       TrackMouseEvent(&track);
     }
     return 0;
   }
-  case WM_MOUSELEAVE: g_hover = -1; InvalidateRect(window, nullptr, FALSE); return 0;
+  case WM_SETCURSOR:
+    if (LOWORD(lp) == HTCLIENT) {
+      POINT p;
+      GetCursorPos(&p);
+      ScreenToClient(window, &p);
+      const int h = hit({Logical(p.x), Logical(p.y)});
+      SetCursor(LoadCursorW(nullptr, MAKEINTRESOURCEW(h >= 0 || g_dragOffset >= 0 ? 32649 : 32512)));
+      return TRUE;
+    }
+    break;
+  case WM_LBUTTONUP:
+  case WM_CANCELMODE:
+  case WM_CAPTURECHANGED:
+    if (g_dragOffset >= 0) {
+      g_dragOffset = -1;
+      if (GetCapture() == window) ReleaseCapture();
+      InvalidateRect(window, nullptr, FALSE);
+    }
+    return 0;
+  case WM_MOUSELEAVE: g_hover = {}; InvalidateRect(window, nullptr, FALSE); return 0;
   case WM_LBUTTONDOWN: {
     const int h = hit(point(lp));
     if (h < 0) return 0;
@@ -564,8 +660,18 @@ LRESULT CALLBACK Proc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
     case Hit::Close: Show(false); break;
     case Hit::Boxes: g_boxes = b.value; break;
     case Hit::Labels: g_labels = !g_labels; break;
+    case Hit::Vertices: g_showVertices = !g_showVertices; break;
+    case Hit::Faces: g_showFaces = !g_showFaces; break;
+    case Hit::Track:
+    case Hit::Thumb:
+      g_dragOffset = b.hit == Hit::Thumb ? point(lp).y - b.box.top : ThumbHeight() / 2;
+      SetCapture(window);
+      if (b.hit == Hit::Track) DragThumb(point(lp).y);
+      break;
+    case Hit::Texture: g_previewRequest = b.value; break;
+    case Hit::Back: ClearPreview(); break;
     case Hit::Copy: CopyInspector(); break;
-    case Hit::Row: Select(g_snap.rows[b.value].actor); g_inspectorScroll = 0; break;
+    case Hit::Row: Select(g_snap.rows[b.value].actor); break;
     default: break;
     }
     InvalidateRect(window, nullptr, FALSE);
@@ -575,8 +681,8 @@ LRESULT CALLBACK Proc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
     POINT p = {short(LOWORD(lp)), short(HIWORD(lp))};
     ScreenToClient(window, &p);
     const int notches = GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA;
-    if (Logical(p.x) < kSplit) g_listScroll = std::max(0, g_listScroll - notches * 3);
-    else g_inspectorScroll = std::max(0, g_inspectorScroll - notches * 66);
+    if (Logical(p.x) < kSplit) g_listScroll = std::clamp(g_listScroll - notches * 3, 0, MaxScroll());
+    else if (g_preview.index < 0) g_inspectorScroll = std::max(0, g_inspectorScroll - notches * 66);
     InvalidateRect(window, nullptr, FALSE);
     return 0;
   }
@@ -642,16 +748,31 @@ bool CreateInspector() {
   return true;
 }
 
-void Select(const C3dActor* actor) { g_selected = actor; }
+void Select(C3dActor* actor) {
+  ClearPreview();
+  g_selected = actor;
+  g_inspectorScroll = 0;
+}
 
 void Rebuild(CGameMode& game) {
   auto& s = g_snap;
   const auto& models = game.scene->models;
-  if (s.rows.size() != models.size() || (!models.empty() && s.rows.front().actor != models.front())) {
+  // Model slots can be empty during deferred loading; only live slots have hierarchy rows.
+  size_t matched = 0;
+  for (int i = 0; i < int(models.size()); ++i) {
+    if (!models[i]) continue;
+    if (matched == s.rows.size() || s.rows[matched].index != i || s.rows[matched].actor != models[i]) {
+      matched = s.rows.size() + 1;
+      break;
+    }
+    ++matched;
+  }
+  if (matched != s.rows.size()) {
+    g_buttons.clear();
     s.rows.clear();
     s.v1 = s.v2 = 0;
     for (int i = 0; i < int(models.size()); ++i) {
-      const auto* m = models[i];
+      auto* m = models[i];
       if (!m) continue;
       const auto* record = Record(*m);
       std::wstring name = record ? Wide(record->name, sizeof(record->name)) : L"";
@@ -664,7 +785,19 @@ void Rebuild(CGameMode& game) {
   s.map = Wide(game.MapName());
   s.selectedRow = -1;
   for (int i = 0; i < int(s.rows.size()); ++i) if (s.rows[i].actor == g_selected) s.selectedRow = i;
-  if (s.selectedRow >= 0) Inspect(game, *g_selected, s.rows[s.selectedRow].index, s);
+  if (s.selectedRow >= 0) {
+    Inspect(game, *g_selected, s.rows[s.selectedRow].index, s);
+    if (g_preview.index >= 0 && (g_preview.index >= int(s.textures.size()) || s.textures[g_preview.index] != g_preview.source))
+      ClearPreview();
+    if (g_previewRequest >= 0 && g_previewRequest < int(s.textures.size())) OpenPreview(g_previewRequest);
+  } else {
+    s.sections.clear();
+    s.textures.clear();
+    s.title.clear();
+    s.subtitle.clear();
+  }
+  g_previewRequest = -1;
+  g_listScroll = std::min(g_listScroll, MaxScroll());
 }
 }  // namespace
 
@@ -679,6 +812,11 @@ bool Install(const RoHostApi* host) {
 bool Shown() { return g_shown; }
 void Show(bool shown) {
   g_shown = shown && CreateInspector();
+  if (!g_shown) {
+    ClearPreview();
+    if (g_dragOffset >= 0 && GetCapture() == g_window) ReleaseCapture();
+    g_dragOffset = -1;
+  }
   if (g_window) ShowWindow(g_window, g_shown ? SW_SHOWNOACTIVATE : SW_HIDE);
 }
 int Boxes() { return g_boxes; }
@@ -687,16 +825,24 @@ void SetBoxes(int boxes) { g_boxes = std::clamp(boxes, 0, 3); }
 bool Labels() { return g_labels; }
 void SetLabels(bool labels) { g_labels = labels; }
 
+bool Vertices() { return g_showVertices; }
+void SetVertices(bool vertices) { g_showVertices = vertices; }
+bool Faces() { return g_showFaces; }
+void SetFaces(bool faces) { g_showFaces = faces; }
+
 static void SyncScene(CGameMode& game) {
   if (g_map != game.mapName) {
     g_map = game.mapName;
-    g_selected = g_hovered = nullptr;
+    Select(nullptr);
+    g_hovered = nullptr;
     g_snap = {};
+    g_listScroll = 0;
+    g_buttons.clear();
     LoadRecords(game);
   }
   const auto& models = game.scene->models;
-  if (g_selected && std::find(models.begin(), models.end(), g_selected) == models.end()) g_selected = nullptr;
   if (g_hovered && std::find(models.begin(), models.end(), g_hovered) == models.end()) g_hovered = nullptr;
+  if (g_selected && std::find(models.begin(), models.end(), g_selected) == models.end()) Select(nullptr);
 }
 
 void Frame(CGameMode& game) {
@@ -712,8 +858,7 @@ void Frame(CGameMode& game) {
     g_hovered = Pick(game, cx, cy);
     const bool click = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
     if (click && !g_altWasDown && g_hovered) {
-      g_selected = g_hovered;
-      g_inspectorScroll = 0;
+      Select(g_hovered);
     }
     g_altWasDown = click;
   } else {
@@ -721,7 +866,9 @@ void Frame(CGameMode& game) {
   }
 
   // Gizmos.
-  g_quads = 0;
+  g_vertices.clear();
+  if (g_selected && (g_showVertices || g_showFaces))
+    DrawMeshOverlay(game, *g_selected, g_showVertices, g_showFaces, Line, Rect);
   if (g_boxes >= 2) {
     float px = 0, pz = 0;
     int column, row;
@@ -752,14 +899,13 @@ void Frame(CGameMode& game) {
   static ULONGLONG next;
   static const C3dActor* shownSelection;
   const ULONGLONG now = GetTickCount64();
-  if (g_shown && (now >= next || shownSelection != g_selected || g_hovered)) {
+  if (g_shown && (now >= next || shownSelection != g_selected || g_hovered || g_previewRequest >= 0)) {
     next = now + 250;
     shownSelection = g_selected;
     Rebuild(game);
     // Bring a model picked in the game into view in the hierarchy.
-    const int visibleRows = (H - kListTop) / kRow;
-    if (g_snap.selectedRow >= 0 && (g_snap.selectedRow < g_listScroll || g_snap.selectedRow >= g_listScroll + visibleRows) && g_altWasDown)
-      g_listScroll = std::max(0, g_snap.selectedRow - visibleRows / 2);
+    if (g_snap.selectedRow >= 0 && (g_snap.selectedRow < g_listScroll || g_snap.selectedRow >= g_listScroll + kVisibleRows) && g_altWasDown)
+      g_listScroll = std::clamp(g_snap.selectedRow - kVisibleRows / 2, 0, MaxScroll());
     InvalidateRect(g_window, nullptr, FALSE);
   }
 }
@@ -800,6 +946,7 @@ static J Model(CGameMode& game, int index, bool detail) {
       if (f.kind == Kind::Vec) item.insert_or_assign("xyz", J(jsoncons::json_array_arg, {f.v[0], f.v[1], f.v[2]}));
       else item.insert_or_assign("value", Utf8(f.text));
       if (f.depth) item.insert_or_assign("depth", f.depth);
+      if (f.textureIndex >= 0) item.insert_or_assign("texture_index", f.textureIndex);
       fields.push_back(std::move(item));
     }
     sections.insert_or_assign(Utf8(s.title), std::move(fields));
@@ -827,15 +974,24 @@ J Query(CGameMode& game, std::string_view id, const J& args) {
   if (id == "select_model") {
     const auto index = args.at("index").as<int64_t>();
     Select(index == -1 ? nullptr : models[checked(index)]);
-    g_inspectorScroll = 0;
   } else if (id == "pick_model") {
     if (!game.camera || !g_renderer) throw std::runtime_error("Viewport unavailable.");
     const float x = args.at("x").as<float>(), y = args.at("y").as<float>();
     if (x >= g_renderer->viewport.width || y >= g_renderer->viewport.height) throw std::invalid_argument("Outside viewport.");
-    const auto* picked = Pick(game, x, y);
+    auto* picked = Pick(game, x, y);
     if (!picked) throw std::invalid_argument("No model under that screen point.");
     Select(picked);
-    g_inspectorScroll = 0;
+  } else if (id == "preview_texture") {
+    const auto index = args.at("index").as<int64_t>();
+    if (index == -1) ClearPreview();
+    else {
+      if (!g_selected) throw std::invalid_argument("Select a model first.");
+      Rebuild(game);
+      if (index < 0 || index >= int64_t(g_snap.textures.size())) throw std::invalid_argument("Invalid model texture index.");
+      Show(true);
+      if (!Shown()) throw std::runtime_error("Cannot open Scene Inspector.");
+      OpenPreview(int(index));
+    }
   } else if (id == "gizmos") {
     int boxes = g_boxes;
     if (args.contains("boxes")) {
@@ -851,8 +1007,18 @@ J Query(CGameMode& game, std::string_view id, const J& args) {
     }
     SetBoxes(boxes);
     SetLabels(args.get_value_or<bool>("labels", g_labels));
+    SetVertices(args.get_value_or<bool>("vertices", g_showVertices));
+    SetFaces(args.get_value_or<bool>("faces", g_showFaces));
+    if (args.contains("hierarchy_scroll")) {
+      Rebuild(game);
+      g_listScroll = int(std::min<uint64_t>(args.at("hierarchy_scroll").as<uint64_t>(), MaxScroll()));
+    }
   }
-  J result(obj, {{"shown", g_shown}, {"boxes", boxIds[g_boxes].data()}, {"labels", g_labels}, {"models", models.size()}});
+  if (g_shown && (id == "gizmos" || id == "preview_texture")) InvalidateRect(g_window, nullptr, FALSE);
+  J result(obj, {{"shown", g_shown}, {"boxes", boxIds[g_boxes].data()}, {"labels", g_labels}, {"models", models.size()},
+                 {"vertices", g_showVertices}, {"faces", g_showFaces}, {"hierarchy_scroll", g_listScroll},
+                 {"hierarchy_visible_rows", kVisibleRows}, {"preview_texture", g_preview.index}, {"preview_loaded", g_preview.loaded}});
+  if (g_preview.index >= 0) result.insert_or_assign("preview_title", Utf8(g_preview.title));
   if (g_selected) {
     const int index = int(std::find(models.begin(), models.end(), g_selected) - models.begin());
     result.insert_or_assign("selected", Model(game, index, id != "status"));

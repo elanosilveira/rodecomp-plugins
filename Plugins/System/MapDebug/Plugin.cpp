@@ -272,9 +272,12 @@ constexpr gamecontrol::Operation actions[]={
   {"select_model","Select a scene model or clear selection.",{{"index","signed","Scene model index or -1 to clear"}},Invoke,nullptr},
   {"pick_model","Select the smallest projected model box containing a viewport pixel.",
    {{"x","integer","Viewport pixel x"},{"y","integer","Viewport pixel y"}},Invoke,nullptr},
-  {"gizmos","Configure model boxes and labels independently of the Scene Inspector window.",
+  {"preview_texture","Preview a selected model texture in Scene Inspector.",
+   {{"index","signed","texture_index from the model's detail sections, or -1 to close"}},Invoke,nullptr},
+  {"gizmos","Configure model gizmos independently of the Scene Inspector window.",
    {{"show","boolean","Show or hide Scene Inspector",true},{"boxes","string","off, selected, nearby or all",true},
-    {"labels","boolean","Draw model indices",true}},Invoke,nullptr}
+    {"labels","boolean","Draw model indices",true},{"vertices","boolean","Mark selected model vertices",true},
+    {"faces","boolean","Draw selected model triangle edges",true},{"hierarchy_scroll","integer","First visible hierarchy row (zero-based)",true}},Invoke,nullptr}
 };
 constexpr gamecontrol::ExtensionV2 extension{actions,unsigned(std::size(actions)),datasets,unsigned(std::size(datasets)),Status};
 
@@ -303,6 +306,10 @@ const gamecontrol::PanelControl controls[] = {
    [](CGameMode&) { return modeldebug::Boxes(); }, [](CGameMode&, int value) { modeldebug::SetBoxes(value); }},
   {L"Model labels", gamecontrol::ControlKind::Toggle, nullptr, 0, 1,
    [](CGameMode&) { return int(modeldebug::Labels()); }, [](CGameMode&, int value) { modeldebug::SetLabels(value != 0); }},
+  {L"Selected model vertices", gamecontrol::ControlKind::Toggle, nullptr, 0, 1,
+   [](CGameMode&) { return int(modeldebug::Vertices()); }, [](CGameMode&, int value) { modeldebug::SetVertices(value != 0); }},
+  {L"Selected model faces (wireframe)", gamecontrol::ControlKind::Toggle, nullptr, 0, 1,
+   [](CGameMode&) { return int(modeldebug::Faces()); }, [](CGameMode&, int value) { modeldebug::SetFaces(value != 0); }},
 };
 const gamecontrol::ExtensionPanel panel = {
   L"MapDebug", L"Inspect terrain, lighting and 3D models. Yellow marks the selected walk cell.", controls, unsigned(std::size(controls)),
