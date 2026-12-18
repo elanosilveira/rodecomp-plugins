@@ -114,6 +114,44 @@ struct RendererDX12Telemetry {
 extern "C" RENDERERDX12_API bool RendererDX12_GetTelemetry(RendererDX12Telemetry* out);
 // (1.7.0) A GPU timestamp named `point` in the frame being recorded (RENDERERDX12_GPUTIME=1); nothing otherwise.
 extern "C" RENDERERDX12_API void RendererDX12_MarkGpu(const char* point);
+// (5.2.0) Optional diagnostic sink (DX12Diagnostics). Zero cost when unset; never disables direct swap chain rendering
+// or triple buffering.
+enum : unsigned {
+  RendererDX12InfoFastCapable = 1,
+  RendererDX12InfoFastReady = 2,
+  RendererDX12InfoDirectEnabled = 4,
+  RendererDX12InfoTableReuse = 8,
+  RendererDX12InfoRenderThread = 16,
+  RendererDX12InfoUncapped = 32,
+  RendererDX12InfoEarlySubmit = 64,
+  RendererDX12InfoPsoCache = 128,
+  RendererDX12InfoOffscreen = 256,
+};
+struct RendererDX12DeviceInfo {
+  unsigned size;
+  unsigned version;  // 1
+  unsigned flags;    // RendererDX12Info*
+  unsigned width;
+  unsigned height;
+  unsigned swapChainFlags;
+  unsigned groupLimit;
+  unsigned presentationRate;
+  const char* displayDevice;
+};
+struct ID3D12Device;
+struct IDXGIFactory4;
+struct IDXGISwapChain3;
+struct RendererDX12DiagnosticSink {
+  unsigned size;
+  unsigned version;  // 1
+  void (*stage)(const char* name, unsigned code, unsigned long long value, void* user);
+  void (*initFailed)(const char* stage, long hr, void* user);
+  void (*deviceReady)(ID3D12Device* device, IDXGIFactory4* factory, IDXGISwapChain3* swapChain,
+                      const RendererDX12DeviceInfo* info, void* user);
+  void (*deviceLost)(ID3D12Device* device, const char* where, long hr, void* user);
+  void (*deviceClosing)(ID3D12Device* device, void* user);
+};
+extern "C" RENDERERDX12_API bool RendererDX12_SetDiagnosticSink(const RendererDX12DiagnosticSink* sink, void* user);
 
 #ifdef RENDERERDX12_EXPORTS
 // RendererDX12 internals: RenderSystemDX12 publishes its device, DeviceDX12::Present runs the frame callbacks,
@@ -123,6 +161,12 @@ void SetActiveDeviceDX12(DeviceDX12* device);
 // Logs through the plugin host (RoPluginHost.log), once SetLogDX12 has its Log (RoPlugin_Init).
 void SetLogDX12(void (*log)(const char*, ...));
 void LogDX12(const char* format, ...);
+void DiagStageDX12(const char* name, unsigned code = 0, unsigned long long value = 0);
+void DiagInitFailedDX12(const char* stage, long hr);
+void DiagDeviceReadyDX12(ID3D12Device* device, IDXGIFactory4* factory, IDXGISwapChain3* swapChain,
+                         const RendererDX12DeviceInfo& info);
+void DiagDeviceLostDX12(ID3D12Device* device, const char* where, long hr);
+void DiagDeviceClosingDX12(ID3D12Device* device);
 void RunFrameCallbacksDX12(DeviceDX12& device);
 void PublishFrameDX12(unsigned sequence);
 // The RenderThread setting, read in RoPlugin_Init; applies to devices created after.

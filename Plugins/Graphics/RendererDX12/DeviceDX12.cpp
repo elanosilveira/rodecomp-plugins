@@ -608,12 +608,17 @@ HRESULT DeviceDX12::InitializeDirect3D(const char* displayDevice) {
     char flag[2] = {};
     return GetEnvironmentVariableA("RENDERERDX12_GPUTIME", flag, sizeof(flag)) && flag[0] == '1';
   }();
+  DiagStageDX12("InitializeDirect3D:CreateDXGIFactory1");
   HRESULT hr = CreateDXGIFactory1(IID_PPV_ARGS(&m_factory));
-  if (FAILED(hr)) return hr;
+  if (FAILED(hr)) { DiagInitFailedDX12("CreateDXGIFactory1", hr); return hr; }
   const ComPtr<IDXGIAdapter1> adapter = FindAdapter(m_factory.Get(), displayDevice);
+  DiagStageDX12("InitializeDirect3D:D3D12CreateDevice", unsigned(adapter != nullptr));
   hr = adapter ? D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&m_device)) : E_FAIL;
-  if (FAILED(hr)) hr = D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&m_device));
-  if (FAILED(hr)) return hr;
+  if (FAILED(hr)) {
+    if (adapter) DiagStageDX12("D3D12CreateDevice:adapter-failed", unsigned(hr));
+    hr = D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&m_device));
+  }
+  if (FAILED(hr)) { DiagInitFailedDX12("D3D12CreateDevice", hr); return hr; }
   // Optional: PerfMonitor's driver section. Neither is required to render.
   if (const HMODULE core = GetModuleHandleA("RendererCore.dll")) {
     m_reportDriver = reinterpret_cast<void (*)(const void*)>(GetProcAddress(core, "RendererCore_ReportDriver"));
@@ -625,8 +630,9 @@ HRESULT DeviceDX12::InitializeDirect3D(const char* displayDevice) {
 
   D3D12_COMMAND_QUEUE_DESC queueDesc = {};
   queueDesc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
+  DiagStageDX12("InitializeDirect3D:CreateCommandQueue");
   hr = m_device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m_queue));
-  if (FAILED(hr)) return hr;
+  if (FAILED(hr)) { DiagInitFailedDX12("CreateCommandQueue", hr); return hr; }
   const bool stats = gpuTime || [] {
     char flag[2] = {};
     return GetEnvironmentVariableA("RENDERERDX12_STATS", flag, sizeof(flag)) && flag[0] == '1';
@@ -687,12 +693,13 @@ HRESULT DeviceDX12::InitializeDirect3D(const char* displayDevice) {
     }
   }
   swapDesc.Flags = m_swapChainFlags;
+  DiagStageDX12("InitializeDirect3D:CreateSwapChainForHwnd", m_swapChainFlags, (unsigned long long(width) << 32) | height);
   ComPtr<IDXGISwapChain1> swapChain;
   hr = m_factory->CreateSwapChainForHwnd(m_queue.Get(), window, &swapDesc, nullptr, nullptr, &swapChain);
-  if (FAILED(hr)) return hr;
+  if (FAILED(hr)) { DiagInitFailedDX12("CreateSwapChainForHwnd", hr); return hr; }
   m_factory->MakeWindowAssociation(window, DXGI_MWA_NO_ALT_ENTER);
   hr = swapChain.As(&m_swapChain);
-  if (FAILED(hr)) return hr;
+  if (FAILED(hr)) { DiagInitFailedDX12("QuerySwapChain3", hr); return hr; }
 
   for (Frame& frame : m_frames) {
     hr = m_device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&frame.allocator));
@@ -734,21 +741,25 @@ HRESULT DeviceDX12::InitializeDirect3D(const char* displayDevice) {
   m_rtvSize = m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
   m_srvSize = m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 
+  DiagStageDX12("InitializeDirect3D:CreateSizedResources", 0, (unsigned long long(width) << 32) | height);
   hr = CreateSizedResources();
-  if (FAILED(hr)) return hr;
+  if (FAILED(hr)) { DiagInitFailedDX12("CreateSizedResources", hr); return hr; }
 
-  if (!CreateTexture(1, 1, false, m_white)) return E_FAIL;
+  if (!CreateTexture(1, 1, false, m_white)) { DiagInitFailedDX12("CreateWhiteTexture", E_FAIL); return E_FAIL; }
 
+  DiagStageDX12("InitializeDirect3D:CreatePipelineObjects");
   hr = CreatePipelineObjects();
-  if (FAILED(hr)) return hr;
+  if (FAILED(hr)) { DiagInitFailedDX12("CreatePipelineObjects", hr); return hr; }
+  DiagStageDX12("InitializeDirect3D:StartPipelineCache");
   StartPipelineCache();
 
   m_frame = 0;
-  if (!BeginRecording()) return DXGI_ERROR_DEVICE_REMOVED;
+  DiagStageDX12("InitializeDirect3D:BeginRecording");
+  if (!BeginRecording()) { DiagInitFailedDX12("BeginRecording", DXGI_ERROR_DEVICE_REMOVED); return DXGI_ERROR_DEVICE_REMOVED; }
   BeginSceneFrame();
   const std::uint32_t white = 0xFFFFFFFFu;
   UploadTexture(m_white, &white, 1, 0, 0, 1, 1);
-  if (m_lost) return DXGI_ERROR_DEVICE_REMOVED;
+  if (m_lost) { DiagInitFailedDX12("UploadWhiteTexture", DXGI_ERROR_DEVICE_REMOVED); return DXGI_ERROR_DEVICE_REMOVED; }
   return S_OK;
 }
 
@@ -768,6 +779,29 @@ HRESULT DeviceDX12::Initialize(HWND handle, UINT w, UINT h, const char* display,
   if (SUCCEEDED(result)) {
     SetActiveDeviceDX12(this);
     if (m_fastReady) fast = this;
+    RendererDX12DeviceInfo info = {};
+    info.size = sizeof(info);
+    info.version = 1;
+    info.flags = (m_fastCapable ? RendererDX12InfoFastCapable : 0) |
+                 (m_fastReady ? RendererDX12InfoFastReady : 0) |
+                 (m_directEnabled != 0 ? RendererDX12InfoDirectEnabled : 0) |
+                 (m_tableReuse ? RendererDX12InfoTableReuse : 0) |
+                 (ThreadAllowed() ? RendererDX12InfoRenderThread : 0) |
+                 (m_uncapped ? RendererDX12InfoUncapped : 0) |
+                 (m_earlySubmit ? RendererDX12InfoEarlySubmit : 0) |
+                 (m_offscreen ? RendererDX12InfoOffscreen : 0);
+    {
+      char psoFlag[2] = {};
+      if (!(GetEnvironmentVariableA("RENDERERDX12_PSOCACHE", psoFlag, sizeof(psoFlag)) && psoFlag[0] == '0'))
+        info.flags |= RendererDX12InfoPsoCache;
+    }
+    info.width = width;
+    info.height = height;
+    info.swapChainFlags = m_swapChainFlags;
+    info.groupLimit = m_groupLimit;
+    info.presentationRate = m_presentationRate;
+    info.displayDevice = display;
+    DiagDeviceReadyDX12(m_device.Get(), m_factory.Get(), m_swapChain.Get(), info);
   }
   return result;
 }
@@ -781,6 +815,8 @@ bool DeviceDX12::HasDrawCallbacks() const {
 bool DeviceDX12::DrawWanted(const void* command) const { return DrawWantedDX12(command); }
 
 void DeviceDX12::Close() {
+  DiagStageDX12("Close");
+  DiagDeviceClosingDX12(m_device.Get());
   // Unpublished first: a background stats reader (RendererDX12_GetStats) no longer reaches the device it tears down.
   SetActiveDeviceDX12(nullptr);
   // Every packet the game handed over is drawn first; the device is the calling thread's from then on.
@@ -953,6 +989,7 @@ HRESULT DeviceDX12::Resize(UINT targetWidth, UINT targetHeight) {
     buffer.rtv = rtv;
   }
 
+  DiagStageDX12("Resize", m_swapChainFlags, (unsigned long long(targetWidth) << 32) | targetHeight);
   HRESULT hr = m_swapChain->ResizeBuffers(FrameCount, targetWidth, targetHeight, colorFormat, m_swapChainFlags);
   if (SUCCEEDED(hr)) {
     width = targetWidth;
@@ -1183,9 +1220,11 @@ ComPtr<ID3D12PipelineState> DeviceDX12::BuildPipeline(PsoCacheDX12::Kind kind, s
   // D3D12_ERROR_DRIVER_VERSION_MISMATCH, E_INVALIDARG for a stale blob) is dropped and the pipeline built from scratch.
   desc.CachedPSO = m_psoCache.Blob(kind, key);
   const bool fromBlob = desc.CachedPSO.CachedBlobSizeInBytes != 0;
+  DiagStageDX12(fromBlob ? "BuildPipeline:cached" : "BuildPipeline:fresh", key, unsigned(kind));
   ComPtr<ID3D12PipelineState> pipeline;
   HRESULT hr = m_device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pipeline));
   if (FAILED(hr) && fromBlob) {
+    DiagStageDX12("BuildPipeline:cache-reject", unsigned(hr), key);
     m_psoCache.Reject(kind, key);
     desc.CachedPSO = {};
     hr = m_device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pipeline));
@@ -2239,6 +2278,8 @@ void DeviceDX12::ReportDeviceLost(const char* where, HRESULT result) {
     return;
   }
   m_lost = true;
+  DiagStageDX12("DeviceLost", unsigned(result));
+  DiagDeviceLostDX12(m_device.Get(), where, result);
   LogDX12("RendererDX12: the GPU stopped answering while %s (0x%08X: %s); nothing more is drawn, restart the game",
           where, static_cast<unsigned>(result),
           result == DXGI_ERROR_DEVICE_HUNG ? "a command ran too long, the driver was reset" :

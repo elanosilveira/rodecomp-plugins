@@ -30,6 +30,66 @@ namespace {
   bool (*g_passWanted)(unsigned sequence, unsigned stage);
   RendererDX12DrawCallback g_demandDraw;
   bool (*g_drawWanted)(unsigned sequence);
+  RendererDX12DiagnosticSink g_diagSink = {};
+  void* g_diagUser = nullptr;
+  SRWLOCK g_diagLock = SRWLOCK_INIT;
+}
+
+bool RendererDX12_SetDiagnosticSink(const RendererDX12DiagnosticSink* sink, void* user) {
+  AcquireSRWLockExclusive(&g_diagLock);
+  if (!sink) {
+    g_diagSink = {};
+    g_diagUser = nullptr;
+  } else if (sink->version != 1 || sink->size < sizeof(RendererDX12DiagnosticSink)) {
+    ReleaseSRWLockExclusive(&g_diagLock);
+    return false;
+  } else {
+    g_diagSink = *sink;
+    g_diagUser = user;
+  }
+  ReleaseSRWLockExclusive(&g_diagLock);
+  return true;
+}
+
+void DiagStageDX12(const char* name, unsigned code, unsigned long long value) {
+  AcquireSRWLockShared(&g_diagLock);
+  const auto fn = g_diagSink.stage;
+  void* user = g_diagUser;
+  ReleaseSRWLockShared(&g_diagLock);
+  if (fn) fn(name, code, value, user);
+}
+
+void DiagInitFailedDX12(const char* stage, long hr) {
+  AcquireSRWLockShared(&g_diagLock);
+  const auto fn = g_diagSink.initFailed;
+  void* user = g_diagUser;
+  ReleaseSRWLockShared(&g_diagLock);
+  if (fn) fn(stage, hr, user);
+}
+
+void DiagDeviceReadyDX12(ID3D12Device* device, IDXGIFactory4* factory, IDXGISwapChain3* swapChain,
+                         const RendererDX12DeviceInfo& info) {
+  AcquireSRWLockShared(&g_diagLock);
+  const auto fn = g_diagSink.deviceReady;
+  void* user = g_diagUser;
+  ReleaseSRWLockShared(&g_diagLock);
+  if (fn) fn(device, factory, swapChain, &info, user);
+}
+
+void DiagDeviceLostDX12(ID3D12Device* device, const char* where, long hr) {
+  AcquireSRWLockShared(&g_diagLock);
+  const auto fn = g_diagSink.deviceLost;
+  void* user = g_diagUser;
+  ReleaseSRWLockShared(&g_diagLock);
+  if (fn) fn(device, where, hr, user);
+}
+
+void DiagDeviceClosingDX12(ID3D12Device* device) {
+  AcquireSRWLockShared(&g_diagLock);
+  const auto fn = g_diagSink.deviceClosing;
+  void* user = g_diagUser;
+  ReleaseSRWLockShared(&g_diagLock);
+  if (fn) fn(device, user);
 }
 
 bool RendererDX12_AddPublishCallback(RendererDX12PublishCallback callback, void* user) {
