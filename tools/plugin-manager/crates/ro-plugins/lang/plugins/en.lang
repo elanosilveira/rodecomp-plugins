@@ -637,6 +637,23 @@ DisableEffects.RestoreSongs.description=Shows the old ground effects under Bard 
 DisableEffects.Hallucination.label=No hallucination screen
 DisableEffects.Hallucination.description=Hallucination no longer makes your screen wave and turn upside down. Damage numbers still show scrambled values.
 
+# DX12Diagnostics
+DX12Diagnostics.description=Creates detailed reports and optional crash dumps in DX12Diagnostics\\ when DirectX 12 fails to start, loses the GPU, or crashes. Turn on only while troubleshooting.
+DX12Diagnostics.EnableDred.label=Record GPU breadcrumbs (DRED)
+DX12Diagnostics.EnableDred.description=On by default while this plugin is enabled. Records the last GPU commands and page faults before a hang or driver reset. Slows rendering while turned on.
+DX12Diagnostics.DebugLayer.label=Enable Direct3D 12 debug layer
+DX12Diagnostics.DebugLayer.description=Validates DirectX 12 calls and saves warnings and errors into the report. Requires Windows Graphics Tools to be installed and significantly slows rendering.
+DX12Diagnostics.WriteMiniDump.label=Save crash minidump (.dmp)
+DX12Diagnostics.WriteMiniDump.description=On by default while this plugin is enabled. Writes a small .dmp crash dump next to the text report when the game crashes.
+DX12Diagnostics.DisablePsoCache.label=Disable pipeline cache
+DX12Diagnostics.DisablePsoCache.description=Skips loading and saving cached pipelines to test whether a stale or driver-incompatible cache causes the crash.
+DX12Diagnostics.DisableFastDrawing.label=Disable fast sprite drawing
+DX12Diagnostics.DisableFastDrawing.description=Turns off instanced bindless sprite drawing to test whether shader model 5.1 features trigger a driver crash.
+DX12Diagnostics.DisableDirectSwapChain.label=Disable direct swap chain rendering
+DX12Diagnostics.DisableDirectSwapChain.description=Always renders through an offscreen scene texture instead of drawing directly into the swap chain.
+DX12Diagnostics.DisableTableReuse.label=Disable descriptor table reuse
+DX12Diagnostics.DisableTableReuse.description=Stops reusing descriptor tables inside each frame.
+
 # EnhancedWater
 EnhancedWater.description=Adds waves, reflections, depth, shore foam, wakes, floating boats and swaying sea plants to water. On by default.
 EnhancedWater.Water.label=Water

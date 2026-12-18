@@ -637,6 +637,23 @@ DisableEffects.RestoreSongs.description=Mostra os antigos efeitos no chão das h
 DisableEffects.Hallucination.label=Sem ecrã de alucinação
 DisableEffects.Hallucination.description=A alucinação deixa de fazer o ecrã ondular e virar ao contrário. Os números de dano continuam a mostrar valores baralhados.
 
+# DX12Diagnostics
+DX12Diagnostics.description=Cria relatórios detalhados e despejos de falha opcionais em DX12Diagnostics\\ quando o DirectX 12 não inicia, perde a GPU ou falha. Ativa apenas durante a resolução de problemas.
+DX12Diagnostics.EnableDred.label=Registar rastros da GPU (DRED)
+DX12Diagnostics.EnableDred.description=Ativo por predefinição enquanto este plugin estiver ativo. Regista os últimos comandos da GPU e falhas de página antes de um bloqueio ou reinício do controlador. Torna a renderização mais lenta.
+DX12Diagnostics.DebugLayer.label=Ativar camada de depuração do Direct3D 12
+DX12Diagnostics.DebugLayer.description=Valida as chamadas do DirectX 12 e guarda avisos e erros no relatório. Requer as Ferramentas Gráficas do Windows instaladas e abranda significativamente a renderização.
+DX12Diagnostics.WriteMiniDump.label=Guardar despejo de falha (.dmp)
+DX12Diagnostics.WriteMiniDump.description=Ativo por predefinição enquanto este plugin estiver ativo. Grava um pequeno ficheiro .dmp junto ao relatório de texto quando o jogo falha.
+DX12Diagnostics.DisablePsoCache.label=Desativar cache de pipelines
+DX12Diagnostics.DisablePsoCache.description=Ignora carregar e guardar pipelines em cache para testar se uma cache antiga ou incompatível com o controlador causa a falha.
+DX12Diagnostics.DisableFastDrawing.label=Desativar desenho rápido de sprites
+DX12Diagnostics.DisableFastDrawing.description=Desativa o desenho instanciado de sprites bindless para testar se funcionalidades do shader model 5.1 provocam uma falha do controlador.
+DX12Diagnostics.DisableDirectSwapChain.label=Desativar renderização direta no swap chain
+DX12Diagnostics.DisableDirectSwapChain.description=Renderiza sempre através de uma textura intermédia em vez de desenhar diretamente no swap chain.
+DX12Diagnostics.DisableTableReuse.label=Desativar reutilização de tabelas de descritores
+DX12Diagnostics.DisableTableReuse.description=Deixa de reutilizar tabelas de descritores em cada fotograma.
+
 # EnhancedWater
 EnhancedWater.description=Adiciona ondas, reflexos, profundidade, espuma na praia, rastos, barcos flutuantes e plantas marinhas que balançam à água. Ativado por predefinição.
 EnhancedWater.Water.label=Água
