@@ -58,8 +58,10 @@ struct RenderLayerBackend {
   void (*bindTargets)(const RenderLayerFrame& frame, reshade::api::resource_view target, reshade::api::resource_view depth) = nullptr;
   // Vulkan: the uniforms are a uniform buffer (SPIR-V has no root constants), written per bind.
   void (*pushUniforms)(const RenderLayerFrame& frame, reshade::api::pipeline_layout layout, const void* data, unsigned bytes) = nullptr;
-  // Vulkan: a kept buffer drawn with its stride (the stride is dynamic state there, not part of the binding).
-  void (*drawBuffer)(const RenderLayerFrame& frame, reshade::api::resource buffer, unsigned stride, unsigned first, unsigned count) = nullptr;
+  // Vulkan: a kept buffer drawn with its stride (the stride is dynamic state there, not part of the binding): `count`
+  // vertices from `first`, `instances` times.
+  void (*drawBuffer)(const RenderLayerFrame& frame, reshade::api::resource buffer, unsigned stride, unsigned first, unsigned count,
+                     unsigned instances) = nullptr;
   // OpenGL (null elsewhere): after each bind_pipeline, the state ReShade's bind sets that effects need otherwise
   // (Direct3D's 0..1 clip depth).
   void (*boundPipeline)(const RenderLayerFrame& frame) = nullptr;

@@ -1,6 +1,6 @@
 name = "RenderLayer"
 category = "Graphics"
-version = "0.8.3"
+version = "0.8.4"
 description = "Base plugin: lets graphics effect plugins work the same way on every renderer. It draws nothing itself. Renderers it does not support show the game without effects."
 libs = ["d3d9.lib", "d3d12.lib", "dxgi.lib", "d3dcompiler.lib", "dxguid.lib", "opengl32.lib", "gdi32.lib", "user32.lib"]
 

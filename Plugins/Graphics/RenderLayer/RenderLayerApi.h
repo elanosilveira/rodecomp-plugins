@@ -226,6 +226,15 @@ RENDERLAYER_API bool RenderLayer_UploadBuffer(const RenderLayerFrame& frame, Ren
 // Draws `vertexCount` of its vertices of `stride` bytes from `firstVertex` with the bound pass.
 RENDERLAYER_API void RenderLayer_DrawBuffer(const RenderLayerFrame& frame, const RenderLayerBuffer* buffer, unsigned stride,
                                             unsigned firstVertex, unsigned vertexCount);
+// (0.8.4) Instanced drawing where RENDERLAYER_INSTANCING is 1 (Direct3D 12, Vulkan, OpenGL; the preprocessor defines
+// it 0 elsewhere, and on Direct3D 9 this draws nothing: draw the expanded vertices with RenderLayer_DrawBuffer).
+// Draws `instances` instances of `verticesPerInstance` vertices with the bound pass, instance i reading element i of
+// the buffer (`stride` bytes each, from the first): the program's inputs read it per instance (input_element
+// instance_step_rate = 1), and the vertex shader tells the vertices of an instance apart by SV_VertexID
+// (0..verticesPerInstance-1 on every device). SV_InstanceID is not available (reshadefx has no GLSL/SPIR-V builtin
+// for it): put what an instance needs in its element.
+RENDERLAYER_API void RenderLayer_DrawInstances(const RenderLayerFrame& frame, const RenderLayerBuffer* buffer, unsigned stride,
+                                               unsigned verticesPerInstance, unsigned instances);
 
 // Copies the picture so far into `destination`: a texture the size and format of the target, created with
 // copy_dest | shader_resource usage and kept in the shader_resource state.

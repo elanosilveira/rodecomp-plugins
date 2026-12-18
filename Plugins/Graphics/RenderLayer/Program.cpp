@@ -214,6 +214,9 @@ std::unique_ptr<reshadefx::codegen> renderlayer::Generate(device_api api, const 
   preprocessor.add_macro_definition("RENDERLAYER_PIXEL_OFFSET", api == device_api::d3d9 ? "0.5" : "0.0");
   // 1 where tex2DgatherR is one hardware gather (shader model 5); Direct3D 9 emulates it with four fetches.
   preprocessor.add_macro_definition("RENDERLAYER_GATHER", api == device_api::d3d12 ? "1" : "0");
+  // 1 where RenderLayer_DrawInstances draws (per-instance inputs and SV_VertexID).
+  preprocessor.add_macro_definition("RENDERLAYER_INSTANCING",
+                                    api == device_api::d3d12 || api == device_api::vulkan || api == device_api::opengl ? "1" : "0");
   const bool preprocessed = preprocessor.append_string(source);
   errors += preprocessor.errors();
   reshadefx::parser parser;
@@ -639,17 +642,31 @@ bool RenderLayer_UploadBuffer(const RenderLayerFrame& frame, RenderLayerBuffer* 
   return frame.backend->upload(frame, *buffer, data, bytes);
 }
 
+namespace {
+  void DrawKept(const RenderLayerFrame& frame, const RenderLayerBuffer* buffer, unsigned stride, unsigned first, unsigned count,
+                unsigned instances) {
+    if (buffer->buffer == 0 || count == 0 || instances == 0) return;
+    if (frame.backend->viewsFailed && *frame.backend->viewsFailed) return;
+    renderlayer::NoteGpuWork();
+    renderlayer::ForgetVertexBinding();
+    if (frame.backend->drawBuffer) {
+      frame.backend->drawBuffer(frame, buffer->buffer, stride, first, count, instances);
+      return;
+    }
+    const uint64_t offset = 0;
+    frame.list->bind_vertex_buffers(0, 1, &buffer->buffer, &offset, &stride);
+    frame.list->draw(count, instances, first, 0);
+  }
+}
+
 void RenderLayer_DrawBuffer(const RenderLayerFrame& frame, const RenderLayerBuffer* buffer, unsigned stride, unsigned firstVertex,
                             unsigned vertexCount) {
-  if (buffer->buffer == 0 || vertexCount == 0) return;
-  if (frame.backend->viewsFailed && *frame.backend->viewsFailed) return;
-  renderlayer::NoteGpuWork();
-  renderlayer::ForgetVertexBinding();
-  if (frame.backend->drawBuffer) {
-    frame.backend->drawBuffer(frame, buffer->buffer, stride, firstVertex, vertexCount);
-    return;
-  }
-  const uint64_t offset = 0;
-  frame.list->bind_vertex_buffers(0, 1, &buffer->buffer, &offset, &stride);
-  frame.list->draw(vertexCount, 1, firstVertex, 0);
+  DrawKept(frame, buffer, stride, firstVertex, vertexCount, 1);
+}
+
+void RenderLayer_DrawInstances(const RenderLayerFrame& frame, const RenderLayerBuffer* buffer, unsigned stride,
+                               unsigned verticesPerInstance, unsigned instances) {
+  // Direct3D 9 has neither SV_VertexID nor instancing through reshade::api's draw.
+  if (frame.device->get_api() == device_api::d3d9) return;
+  DrawKept(frame, buffer, stride, 0, verticesPerInstance, instances);
 }

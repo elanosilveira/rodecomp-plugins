@@ -1,10 +1,10 @@
 name = "Grass"
 category = "Graphics"
-version = "3.0.4"
+version = "3.0.5"
 description = "Grass blades grow out of the green ground of fields and towns, swaying and trodden down where characters walk. Needs a renderer that supports graphics effects. On by default when enabled."
 
 [dependencies]
-RenderLayer = "^0.8.0"
+RenderLayer = "^0.8.4"
 Foliage = "^1.0.0"
 
 [vendor]
@@ -33,7 +33,7 @@ default = true
 [settings.Thin]
 type = "bool"
 label = "Faster grass"
-description = "Fewer blades in the distance, or with Screen grass, looks for blades on every second row of the screen only: about half the cost, slightly less steady."
+description = "Draws half as many tufts at every distance. With Screen grass, checks every other row of pixels instead."
 default = false
 
 [settings.Mode]

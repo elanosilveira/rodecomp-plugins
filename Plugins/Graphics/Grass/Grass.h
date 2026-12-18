@@ -2,7 +2,7 @@
 // and before the characters:
 //   - World (GrassWorld.cpp): real blades standing on the map's ground, generated once per chunk of ground cells from
 //     the map's own data and kept on the GPU while the camera stays near; each frame draws only the chunks in view,
-//     thinned with distance, swayed by the wind in the vertex shader.
+//     swayed by the wind in the vertex shader.
 //   - Screen (GrassEffect.cpp): the original screen passes, for when the world blades cannot be drawn.
 // Grass.cpp gathers what they need on the game's thread each frame and publishes it.
 #ifndef RAGEXE_PLUGIN_GRASS_GRASS_H
@@ -11,6 +11,7 @@
 #include "RenderLayerApi.h"
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -30,6 +31,7 @@ namespace grass {
     Mode mode;
     int distance;  // World: ground cells around the camera's target the tufts reach
     bool shown = true;  // GameControl: hide the grass for this session
+    bool profile = false;  // GRASS_PROFILE=1: game-thread time and chunk cache counters
   };
   extern Settings g_settings;
   // Drop the world blades kept so far: they are rebuilt with the current amount and flowers. Game thread.
@@ -37,12 +39,6 @@ namespace grass {
 
   // Set by the render side when the world blades cannot be drawn on this device: Screen from then on.
   extern std::atomic<bool> g_worldFailed;
-  // The render side's target pixels per game pixel, for the game side's distance thinning.
-  extern std::atomic<float> g_targetScale;
-
-  // World: the share of tufts kept `distance` from the camera's target along the ground: all up to `full`, then
-  // falling with the square of the distance only in the outer field.
-  float KeptAt(float distance, float full);
 
   // The steps' hold on the blades in a grid over the ground around them (128 x 128, RGBA bytes: the push along x and z
   // halved and the share of the height left, each as 128 + a signed byte -127..127).
@@ -63,36 +59,33 @@ namespace grass {
     unsigned revision = 0;
   };
 
-  // One vertex of a world tuft: three crossed cards, each a picture of many thin blades (GrassWorld.cpp), six corners
-  // a card. Every vertex of a tuft has its root on the ground and its look; the vertex shader places the corner and
-  // reads the ground's colour under the root from the picture, as the screen passes do.
-  // look = corner << 24 | flower << 16 | tall << 8 | key (b8g8r8a8: .a, .r, .g and .b in the shader): corner 0-17;
+  // A world tuft: three crossed cards, each a picture of many thin blades (GrassWorld.cpp), six corners a card,
+  // kTuftVertices corners drawn per tuft. A chunk keeps one BladeVertex per tuft (its root on the ground and its look);
+  // the render side expands it to the corners, the vertex shader places each corner and reads the ground's colour
+  // under the root from the picture, as the screen passes do.
+  // look = flower << 16 | tall << 8 | key (the high byte zero; the corner 0-17 comes from the expansion);
   // flower 255 on a tuft with flowers; tall its height, 255 being kTallest units; key its thinning key (0-1 as 0-255). The rest (thinning, colour, lean) the shader
   // derives from the root's spot with hashes.
   constexpr float kTuftStep = 0.8f;    // a tuft or none every kTuftStep units each way
   constexpr float kTallest = 5.2f;     // world units
   constexpr std::uint32_t kTuftVertices = 18;
-  constexpr float kTuftFull = 80.0f;    // full density to half the maximum field radius
-  constexpr float kTuftReach = 160.0f;  // none past it (chunks kept no farther)
   struct BladeVertex {
     float x, y, z;
     std::uint32_t look;
   };
 
-  // The blades of kChunkCells x kChunkCells ground cells, sorted by their distance key (the original's thinning hash:
-  // a blade is kept while its key is under the share kept at its distance), so the kept blades come first.
+  // Thin draws a stable prefix of each chunk, independent of camera distance.
   constexpr int kChunkCells = 8;
   struct GrassChunk {
-    std::uint64_t serial = 0;           // unique for the plugin's life
+    std::uint64_t serial = 0;           // unique per built chunk for the plugin's life (kept by the cache's reuse)
     float box[6] = {};                  // lowest x, y, z; highest x, y, z (blades included)
-    std::vector<float> keys;            // per blade, ascending
-    std::vector<std::uint32_t> ends;    // per blade, the vertices up to and including its own
-    std::vector<BladeVertex> vertices;  // kTuftVertices per tuft, in keys' order
+    std::vector<float> keys;            // per tuft, ascending
+    std::vector<BladeVertex> vertices;  // one per tuft, in keys' order
   };
 
   struct ChunkDraw {
     std::uint32_t chunk;     // index in GrassFrame::resident
-    std::uint32_t vertices;  // the first vertices drawn
+    std::uint32_t vertices;  // the first expanded vertices drawn: tufts * kTuftVertices
   };
 
   // One frame's inputs, as the render callbacks read them.
@@ -125,15 +118,25 @@ namespace grass {
     bool inView = true;  // Screen: some green ground may be in view
   };
 
-  // GrassMap.cpp, on the game's thread: which chunks of the current map's ground are green (from its own textures)
-  // and their blades.
-  void GrassMapUse(const GroundGeometry* ground, float waterTop);  // null: forget the map
+  // GrassMap.cpp, on the game's thread: which chunks of the current map's ground are green (from its own textures);
+  // their blades are built off the game's thread from a snapshot of the map and cached.
+  void GrassMapUse(const GroundGeometry* ground, float waterTop);  // null: forget the map (queued and in-flight dropped)
   int GrassMapAcross();
   int GrassMapDown();
   // The chunk's box (its ground, the blades' room above it); false: no green ground in it.
   bool GrassMapChunk(int column, int row, float box[6]);
-  // `flowers`: the share of blades that can be flowers.
-  std::shared_ptr<const GrassChunk> GrassMapBuild(int column, int row, std::uint64_t serial, float flowers);
+  // Non-blocking. True: `out` is the chunk (null: no blades). False: queued or being built; asking again updates its
+  // priority (lower sooner). `flowers`: the share of blades that can be flowers; `amount`: 0..100 percent.
+  bool GrassMapFetch(int column, int row, float flowers, int amount, float priority, std::shared_ptr<const GrassChunk>& out);
+  // Around one frame's fetches: a queued (not started) request not asked for again in between is dropped.
+  void GrassMapPrefetchBegin();
+  void GrassMapPrefetchEnd();
+  struct GrassCacheStats {
+    std::uint64_t hits, misses, diskHits, built, dropped;
+    std::size_t memoryBytes, queued, inFlight;
+  };
+  GrassCacheStats GrassMapStats();
+  void GrassMapShutdown();  // joins the workers; game thread
 
   bool InstallGrass(const RoHostApi* host);
 

@@ -1,8 +1,8 @@
 // Grass: blades growing out of the green ground of fields and towns, swaying, trodden down where characters and
 // monsters step, with flowers in patches. DirectX 9 and 12, through RenderLayer; DirectX 7 has none.
-// Hooks nothing: RenderLayer's publish callback gathers each frame's inputs on the game's thread (Grass.cpp), its
+// Hooks game mode end and manager shutdown for cleanup. RenderLayer publishes on the game's thread (Grass.cpp); its
 // opaque stage callback draws, after the map's ground and models and before the characters.
-// Settings: Grass (on/off), GrassAmount (0-100), Flowers, Thin (World: half the far blades; Screen: roots on
+// Settings: Grass (on/off), GrassAmount (0-100), Flowers, Thin (World: half the blades; Screen: roots on
 // every second row), Mode (World: blades kept on the GPU per chunk of ground, GrassMap.cpp and GrassWorld.cpp;
 // Screen: the original four screen passes, GrassEffect.cpp, also drawn when World cannot run on the device) and
 // Distance (World: ground cells around the camera that keep blades). The blades are always trodden down by steps.
@@ -15,11 +15,15 @@
 // rescaling is needed. Without upscaling here, target pixels per game pixel is 1 and there is no jitter.
 // Not ported: an upscaler's mask (no upscaler here) and a renderer-specific thinning (Thin is the player's choice);
 // the "weak card" 16-pixel cap (the longest blade is capped at 28 pixels on every card).
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include "RoPlugin.h"
 
 #include "Grass.h"
 #include "../../System/GameControl/GameControlApi.h"
 
+#include <windows.h>
 #include <algorithm>
 #include <cstring>
 #include <cwchar>
@@ -90,6 +94,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     host->Log("%s: amount 0, nothing to do", kName);
     return true;
   }
+  wchar_t profile[2];
+  g_settings.profile = GetEnvironmentVariableW(L"GRASS_PROFILE", profile, 2) == 1 && profile[0] == L'1';
   g_settings.flowers = host->SettingBool(kName, "Flowers");
   g_settings.thin = host->SettingBool(kName, "Thin");
   const char* mode = host->SettingString(kName, "Mode");

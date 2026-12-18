@@ -537,11 +537,11 @@ namespace renderlayer {
       return true;
     }
 
-    void DrawBuffer(const RenderLayerFrame& frame, resource buffer, unsigned stride, unsigned first, unsigned count) {
+    void DrawBuffer(const RenderLayerFrame& frame, resource buffer, unsigned stride, unsigned first, unsigned count, unsigned instances) {
       if (!Reopen(frame)) return;
       BindVertices(buffer, 0, stride);
       g_boundVertices = {};
-      frame.list->draw(count, 1, first, 0);
+      frame.list->draw(count, instances, first, 0);
     }
 
     void PushUniforms(const RenderLayerFrame& frame, pipeline_layout layout, const void* data, unsigned bytes) {

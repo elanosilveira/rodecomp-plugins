@@ -11,7 +11,7 @@
 ?DrawLightmappedPrimitive@CRendererDX9@@UAEXPAULightmappedPrimitive@@@Z 536c682d78f7142f
 ?DrawPrimitive@CRendererDX9@@UAEXPAURenderCommand@@@Z 58dcbd93ff03efc4
 ?DrawQueues@CRendererDX9@@QAEXXZ a07c3cbc3e77614b
-# source 5b191c65d7f7405e
+# source 75ee78271ca4dc93
 @ ??$?0$$V@?$_Compressed_pair@U?$default_delete@Vcodegen@reshadefx@@@std@@PAVcodegen@reshadefx@@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 6c36e2d8d3aa11d5
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@I@std@@V?$_Vector_val@U?$_Simple_types@I@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -1420,7 +1420,7 @@
 @ ?DrawsIn@renderlayer@@YA_NI@Z 3bf63403cc7255e6
 @ ?FlushDrawsDX9@renderlayer@@YAXXZ ec76c32f191be945
 @ ?ForgetVertexBinding@renderlayer@@YAXXZ 1be3ccbeab342d47
-@ ?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z 68b27f87ec463240
+@ ?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z 185e2b39de7bec63
 @ ?Get@?$ComPtr@UID3D12DescriptorHeap@@@WRL@Microsoft@@QBEPAUID3D12DescriptorHeap@@XZ afd9af5832996bc9
 @ ?HasDrawCallbacks@renderlayer@@YA_NXZ b858aa81f0530f9b
 @ ?HasStageCallbacks@renderlayer@@YA_NXZ 0af731eb201503cb
@@ -1460,7 +1460,8 @@
 @ ?RenderLayer_DestroyProgram@@YAXPAURenderLayerProgram@@@Z 8de861b5a7de0a39
 @ ?RenderLayer_DestroyTarget@@YAXPAUdevice@api@reshade@@PAURenderLayerTarget@@@Z 543dcd948c140356
 @ ?RenderLayer_Draw@@YA_NABURenderLayerFrame@@PBXII@Z b16f7fb28ab5ac70
-@ ?RenderLayer_DrawBuffer@@YAXABURenderLayerFrame@@PBURenderLayerBuffer@@III@Z 3b8a6856538ef9e8
+@ ?RenderLayer_DrawBuffer@@YAXABURenderLayerFrame@@PBURenderLayerBuffer@@III@Z b40151bb8aca8865
+@ ?RenderLayer_DrawInstances@@YAXABURenderLayerFrame@@PBURenderLayerBuffer@@III@Z 2b4bb2362ef3be58
 @ ?RenderLayer_DrawingIndex@@YAIXZ 08b3a5b30d1f67d4
 @ ?RenderLayer_GameTexture@@YA?AUresource_view@api@reshade@@ABURenderLayerFrame@@PBX@Z 06ec28540d010f1d
 @ ?RenderLayer_MarkGpu@@YAXABURenderLayerFrame@@PBD@Z 8beeb0ed61bec14e
@@ -2904,8 +2905,9 @@
 @ static:?DrawAlphaQueuesDetour@RendererHook@?A@renderlayer@@QAEXXZ aba7d0ae9d03cdf3
 @ static:?DrawAuxiliaryDetour@RendererHook@?A@renderlayer@@QAEXPAULightmappedCommand@@@Z 7f204fe0d4ad6cc2
 @ static:?DrawAuxiliaryQueueDetour@RendererHook@?A@renderlayer@@QAEXXZ 9c0a23b355f393e7
-@ static:?DrawBuffer@?A@renderlayer@@YAXABURenderLayerFrame@@Uresource@api@reshade@@III@Z 29f06b94069f4855
+@ static:?DrawBuffer@?A@renderlayer@@YAXABURenderLayerFrame@@Uresource@api@reshade@@IIII@Z 28f10c267a7587ab
 @ static:?DrawDepthQueueDetour@RendererHook@?A@renderlayer@@QAEX_NAAV?$vector@UDepthPrimitive@@V?$allocator@UDepthPrimitive@@@std@@@std@@@Z d0f3419e87ffa440
+@ static:?DrawKept@?A@@YAXABURenderLayerFrame@@PBURenderLayerBuffer@@IIII@Z f235dfd6d927fd75
 @ static:?DrawLightmappedDetour@RendererHook@?A@renderlayer@@QAEXPAULightmappedPrimitive@@@Z 261bf29fce6176c1
 @ static:?DrawPrimitiveDetour@RendererHook@?A@renderlayer@@QAEXPAURenderCommand@@@Z 9421ede71551f467
 @ static:?DrawQueuesDetour@RendererHook@?A@renderlayer@@QAEXXZ 9fcd745506655df4
@@ -3500,7 +3502,7 @@
 @ static:__ehhandler$?BindViews@List@?A@renderlayer@@QAEXPAUID3D12GraphicsCommandList@@Upipeline_layout@api@reshade@@PBUresource_view@67@I@Z 4be98e809b6ec9c5
 @ static:__ehhandler$?CloseDetour@DeviceOwnerHook@?A@renderlayer@@QAEJXZ a19bab05bfcde186
 @ static:__ehhandler$?Ensure@?A@renderlayer@@YA_NPAUIDirect3DDevice9@@@Z c1370ac3eb1f17dd
-@ static:__ehhandler$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z b7f2021231e10512
+@ static:__ehhandler$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z 01ce823fa7f48722
 @ static:__ehhandler$?InternalAddRef@?$ComPtr@UID3D12DescriptorHeap@@@WRL@Microsoft@@QBEXXZ 181c3af07ec6dfac
 @ static:__ehhandler$?InternalRelease@?$ComPtr@UID3D12DescriptorHeap@@@WRL@Microsoft@@QAEKXZ 181c3af07ec6dfac
 @ static:__ehhandler$?Load@?A@renderlayer@@YAP6AXXZPAXPBD@Z 18795885c4d5be41
@@ -4042,19 +4044,21 @@
 @ static:__unwindfunclet$?Ensure@?A@renderlayer@@YA_NPAUIDirect3DDevice9@@@Z$4 c1370ac3eb1f17dd
 @ static:__unwindfunclet$?Ensure@?A@renderlayer@@YA_NPAUIDirect3DDevice9@@@Z$6 c1370ac3eb1f17dd
 @ static:__unwindfunclet$?Ensure@?A@renderlayer@@YA_NPAUIDirect3DDevice9@@@Z$7 c1370ac3eb1f17dd
-@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$0 b7f2021231e10512
-@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$1 b7f2021231e10512
-@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$10 b7f2021231e10512
-@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$11 b7f2021231e10512
-@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$12 b7f2021231e10512
-@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$2 b7f2021231e10512
-@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$3 b7f2021231e10512
-@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$4 b7f2021231e10512
-@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$5 b7f2021231e10512
-@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$6 b7f2021231e10512
-@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$7 b7f2021231e10512
-@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$8 b7f2021231e10512
-@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$9 b7f2021231e10512
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$0 01ce823fa7f48722
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$1 01ce823fa7f48722
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$10 01ce823fa7f48722
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$11 01ce823fa7f48722
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$12 01ce823fa7f48722
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$13 01ce823fa7f48722
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$14 01ce823fa7f48722
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$2 01ce823fa7f48722
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$3 01ce823fa7f48722
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$4 01ce823fa7f48722
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$5 01ce823fa7f48722
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$6 01ce823fa7f48722
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$7 01ce823fa7f48722
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$8 01ce823fa7f48722
+@ static:__unwindfunclet$?Generate@renderlayer@@YA?AV?$unique_ptr@Vcodegen@reshadefx@@U?$default_delete@Vcodegen@reshadefx@@@std@@@std@@W4device_api@api@reshade@@PBDAAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@3@@Z$9 01ce823fa7f48722
 @ static:__unwindfunclet$?Load@?A@renderlayer@@YAP6AXXZPAXPBD@Z$0 18795885c4d5be41
 @ static:__unwindfunclet$?LoadFile@?A@@YAXXZ$0 e147fdee8f5d4f35
 @ static:__unwindfunclet$?LoadFile@?A@@YAXXZ$1 e147fdee8f5d4f35
