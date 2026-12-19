@@ -37,6 +37,8 @@ namespace gamecontrol {
   };
   extern "C" GAMECONTROL_API bool GameControl_RegisterPanel(const ExtensionPanel* panel);
   extern "C" GAMECONTROL_API bool GameControl_PanelVisible(const ExtensionPanel* panel);
+  // Game thread: show the palette on the provider's page, without activating a second window.
+  extern "C" GAMECONTROL_API bool GameControl_ShowPanel(const ExtensionPanel* panel);
 
   // Optional providers export this getter instead of importing GameControl.
   // Called on first open, after plugin initialisation, regardless of load order.

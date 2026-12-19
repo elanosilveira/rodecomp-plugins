@@ -736,6 +736,23 @@ extern "C" GAMECONTROL_API bool GameControl_PanelVisible(const ExtensionPanel* p
     if(!section.folded && panels[section.owner]==p) return true;
   return false;
 }
+extern "C" GAMECONTROL_API bool GameControl_ShowPanel(const ExtensionPanel* p) {
+  if(!hostApi || !hWnd) return false;
+  DiscoverPanels();
+  for(int i=0;i<int(pages.size());++i) {
+    for(auto& section:pages[i].sections) {
+      if(panels[section.owner]!=p) continue;
+      if(!visible) Toggle(hWnd);
+      if(!palette) return false;
+      folded.erase(pages[i].category);
+      section.folded=false;
+      Activate({{},Action::Page,i,0});
+      SetWindowPos(palette,HWND_TOP,0,0,0,0,SWP_NOACTIVATE|SWP_NOMOVE|SWP_NOSIZE|SWP_SHOWWINDOW);
+      return true;
+    }
+  }
+  return false;
+}
 extern "C" GAMECONTROL_API bool GameControl_RegisterPanel(const ExtensionPanel* p) {
   if(!p || !p->title || !p->description || (p->count && !p->controls)) return false;
   for(auto existing:panels) if(!wcscmp(existing->title,p->title)) return false;

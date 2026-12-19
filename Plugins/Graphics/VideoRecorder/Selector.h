@@ -10,5 +10,6 @@ namespace recorder {
   void SelectArea(HWND game, int width, int height, const Area& area);
   void SyncAreaOverlay(HWND game, int width, int height, const Area& area, bool recording);
   bool Selecting();
+  bool OutlineBounds(RECT& screenArea);
   void CloseAreaOverlay();
 }

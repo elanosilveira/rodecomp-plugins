@@ -15,6 +15,7 @@ namespace recorder {
 
     struct Selector {
       HWND game, overlay, keyboard, panel, previousFocus;
+      HWND insertAfter;
       bool editing, recording;
       int width, height;   // viewport pixels
       int cx, cy, dpi;     // game client pixels
@@ -366,9 +367,11 @@ namespace recorder {
     BOOL CALLBACK FindPanel(HWND window, LPARAM) {
       if (GetWindow(window, GW_OWNER) != s.game || !IsWindowVisible(window)) return TRUE;
       wchar_t name[64];
-      if (!GetClassNameW(window, name, int(std::size(name))) || std::wcscmp(name, L"RoGameControlPanel")) return TRUE;
-      s.panel = window;
-      return FALSE;
+      if (!GetClassNameW(window, name, int(std::size(name)))) return TRUE;
+      if (!std::wcscmp(name, L"RoGameControlPanel")) s.panel = window;
+      else if (std::wcscmp(name, L"RoVideoRecorderToolbar")) return TRUE;
+      s.insertAfter = window;
+      return TRUE;
     }
 
     bool OpenOverlay(HWND game, int width, int height, const Area& area, bool editing, bool recording) {
@@ -418,6 +421,10 @@ namespace recorder {
 
   bool Selecting() { return s.overlay && s.editing; }
 
+  bool OutlineBounds(RECT& screenArea) {
+    return s.overlay && !s.editing && IsWindowVisible(s.overlay) && GetWindowRect(s.overlay, &screenArea);
+  }
+
   void CloseAreaOverlay() {
     if (s.overlay) DestroyWindow(s.overlay);
   }
@@ -430,9 +437,9 @@ namespace recorder {
     }
     if (width < 64 || height < 64 || (!area.Full() && !area.Fits(width, height)) ||
         !OpenOverlay(game, width, height, area, false, recording)) return;
-    // Keep the palette above the outline, including when a crop was applied from the palette itself.
+    // Put the outline behind the game's other owned windows, including the recorder toolbar.
     if (!SetLayeredWindowAttributes(s.overlay, RGB(0, 0, 0), 0, LWA_COLORKEY) ||
-        !SetWindowPos(s.overlay, s.panel, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW)) {
+        !SetWindowPos(s.overlay, s.insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW)) {
       g_host->Log("%s: cannot display the recording area (%lu)", kName, GetLastError());
       CloseAreaOverlay();
     }

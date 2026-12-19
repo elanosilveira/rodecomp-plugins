@@ -329,11 +329,20 @@ Each control appears once. Page names do not affect MCP property paths.
 `game_describe` includes the player-facing `page` for each property. Colour grade and weather choices
 blend from the current picture, including when a second preset is selected during a transition.
 
-In Video recorder, the dotted outline is yellow when idle and red while recording. It defaults to the whole game
-window. Choose **Select recording area** and drag to
-draw a rectangle. Move it or resize its edges, then choose **Apply** or **Cancel**. The X on a cropped outline
-returns to full screen. **Open Folder** beside the
-status bar opens the video directory. In Scene Inspector drag the hierarchy scrollbar to browse models,
+Opening **Video recorder** shows a draggable toolbar above the recording area. It stays available when you hide
+GameControl. The sliders reopen the recorder page; **Open Folder** beside the status bar opens the video directory.
+The outline is yellow when idle and red while recording. The game window is the default area. The rectangle next
+to Record clears the previous crop so you can draw a new one. To adjust an existing crop instead, use **Select
+recording area** in GameControl. Choose **Apply** or **Cancel**. The X on the outline restores full screen.
+
+Use the timer arrow to select a delay of 1–5 seconds. Click the timer to switch the delay off or back on. Click
+Record to start or cancel a countdown. During recording, Pause and Resume control both tracks. Click the
+red square and choose **Stop and save** or **Discard clip**. A crossed-out speaker or pointer means
+that source is excluded. The speaker toggles game audio before recording (on by default,
+requires Windows build 20348 or later). It never records the microphone or the desktop mix. The pointer button
+controls whether the game cursor appears in the clip; when off, a Windows pointer stays visible to the player.
+
+In Scene Inspector drag the hierarchy scrollbar to browse models,
 click a texture for a preview, or toggle vertices and triangle edges independently on the selected model.
 
 GameControl 2 replaces `game_panels`, `game_panel_set` and plugin-specific tool registrations. Reconnect MCP
