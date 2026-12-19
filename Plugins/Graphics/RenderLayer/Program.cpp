@@ -6,6 +6,15 @@
 // Direct3D 12: root constants at b0). Direct3D 9 binds texture and sampler together (one push-descriptor range of
 // sampler_with_resource_view, s0 up); elsewhere the samplers are static in the layout (no descriptor per draw) and
 // the textures are a push-descriptor range of shader resource views (t0 up).
+// Vulkan differs: SPIR-V reads the uniforms from a uniform buffer (set 0, binding 0) and samples combined image
+// samplers (set 1), and a layout has at most one push-descriptor set. The samplers are moved into set 0 after the
+// buffer (bindings 1 up, PatchSpirv), and the layout is that one push-descriptor set: the buffer (written per bind
+// from the backend's upload ring, pushUniforms) and the textures with their samplers static. Vertex strides are
+// dynamic state (the backend binds them with each buffer), and so is the stencil reference of passes that use it.
+// OpenGL binds like Direct3D 9: a sampler object per binding with its texture on that unit (sampler_with_resource_view,
+// units 0 up), and the uniforms are push constants (ReShade's uniform buffer at binding 0, which the GLSL's _Globals
+// block reads). Its GLSL is generated with the vertical flip ReShade's runtime uses (NDC y = -1 is the top row, as
+// RendererOpenGL's textures are top-down), and every shader's entry point is main.
 // A pass's pipeline depends on where it is bound (the target's format, a depth buffer and its test): each combination
 // is created at its first use and kept with the program. The pass's stencil states apply whenever a depth buffer is.
 #include "Layer.h"
@@ -64,7 +73,7 @@ namespace {
       case device_api::d3d10:
       case device_api::d3d11:
       case device_api::d3d12: return reshadefx::create_codegen_dxbc(50, false, false, 3);
-      case device_api::opengl: return reshadefx::create_codegen_glsl(false, false, false);
+      case device_api::opengl: return reshadefx::create_codegen_glsl(false, false, false, false, true);
       case device_api::vulkan: return reshadefx::create_codegen_spirv(true, false, false);
       default: return nullptr;
     }
@@ -84,6 +93,33 @@ namespace {
 
   // How a pass is bound: which depth test its pipeline has.
   enum class DepthMode { none, test, write };
+
+  // Vulkan: the combined samplers reshadefx puts in descriptor set 1 move to set 0, after the uniform buffer.
+  void PatchSpirv(std::string& code) {
+    constexpr uint32_t kDecorate = 71, kBinding = 33, kDescriptorSet = 34;
+    const size_t count = code.size() / 4;
+    if (count < 5) return;
+    std::vector<uint32_t> words(count);
+    std::memcpy(words.data(), code.data(), count * 4);
+    std::vector<uint32_t> moved;
+    for (int pass = 0; pass < 2; ++pass) {
+      for (size_t at = 5; at < count;) {
+        const uint32_t length = words[at] >> 16;
+        if (length == 0 || at + length > count) return;
+        if ((words[at] & 0xFFFF) == kDecorate && length >= 4) {
+          const uint32_t target = words[at + 1], decoration = words[at + 2];
+          if (pass == 0 && decoration == kDescriptorSet && words[at + 3] == 1) {
+            words[at + 3] = 0;
+            moved.push_back(target);
+          } else if (pass == 1 && decoration == kBinding && std::find(moved.begin(), moved.end(), target) != moved.end()) {
+            ++words[at + 3];
+          }
+        }
+        at += length;
+      }
+    }
+    std::memcpy(code.data(), words.data(), count * 4);
+  }
 }
 
 struct RenderLayerProgram {
@@ -112,6 +148,7 @@ struct RenderLayerProgram {
   device* device = nullptr;
   device_api api = device_api::d3d9;
   bool d3d9 = false;
+  bool combined = false;  // Direct3D 9 or OpenGL: a sampler object per binding, bound with its texture
   pipeline_layout layout = {};
   std::vector<input_element> inputs;
   std::vector<std::string> semantics;  // what inputs[].semantic points at
@@ -130,9 +167,12 @@ namespace {
       if (v.target == target && v.depth == depth && v.mode == mode) return v.pipe;
     shader_desc vsDesc = {pass.vs.data(), pass.vs.size()};
     shader_desc psDesc = {pass.ps.data(), pass.ps.size()};
-    if (program.api == device_api::vulkan || program.api == device_api::opengl) {
+    if (program.api == device_api::vulkan) {
       vsDesc.entry_point = pass.vsEntry.c_str();
       psDesc.entry_point = pass.psEntry.c_str();
+    } else if (program.api == device_api::opengl) {
+      // reshadefx's GLSL renames every entry point to main.
+      vsDesc.entry_point = psDesc.entry_point = "main";
     }
     rasterizer_desc rasterizer = {};
     rasterizer.cull_mode = cull_mode::none;
@@ -141,7 +181,11 @@ namespace {
     depthState.depth_write_mask = mode == DepthMode::write;
     depthState.depth_func = mode == DepthMode::none ? compare_op::always : compare_op::less_equal;
     if (mode == DepthMode::none) depthState.stencil_enable = false;
+    // Vulkan only (elsewhere these are dynamic anyway): the stride, and the stencil reference Bind sets.
+    dynamic_state dynamics[] = {dynamic_state::input_element_stride, dynamic_state::front_stencil_reference_value};
+    const uint32_t dynamicCount = program.api != device_api::vulkan ? 0u : depthState.stencil_enable ? 2u : 1u;
     const pipeline_subobject subobjects[] = {
+      {pipeline_subobject_type::dynamic_pipeline_states, dynamicCount, dynamics},
       {pipeline_subobject_type::vertex_shader, 1, &vsDesc},
       {pipeline_subobject_type::pixel_shader, 1, &psDesc},
       {pipeline_subobject_type::input_layout, static_cast<uint32_t>(program.inputs.size()), program.inputs.data()},
@@ -170,6 +214,9 @@ std::unique_ptr<reshadefx::codegen> renderlayer::Generate(device_api api, const 
   preprocessor.add_macro_definition("RENDERLAYER_PIXEL_OFFSET", api == device_api::d3d9 ? "0.5" : "0.0");
   // 1 where tex2DgatherR is one hardware gather (shader model 5); Direct3D 9 emulates it with four fetches.
   preprocessor.add_macro_definition("RENDERLAYER_GATHER", api == device_api::d3d12 ? "1" : "0");
+  // 1 where RenderLayer_DrawInstances draws (per-instance inputs and SV_VertexID).
+  preprocessor.add_macro_definition("RENDERLAYER_INSTANCING",
+                                    api == device_api::d3d12 || api == device_api::vulkan || api == device_api::opengl ? "1" : "0");
   const bool preprocessed = preprocessor.append_string(source);
   errors += preprocessor.errors();
   reshadefx::parser parser;
@@ -195,6 +242,7 @@ RenderLayerProgram* RenderLayer_CreateProgram(device* device, format, const char
   program->device = device;
   program->api = api;
   program->d3d9 = api == device_api::d3d9;
+  program->combined = program->d3d9 || api == device_api::opengl;
   program->inputs.assign(inputs, inputs + inputCount);
   program->semantics.reserve(inputCount);
   for (auto& input : program->inputs) {
@@ -224,12 +272,12 @@ RenderLayerProgram* RenderLayer_CreateProgram(device* device, format, const char
     return -1;
   };
 
-  // Bindings and states of every pass, and (outside Direct3D 9) the sampler states they share.
+  // Bindings and states of every pass, and (outside Direct3D 9 and OpenGL) the sampler states they share.
   std::vector<sampler_desc> staticSamplers;
   uint32_t slots = 0;
   for (const auto& source : chosen->passes) {
     RenderLayerProgram::Pass pass;
-    if (program->d3d9) {
+    if (program->combined) {
       for (const auto& binding : source.sampler_bindings) {
         const reshadefx::sampler& info = module.samplers[binding.index];
         sampler created = {};
@@ -267,6 +315,10 @@ RenderLayerProgram* RenderLayer_CreateProgram(device* device, format, const char
       RenderLayer_DestroyProgram(program.release());
       return nullptr;
     }
+    if (api == device_api::vulkan) {
+      PatchSpirv(pass.vs);
+      PatchSpirv(pass.ps);
+    }
     pass.vsEntry = source.vs_entry_point;
     pass.psEntry = source.ps_entry_point;
     pass.srgb = source.srgb_write_enable;
@@ -297,13 +349,34 @@ RenderLayerProgram* RenderLayer_CreateProgram(device* device, format, const char
   constant_range constants = {};
   constants.count = std::max(program->uniformSize / 4, 1u);
   constants.visibility = shader_stage::vertex | shader_stage::pixel;
-  if (program->d3d9) {
+  if (program->combined) {
     descriptor_range textures = {};
     textures.count = std::max(slots, 1u);
     textures.type = descriptor_type::sampler_with_resource_view;
     textures.visibility = shader_stage::vertex | shader_stage::pixel;
     const pipeline_layout_param params[] = {constants, textures};
     if (!device->create_pipeline_layout(2, params, &program->layout)) {
+      errors += "RenderLayer: the pipeline layout could not be created\n";
+      RenderLayer_DestroyProgram(program.release());
+      return nullptr;
+    }
+  } else if (api == device_api::vulkan) {
+    staticSamplers.resize(slots);
+    descriptor_range_with_flags ranges[2] = {};
+    ranges[0].binding = 0;
+    ranges[0].count = 1;
+    ranges[0].type = descriptor_type::constant_buffer;
+    ranges[0].visibility = shader_stage::vertex | shader_stage::pixel;
+    ranges[1].binding = 1;
+    ranges[1].count = slots;
+    ranges[1].type = descriptor_type::sampler_with_resource_view;
+    ranges[1].visibility = shader_stage::vertex | shader_stage::pixel;
+    ranges[1].static_samplers = staticSamplers.data();
+    pipeline_layout_param param;
+    param.type = pipeline_layout_param_type::push_descriptors_with_ranges_and_flags;
+    param.descriptor_table_with_flags.count = slots ? 2u : 1u;
+    param.descriptor_table_with_flags.ranges = ranges;
+    if (!device->create_pipeline_layout(1, &param, &program->layout)) {
       errors += "RenderLayer: the pipeline layout could not be created\n";
       RenderLayer_DestroyProgram(program.release());
       return nullptr;
@@ -363,20 +436,24 @@ namespace {
     const pipeline pipe = Pipeline(*program, pass, targetFormat, depth == 0 ? format::unknown : depthFormat, mode);
     if (pipe == 0) return false;
     command_list* list = frame.list;
-    list->bind_render_targets_and_depth_stencil(1, &target, depth);
+    if (frame.backend->bindTargets) frame.backend->bindTargets(frame, target, depth);
+    else list->bind_render_targets_and_depth_stencil(1, &target, depth);
     list->bind_pipeline(pipeline_stage::all_graphics, pipe);
+    if (frame.backend->boundPipeline) frame.backend->boundPipeline(frame);
     if (pass.stencil.stencil_enable && mode != DepthMode::none && !program->d3d9) {
-      // The reference is dynamic outside Direct3D 9 (whose pipeline sets it).
-      const dynamic_state state = dynamic_state::front_stencil_reference_value;
-      const uint32_t value = pass.stencil.front_stencil_reference_value;
-      list->bind_pipeline_states(1, &state, &value);
+      // The reference is dynamic outside Direct3D 9 (whose pipeline sets it); Vulkan and OpenGL set each face's.
+      const dynamic_state states[] = {dynamic_state::front_stencil_reference_value, dynamic_state::back_stencil_reference_value};
+      const uint32_t values[] = {pass.stencil.front_stencil_reference_value, pass.stencil.back_stencil_reference_value};
+      list->bind_pipeline_states(program->api == device_api::d3d12 ? 1u : 2u, states, values);
     }
     const viewport view = {0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f};
     list->bind_viewports(0, 1, &view);
     const rect scissor = {0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height)};
     list->bind_scissor_rects(0, 1, &scissor);
-    if (program->uniformSize)
-      list->push_constants(shader_stage::vertex | shader_stage::pixel, program->layout, 0, 0, program->uniformSize / 4, uniforms);
+    if (program->uniformSize) {
+      if (frame.backend->pushUniforms) frame.backend->pushUniforms(frame, program->layout, uniforms, program->uniformSize);
+      else list->push_constants(shader_stage::vertex | shader_stage::pixel, program->layout, 0, 0, program->uniformSize / 4, uniforms);
+    }
     if (program->d3d9) {
       // ReShade's shader model 3 code moves SV_Position by half a pixel with this (effect_codegen_hlsl.cpp).
       const float texel[4] = {-1.0f / width, 1.0f / height, 0.0f, 0.0f};
@@ -387,6 +464,8 @@ namespace {
   }
 
   void Readable(const RenderLayerFrame& frame, RenderLayerTarget& target, bool readable) {
+    // Vulkan: what follows (this barrier, or the caller's own commands on the texture) cannot be in a render pass.
+    if (frame.backend->flush) frame.backend->flush(frame);
     if (target.readable == readable) return;
     const resource_usage from = readable ? resource_usage::render_target : resource_usage::shader_resource;
     const resource_usage to = readable ? resource_usage::shader_resource : resource_usage::render_target;
@@ -426,10 +505,18 @@ void RenderLayer_BindPassTo(const RenderLayerProgram* program, const RenderLayer
 void RenderLayer_BindTextures(const RenderLayerProgram* program, const RenderLayerFrame& frame, unsigned pass, const resource_view* textures) {
   const RenderLayerProgram::Pass& p = program->passes[pass];
   if (!p.slots) {
-    if (!program->d3d9) frame.backend->bindViews(program->layout, nullptr, 0);
+    if (!program->combined) frame.backend->bindViews(program->layout, nullptr, 0);
     return;
   }
-  if (program->d3d9) {
+  if (program->api == device_api::opengl) {
+    // Every unit up to p.slots is bound: an unset one samples the backend's null view (an empty unit is incomplete).
+    sampler_with_resource_view views[16] = {};
+    for (uint32_t slot = 0; slot < p.slots; ++slot) views[slot].view = frame.backend->nullTexture;
+    for (const auto& b : p.bindings)
+      views[b.slot] = {program->samplers[b.sampler], textures[b.texture] != 0 ? textures[b.texture] : frame.backend->nullTexture};
+    frame.list->push_descriptors(shader_stage::vertex | shader_stage::pixel, program->layout, 1,
+                                 descriptor_table_update{{}, 0, 0, p.slots, descriptor_type::sampler_with_resource_view, views});
+  } else if (program->d3d9) {
     sampler_with_resource_view views[16] = {};
     for (const auto& b : p.bindings) views[b.slot] = {program->samplers[b.sampler], textures[b.texture]};
     frame.list->push_descriptors(shader_stage::pixel, program->layout, 1,
@@ -523,6 +610,7 @@ void RenderLayer_CopyTargetTo(const RenderLayerFrame& frame, RenderLayerTarget* 
                      source->width == destination->width && source->height == destination->height &&
                      frame.device->get_api() != device_api::d3d9;
   renderlayer::NoteGpuWork();
+  if (frame.backend->flush) frame.backend->flush(frame);
   const resource resources[] = {source->texture, destination->texture, source->depth, destination->depth};
   const resource_usage before[] = {source->readable ? resource_usage::shader_resource : resource_usage::render_target,
                                    destination->readable ? resource_usage::shader_resource : resource_usage::render_target,
@@ -554,13 +642,31 @@ bool RenderLayer_UploadBuffer(const RenderLayerFrame& frame, RenderLayerBuffer* 
   return frame.backend->upload(frame, *buffer, data, bytes);
 }
 
+namespace {
+  void DrawKept(const RenderLayerFrame& frame, const RenderLayerBuffer* buffer, unsigned stride, unsigned first, unsigned count,
+                unsigned instances) {
+    if (buffer->buffer == 0 || count == 0 || instances == 0) return;
+    if (frame.backend->viewsFailed && *frame.backend->viewsFailed) return;
+    renderlayer::NoteGpuWork();
+    renderlayer::ForgetVertexBinding();
+    if (frame.backend->drawBuffer) {
+      frame.backend->drawBuffer(frame, buffer->buffer, stride, first, count, instances);
+      return;
+    }
+    const uint64_t offset = 0;
+    frame.list->bind_vertex_buffers(0, 1, &buffer->buffer, &offset, &stride);
+    frame.list->draw(count, instances, first, 0);
+  }
+}
+
 void RenderLayer_DrawBuffer(const RenderLayerFrame& frame, const RenderLayerBuffer* buffer, unsigned stride, unsigned firstVertex,
                             unsigned vertexCount) {
-  if (buffer->buffer == 0 || vertexCount == 0) return;
-  if (frame.backend->viewsFailed && *frame.backend->viewsFailed) return;
-  renderlayer::NoteGpuWork();
-  const uint64_t offset = 0;
-  frame.list->bind_vertex_buffers(0, 1, &buffer->buffer, &offset, &stride);
-  renderlayer::ForgetVertexBinding();
-  frame.list->draw(vertexCount, 1, firstVertex, 0);
+  DrawKept(frame, buffer, stride, firstVertex, vertexCount, 1);
+}
+
+void RenderLayer_DrawInstances(const RenderLayerFrame& frame, const RenderLayerBuffer* buffer, unsigned stride,
+                               unsigned verticesPerInstance, unsigned instances) {
+  // Direct3D 9 has neither SV_VertexID nor instancing through reshade::api's draw.
+  if (frame.device->get_api() == device_api::d3d9) return;
+  DrawKept(frame, buffer, stride, 0, verticesPerInstance, instances);
 }

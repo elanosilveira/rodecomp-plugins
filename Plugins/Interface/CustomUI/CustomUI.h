@@ -169,6 +169,21 @@ namespace cui {
   };
   extern Settings g_settings;
 
+  // Engine.cpp: the GameControl panel's switches (Plugin.cpp), on the game's thread.
+  // Off, every hook only calls the game's function: the game draws and drives its own windows. Switching off drops
+  // what the documents were doing (press, drag, focus, hover, deferred actions) and hides them.
+  bool Enabled();
+  void SetEnabled(bool on);
+  // g_settings' theme, scale or opacity changed: the documents and the labels over the world take it from the next
+  // frames.
+  void Restyle();
+  struct Usage {
+    bool started, failed;
+    unsigned replaced, shown;  // documents, and those open now
+  };
+  Usage CurrentUsage();
+  const char* WindowsJson();
+
   // Engine.cpp: called from the hooks (Plugin.cpp), on the game's thread.
   // True when `id` is replaced and its game window is to be hidden from the game's drawing and hit testing.
   bool Replaces(int id);

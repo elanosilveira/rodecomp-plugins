@@ -2,6 +2,7 @@
 #include "RendererCoreApi.h"
 #include "NativeShaders.h"
 #include "FastShaders.h"
+#include "NativeWorld.h"
 #include "../RendererCore/FastDraw.h"
 
 #include <GL/gl.h>
@@ -14,65 +15,38 @@
 
 namespace {
   // The Windows GL import library stops at 1.1. Resolve the 4.5 entry points for this pixel format only.
-  constexpr GLenum framebuffer = 0x8D40, colorAttachment = 0x8CE0, depthAttachment = 0x8D00, complete = 0x8CD5;
-  constexpr GLenum depth32f = 0x8CAC, bgra = 0x80E1, streamDraw = 0x88E0, uniformBuffer = 0x8A11;
-  constexpr GLenum vertexShader = 0x8B31, fragmentShader = 0x8B30, computeShader = 0x91B9;
+  constexpr GLenum framebuffer = 0x8D40, colorAttachment = 0x8CE0, depthStencilAttachment = 0x821A, complete = 0x8CD5;
+  // Effects (RenderLayer) may use the stencil, as on Direct3D: the scene's depth has one, cleared with the depth.
+  constexpr GLenum depth32fStencil8 = 0x8CAD, bgra = 0x80E1, streamDraw = 0x88E0, uniformBuffer = 0x8A11;
+  constexpr GLenum vertexShader = 0x8B31, fragmentShader = 0x8B30;
   constexpr GLenum compileStatus = 0x8B81, linkStatus = 0x8B82;
   constexpr GLenum clampEdge = 0x812F, clampBorder = 0x812D, constantColor = 0x8001, inverseConstantColor = 0x8002;
-  constexpr GLenum storageBuffer = 0x90D2, indirectBuffer = 0x8F3F, parameterBuffer = 0x80EE, numExtensions = 0x821D;
+  constexpr GLenum storageBuffer = 0x90D2, numExtensions = 0x821D;
   constexpr GLenum maxTextureUnits = 0x8872, uniformAlignment = 0x8A34, storageAlignment = 0x90DF;
   constexpr GLenum lowerLeft = 0x8CA1, upperLeft = 0x8CA2, negativeOneToOne = 0x935E;
   constexpr GLenum syncGpuComplete = 0x9117, alreadySignaled = 0x911A, conditionSatisfied = 0x911C, waitFailed = 0x911D;
-  constexpr GLbitfield syncFlush = 0x1, commandBarrier = 0x0040, storageBarrier = 0x2000;
+  constexpr GLbitfield syncFlush = 0x1;
   constexpr GLbitfield mapWrite = 0x0002, mapPersistent = 0x0040, mapCoherent = 0x0080, dynamicStorage = 0x0100;
+  constexpr GLenum pixelPackBuffer = 0x88EB, pixelUnpackBuffer = 0x88EC;
+  constexpr GLenum framebufferSrgb = 0x8DB9, alphaToCoverage = 0x809E, depthClamp = 0x864F, rasterizerDiscard = 0x8C89;
+  constexpr GLenum primitiveRestart = 0x8F9D, primitiveRestartFixed = 0x8D69, sampleMask = 0x8E51, programPointSize = 0x8642;
   using GLsync = struct GLsyncObject*;
 
-  // Bounded resident world geometry, in WorldVertex units (64 MiB), and the most draws one indirect batch holds.
-  constexpr UINT kCacheVertices = (64u << 20) / sizeof(WorldVertex);
-  constexpr UINT kMaxBatch = 4096;
   constexpr UINT kMaxSpriteUnits = 16;
-  // Per-frame indirect command arena (commands) and compaction count slots (batches).
-  constexpr UINT kArenaCommands = 1u << 16;
-  constexpr UINT kCountSlots = 4096;
-  // Streaming ring for constants, vertices, indices and per-draw records. One allocation stays under a quarter of it.
+  // Streaming ring for constants, vertices, indices and sprite records. One allocation stays under a quarter of it.
   constexpr std::size_t kRingBytes = 32u << 20;
   constexpr std::size_t kRingLimit = kRingBytes / 4;
   constexpr UINT kSpriteChunk = UINT(kRingLimit / 2 / 144);
   // Frames that keep the scene texture after a readback: screenshots and back buffer locks come in runs.
   constexpr UINT kSceneHold = 32;
-  static_assert(sizeof(WorldVertex) == 36 && sizeof(SpriteQuad::Vertex) == 32);
+  static_assert(sizeof(SpriteQuad::Vertex) == 32);
 
-  struct IndirectCommand { GLuint count, instances, first, baseInstance; };
-  struct DrawRecord { float clip[4][4]; float fog[4], low[4], high[4]; };
   struct SpriteRecord { SpriteQuad::Vertex corners[4]; std::uint64_t selector; std::uint64_t pad; }; // std430 Sprite
-  static_assert(sizeof(IndirectCommand) == 16 && sizeof(DrawRecord) == 112 && sizeof(SpriteRecord) == 144);
+  static_assert(sizeof(SpriteRecord) == 144);
 
   UINT SamplerIndex(UINT address) {
     UINT mode = address & 255;
     return (mode == D3DTADDRESS_CLAMP ? 1 : mode == D3DTADDRESS_BORDER ? 2 : 0) + ((address & 256) ? 3 : 0);
-  }
-
-  // Fallback when the optional compute program did not link.
-  bool Outside(const WorldDraw& draw) {
-    unsigned all = 63;
-    for (int corner = 0; corner < 8 && all; ++corner) {
-      const float p[3] = {(corner & 1) ? draw.mesh.maximum[0] : draw.mesh.minimum[0],
-                          (corner & 2) ? draw.mesh.maximum[1] : draw.mesh.minimum[1],
-                          (corner & 4) ? draw.mesh.maximum[2] : draw.mesh.minimum[2]};
-      float c[4];
-      for (int row = 0; row < 4; ++row)
-        c[row] = draw.clip[row][0] * p[0] + draw.clip[row][1] * p[1] + draw.clip[row][2] * p[2] + draw.clip[row][3];
-      const float w = c[3] * 1.01f;
-      unsigned code = 0;
-      if (c[0] < -w) code |= 1;
-      if (c[0] > w) code |= 2;
-      if (c[1] < -w) code |= 4;
-      if (c[1] > w) code |= 8;
-      if (c[2] < 0) code |= 16;
-      if (c[2] > w) code |= 32;
-      all &= code;
-    }
-    return all != 0;
   }
 
   template<class T>
@@ -104,7 +78,9 @@ namespace {
     return (value + align - 1) / align * align;
   }
 
-  struct OpenGLDevice final : NativeDevice, FastDraw {
+  // World callbacks (NativeWorld.h): RenderLayer draws effects with this device's context, which stays current on the
+  // thread drawing the queues, into the scene texture and its depth texture (sceneFbo).
+  struct OpenGLDevice final : NativeDevice, FastDraw, NativeWorldDevice {
     struct Current : QueueContext {
       bool valid;
       Current(HDC window, HGLRC context) : valid(Bind(*this, window, context)) {}
@@ -151,7 +127,7 @@ namespace {
     std::size_t uniformAlign = 256, storageAlign = 256;
 
     // Bound state, so unchanged bindings are not issued again.
-    GLuint boundFbo = ~0u, attachedTarget = 0, currentProgram = ~0u, currentVao = ~0u, boundIndirect = ~0u;
+    GLuint boundFbo = ~0u, attachedTarget = 0, currentProgram = ~0u, currentVao = ~0u;
     UINT viewportWidth = 0, viewportHeight = 0;
     GLenum clipOrigin = lowerLeft;
     GLuint boundTextures[2 + kMaxSpriteUnits] = {}, boundSamplers[2 + kMaxSpriteUnits] = {};
@@ -173,32 +149,10 @@ namespace {
     bool fenceOwner = false; // this device set g_deviceActive
     bool staleInBack = false; // the last frame was a skipped present: its pixels are still in the back buffer
 
-    // FastDraw state. Pending world draws share one pipeline state and become one multi-draw-indirect call; every
-    // other device entry point submits them first so ordering matches the legacy path.
-    struct Range { UINT first, count; };
-    struct Mesh { UINT first, count; std::uint64_t lastUse; };
-    struct Batch {
-      std::uint32_t key = 0;
-      DrawConstants constants = {};
-      GpuResource *first = nullptr, *second = nullptr;
-      bool lightmapped = false;
-      GLuint source = 0;
-      std::vector<IndirectCommand> commands;
-      std::vector<DrawRecord> draws;
-    } pending;
-    // The commands of the n-th batch of the last frame and where they sit in the arena. Static scenery repeats the
-    // same batches frame after frame; only changed lists are uploaded.
-    struct CommandSlot { UINT base = ~0u; std::vector<IndirectCommand> commands; };
-    std::vector<CommandSlot> commandSlots;
-    UINT batchIndex = 0, arenaHead = 0;
-    bool worldReady = false, spritesReady = false, bindless = false, compaction = false;
-    GLuint worldProgram = 0, spriteProgram = 0, worldVao = 0, spriteVao = 0, visibilityProgram = 0;
-    GLuint worldSource = ~0u;
-    int worldLightmapped = -1;
-    GLuint cache = 0, stream = 0, identity = 0, arena = 0, visible = 0, counts = 0;
+    // FastDraw sprite state.
+    bool spritesReady = false, bindless = false;
+    GLuint spriteProgram = 0, spriteVao = 0;
     GLint spriteUnits = 0;
-    std::unordered_map<std::uint64_t, Mesh> meshes;
-    std::vector<Range> freeRanges;
     std::unordered_map<GLuint, std::array<std::uint64_t, 6>> handles; // resident bindless handle per sampler
     // Texture array fallback: which texture each sprite unit holds across calls, and when it was last used.
     GLuint spriteNames[kMaxSpriteUnits] = {};
@@ -206,7 +160,6 @@ namespace {
     struct SpriteBind { UINT group, slot; GLuint name; };
     std::vector<UINT> groups;
     std::vector<SpriteBind> spriteBinds;
-    std::uint64_t frame = 1;
     ULONGLONG fpsStart = 0;
     unsigned completedFrames = 0;
 
@@ -265,12 +218,7 @@ namespace {
     X(void, glBlendColor, (GLfloat, GLfloat, GLfloat, GLfloat))
 #define FAST_FUNCTIONS(X) \
     X(const GLubyte*, glGetStringi, (GLenum, GLuint)) \
-    X(void, glMultiDrawArraysIndirect, (GLenum, const void*, GLsizei, GLsizei)) \
-    X(void, glDispatchCompute, (GLuint, GLuint, GLuint)) \
-    X(void, glMemoryBarrier, (GLbitfield)) \
     X(void, glDrawArraysInstanced, (GLenum, GLint, GLsizei, GLsizei)) \
-    X(void, glVertexArrayBindingDivisor, (GLuint, GLuint, GLuint)) \
-    X(void, glVertexArrayAttribIFormat, (GLuint, GLuint, GLint, GLenum, GLuint)) \
     X(void, glUniform1ui, (GLint, GLuint))
 #define BINDLESS_FUNCTIONS(X) \
     X(std::uint64_t, glGetTextureSamplerHandleARB, (GLuint, GLuint)) \
@@ -281,8 +229,7 @@ namespace {
     FAST_FUNCTIONS(DECLARE_GL)
     BINDLESS_FUNCTIONS(DECLARE_GL)
 #undef DECLARE_GL
-    // GL 4.6 or ARB_indirect_parameters; KHR/ARB_parallel_shader_compile.
-    void (APIENTRY* glMultiDrawArraysIndirectCount)(GLenum, const void*, std::ptrdiff_t, GLsizei, GLsizei) = nullptr;
+    // KHR/ARB_parallel_shader_compile.
     void (APIENTRY* glMaxShaderCompilerThreads)(GLuint) = nullptr;
 
     bool Load() {
@@ -430,12 +377,6 @@ namespace {
       glBindFramebuffer(framebuffer, fbo);
     }
 
-    void BindIndirect(GLuint buffer) {
-      if (boundIndirect == buffer) return;
-      boundIndirect = buffer;
-      glBindBuffer(indirectBuffer, buffer);
-    }
-
     void BindTexture(UINT unit, GLuint name, GLuint sampler) {
       if (boundTextures[unit] != name) {
         boundTextures[unit] = name;
@@ -520,7 +461,7 @@ namespace {
       return build.program;
     }
 
-    // Builds the native program and, with fast draw, every fast program concurrently.
+    // Builds the native program and, with fast draw, the sprite programs concurrently.
     void Programs(bool fastFunctions) {
       if (Optional(glMaxShaderCompilerThreads, "glMaxShaderCompilerThreadsKHR") ||
           Optional(glMaxShaderCompilerThreads, "glMaxShaderCompilerThreadsARB"))
@@ -529,7 +470,7 @@ namespace {
       const char* nativeVertex[] = {version, NativeVertexShader};
       const char* nativeFragment[] = {version, NativeFragmentShader};
       Build native = Start("native", Compile(vertexShader, nativeVertex, 2), Compile(fragmentShader, nativeFragment, 2));
-      Build world, visibility, spriteBindless, spriteArray;
+      Build spriteBindless, spriteArray;
       bool hasBindless = false;
       std::string bindlessHeader, arrayHeader;
       if (fastFunctions) {
@@ -537,10 +478,6 @@ namespace {
 #define LOAD_BINDLESS(result, name, args) hasBindless = Optional(name, #name) && hasBindless;
         BINDLESS_FUNCTIONS(LOAD_BINDLESS)
 #undef LOAD_BINDLESS
-        const char* worldVertex[] = {version, FastDrawConstants, WorldVertexShader};
-        world = Start("world", Compile(vertexShader, worldVertex, 3), Compile(fragmentShader, nativeFragment, 2));
-        const char* visibilitySource = VisibilityShader;
-        visibility = Start("visibility", Compile(computeShader, &visibilitySource, 1));
         GLint units = 0;
         glGetIntegerv(maxTextureUnits, &units);
         spriteUnits = std::min<GLint>(units - 2, kMaxSpriteUnits);
@@ -558,9 +495,6 @@ namespace {
         }
       }
       nativeProgram = Finish(native);
-      worldProgram = Finish(world);
-      if (worldProgram) visibilityProgram = Finish(visibility);
-      else Discard(visibility);
       spriteProgram = Finish(spriteBindless);
       bindless = spriteProgram != 0;
       if (bindless) Discard(spriteArray);
@@ -569,52 +503,12 @@ namespace {
 
     // ---- Fast draw setup ----
 
-    // Fast paths are optional: a failure leaves fast unset and the legacy path renders everything.
+    // The sprite path is optional: a failure leaves fast unset and the legacy path renders everything.
     void SetupFast() {
-      if (worldProgram) {
-        glCreateBuffers(1, &cache);
-        glNamedBufferStorage(cache, std::ptrdiff_t(kCacheVertices) * sizeof(WorldVertex), nullptr, dynamicStorage);
-        glCreateBuffers(1, &stream);
-        glCreateBuffers(1, &identity);
-        std::vector<GLuint> instance(kMaxBatch);
-        for (GLuint i = 0; i < kMaxBatch; ++i) instance[i] = i;
-        glNamedBufferStorage(identity, kMaxBatch * sizeof(GLuint), instance.data(), 0);
-        glCreateBuffers(1, &arena);
-        glNamedBufferStorage(arena, kArenaCommands * sizeof(IndirectCommand), nullptr, dynamicStorage);
-        glCreateVertexArrays(1, &worldVao);
-        for (GLuint i = 0; i < 6; ++i) glEnableVertexArrayAttrib(worldVao, i);
-        for (GLuint i = 0; i < 5; ++i) glVertexArrayAttribBinding(worldVao, i, 0);
-        glVertexArrayAttribFormat(worldVao, 0, 3, GL_FLOAT, GL_FALSE, 0);
-        glVertexArrayAttribFormat(worldVao, 1, 4, GL_UNSIGNED_BYTE, GL_TRUE, 12);
-        glVertexArrayAttribFormat(worldVao, 2, 4, GL_UNSIGNED_BYTE, GL_TRUE, 16);
-        glVertexArrayAttribFormat(worldVao, 3, 2, GL_FLOAT, GL_FALSE, 20);
-        glVertexArrayAttribFormat(worldVao, 4, 2, GL_FLOAT, GL_FALSE, 20);
-        glVertexArrayAttribBinding(worldVao, 5, 1);
-        glVertexArrayAttribIFormat(worldVao, 5, 1, GL_UNSIGNED_INT, 0);
-        glVertexArrayBindingDivisor(worldVao, 1, 1);
-        glVertexArrayVertexBuffer(worldVao, 1, identity, 0, sizeof(GLuint));
-        if (visibilityProgram) {
-          glCreateBuffers(1, &visible);
-          glNamedBufferStorage(visible, kArenaCommands * sizeof(IndirectCommand), nullptr, 0);
-          glBindBufferBase(storageBuffer, 3, arena);
-          glBindBufferBase(storageBuffer, 4, visible);
-          compaction = (Optional(glMultiDrawArraysIndirectCount, "glMultiDrawArraysIndirectCount") ||
-                        Optional(glMultiDrawArraysIndirectCount, "glMultiDrawArraysIndirectCountARB"));
-          if (compaction) {
-            glCreateBuffers(1, &counts);
-            glNamedBufferStorage(counts, kCountSlots * sizeof(GLuint), nullptr, 0);
-            glBindBufferBase(storageBuffer, 5, counts);
-            glBindBuffer(parameterBuffer, counts);
-          }
-        }
-        freeRanges.push_back({0, kCacheVertices});
-      }
       if (spriteProgram) glCreateVertexArrays(1, &spriteVao);
-      worldReady = worldProgram && glGetError() == GL_NO_ERROR;
-      spritesReady = spriteProgram != 0 && (worldReady || !worldProgram);
-      if (worldReady || spritesReady) fast = this;
-      g_host->Log("%s: OpenGL fast draw world %s (culling %s), sprites %s", kName, worldReady ? "on" : "off",
-                  !visibilityProgram ? "cpu" : compaction ? "gpu compacted" : "gpu", !spritesReady ? "off" : bindless ? "bindless" : "texture array");
+      spritesReady = spriteProgram != 0 && glGetError() == GL_NO_ERROR;
+      if (spritesReady) fast = this;
+      g_host->Log("%s: OpenGL fast draw sprites %s", kName, !spritesReady ? "off" : bindless ? "bindless" : "texture array");
     }
 
     // Validates each program with the scene's formats and the two common pipeline states, so drivers finish
@@ -646,13 +540,6 @@ namespace {
           BindVao(vao);
           BindVertices(ring.buffer, sizeof(SpriteRecord));
           glDrawArrays(GL_TRIANGLES, GLint(offset / sizeof(SpriteRecord)), 3);
-          if (worldProgram) {
-            UseProgram(worldProgram);
-            BindVao(worldVao);
-            BindWorld(ring.buffer, false);
-            glBindBufferRange(storageBuffer, 1, ring.buffer, offset, bytes);
-            glDrawArraysInstanced(GL_TRIANGLES, GLint(offset / sizeof(WorldVertex)), 3, 1);
-          }
           if (spriteProgram) {
             UseProgram(spriteProgram);
             BindVao(spriteVao);
@@ -661,12 +548,6 @@ namespace {
             glDrawArraysInstanced(GL_TRIANGLES, 0, 3, 1);
           }
         }
-      }
-      if (visibilityProgram) {
-        UseProgram(visibilityProgram);
-        glUniform1ui(1, 0);
-        glUniform1ui(3, 0);
-        glDispatchCompute(1, 1, 1);
       }
       glFinish();
       mode = Frame::Undecided;
@@ -819,13 +700,12 @@ namespace {
     HRESULT Resize(UINT w, UINT h) override {
       Current current(dc, context);
       if (!current.valid) return E_FAIL;
-      Submit();
       GLuint color = Texture(w, h, GL_RGBA8);
-      GLuint z = Texture(w, h, depth32f);
+      GLuint z = Texture(w, h, depth32fStencil8);
       GLuint fbo = 0;
       glCreateFramebuffers(1, &fbo);
       glNamedFramebufferTexture(fbo, colorAttachment, color, 0);
-      glNamedFramebufferTexture(fbo, depthAttachment, z, 0);
+      glNamedFramebufferTexture(fbo, depthStencilAttachment, z, 0);
       if (glGetError() != GL_NO_ERROR || glCheckNamedFramebufferStatus(fbo, framebuffer) != complete) {
         glDeleteFramebuffers(1, &fbo);
         glDeleteTextures(1, &color);
@@ -880,7 +760,8 @@ namespace {
 
     void Decide(Use use) {
       if (mode != Frame::Undecided) return;
-      if (use == Use::Clear && directCapable && !sceneHold && ClientMatches()) {
+      // World callbacks draw into the scene and its depth: none in the window while a layer subscribes.
+      if (use == Use::Clear && directCapable && !sceneHold && !RendererCore_NativeSubscribed() && ClientMatches()) {
         mode = Frame::Direct;
         return;
       }
@@ -925,7 +806,6 @@ namespace {
       Current current(dc, context);
       RECT client;
       if (!current.valid || !GetClientRect(window, &client)) return E_FAIL;
-      Submit();
       if (swapInterval && interval != int(!uncapped)) {
         interval = !uncapped;
         if (!swapInterval(interval)) g_host->Log("%s: OpenGL swap interval %d unavailable", kName, interval);
@@ -959,8 +839,6 @@ namespace {
       if (skip) glFlush();
       mode = Frame::Undecided;
       if (sceneHold) --sceneHold;
-      ++frame;
-      batchIndex = arenaHead = 0;
       Poll();
       const auto tick = GetTickCount64();
       if (!fpsStart || tick - fpsStart >= 1000) {
@@ -974,7 +852,6 @@ namespace {
     bool Flush() override {
       Current current(dc, context);
       if (!current.valid) return false;
-      Submit();
       glFinish();
       return glGetError() == GL_NO_ERROR;
     }
@@ -995,7 +872,6 @@ namespace {
       Current current(dc, context);
       GLuint name = Name(texture);
       if (current.valid) {
-        Submit();
         if (attachedTarget == name) {
           glNamedFramebufferTexture(targetFbo, colorAttachment, 0, 0);
           attachedTarget = 0;
@@ -1019,7 +895,6 @@ namespace {
     void UploadTexture(GpuResource& texture, const std::uint32_t* pixels, UINT pitch, UINT x, UINT y, UINT w, UINT h) override {
       Current current(dc, context);
       if (!current.valid) return;
-      Submit();
       glPixelStorei(GL_UNPACK_ROW_LENGTH, pitch);
       glTextureSubImage2D(Name(texture), 0, x, y, w, h, bgra, GL_UNSIGNED_BYTE, pixels);
       glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
@@ -1029,7 +904,6 @@ namespace {
       if (!dst.native || !src.native) return;
       Current current(dc, context);
       if (!current.valid) return;
-      Submit();
       glCopyImageSubData(Name(src), GL_TEXTURE_2D, 0, 0, 0, 0, Name(dst), GL_TEXTURE_2D, 0, 0, 0, 0,
                          std::min(src.width, dst.width), std::min(src.height, dst.height), 1);
     }
@@ -1037,7 +911,6 @@ namespace {
     std::vector<std::uint32_t> ReadScene() override {
       Current current(dc, context);
       if (!current.valid) return {};
-      Submit();
       // A direct frame copies what it drew so far and goes on in the window; the next frames keep the scene.
       Decide(Use::Build);
       if (mode == Frame::Direct) CopyWindowToScene();
@@ -1051,7 +924,6 @@ namespace {
     void WriteScene(const std::uint32_t* pixels) override {
       Current current(dc, context);
       if (!current.valid) return;
-      Submit();
       Decide(Use::Overwrite);
       glTextureSubImage2D(scene, 0, 0, 0, width, height, bgra, GL_UNSIGNED_BYTE, pixels);
       // Color only: the window's depth stays this frame's.
@@ -1061,7 +933,6 @@ namespace {
     void Blit(GpuResource& source, const RECT& from, const RECT& to) override {
       Current current(dc, context);
       if (!current.valid) return;
-      Submit();
       Decide(Use::Build);
       glNamedFramebufferTexture(readFbo, colorAttachment, Name(source), 0);
       if (mode == Frame::Direct)
@@ -1076,7 +947,6 @@ namespace {
     void Clear(GpuResource* target, bool color, bool clearDepth, DWORD argb) override {
       Current current(dc, context);
       if (!current.valid) return;
-      Submit();
       if (!target) Decide(color && clearDepth ? Use::Clear : Use::Build);
       Target(target);
       GLbitfield mask = 0;
@@ -1087,7 +957,7 @@ namespace {
       if (clearDepth && !target) {
         glDepthMask(GL_TRUE);
         lastKey = ~0u;
-        mask |= GL_DEPTH_BUFFER_BIT;
+        mask |= GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT;
       }
       glClear(mask);
     }
@@ -1124,196 +994,102 @@ namespace {
       }
     }
 
+    // ---- World callbacks ----
+
+    // Callbacks read the scene and depth textures, which a direct frame does not draw into (the window's depth cannot
+    // be copied into the scene's format). Decide keeps frames in the scene while a layer subscribes; a frame that went
+    // direct before the subscription goes without callbacks.
+    bool BeginWorldCallback(NativeWorldContext& context) override {
+      if (wglGetCurrentContext() != this->context) return false;
+      CheckErrors("before a world callback");
+      Decide(Use::Build);
+      if (mode == Frame::Direct) return false;
+      Target(nullptr);
+      // The callback must not change this device's vertex array.
+      BindVao(0);
+      context.api = NativeWorldApi_OpenGL;
+      context.frameIndex = 0;  // GL orders the callback's resource use itself
+      context.frameCount = 1;
+      context.instance = std::uint64_t(reinterpret_cast<std::uintptr_t>(dc));
+      context.device = std::uint64_t(reinterpret_cast<std::uintptr_t>(this->context));
+      context.list = sceneFbo;
+      context.scene = context.sceneView = scene;
+      context.sceneFormat = GL_RGBA8;
+      context.depth = context.depthView = depth;
+      context.depthFormat = depth32fStencil8;
+      return true;
+    }
+
+    // The callback may have changed any state: what this device relies on is set again and its caches forgotten.
+    void EndWorldCallback() override {
+      boundFbo = currentProgram = currentVao = ~0u;
+      viewportWidth = viewportHeight = 0;
+      clipOrigin = 0;
+      lastKey = ~0u;
+      constantsEpoch = ~0ull;
+      boundTextures[0] = boundTextures[1] = boundSamplers[0] = boundSamplers[1] = ~0u;
+      // Sprite units keep the textures SpriteSlot planned across calls: bind them again.
+      for (UINT unit = 2; unit < 2 + UINT(std::max<GLint>(spriteUnits, 0)); ++unit) {
+        glBindTextureUnit(unit, boundTextures[unit]);
+        glBindSampler(unit, boundSamplers[unit]);
+      }
+      glBindBuffer(pixelUnpackBuffer, 0);
+      glBindBuffer(pixelPackBuffer, 0);
+      for (GLenum store : {GLenum(GL_UNPACK_ROW_LENGTH), GLenum(GL_UNPACK_SKIP_ROWS), GLenum(GL_UNPACK_SKIP_PIXELS),
+                           GLenum(GL_PACK_ROW_LENGTH), GLenum(GL_PACK_SKIP_ROWS), GLenum(GL_PACK_SKIP_PIXELS)})
+        glPixelStorei(store, 0);
+      glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+      glPixelStorei(GL_PACK_ALIGNMENT, 4);
+      for (GLenum capability : {GLenum(GL_SCISSOR_TEST), GLenum(GL_STENCIL_TEST), GLenum(GL_POLYGON_OFFSET_FILL),
+                                GLenum(GL_COLOR_LOGIC_OP), GLenum(GL_DITHER), framebufferSrgb, alphaToCoverage, depthClamp,
+                                rasterizerDiscard, primitiveRestart, primitiveRestartFixed, sampleMask, programPointSize})
+        glDisable(capability);
+      glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+      glStencilMask(0xFFFFFFFFu);
+      glStencilFunc(GL_ALWAYS, 0, 0xFFFFFFFFu);
+      glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+      glClearStencil(0);
+      glFrontFace(GL_CCW);
+      glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+      glDepthRange(0, 1);
+      glClearDepth(1);
+      glLineWidth(1);
+      glPointSize(1);
+      glBlendColor(1, 1, 1, 1);
+      // Draw buffers are framebuffer state: the scene's and the window's, then the window stays bound until Target.
+      glBindFramebuffer(framebuffer, sceneFbo);
+      glDrawBuffer(colorAttachment);
+      glBindFramebuffer(framebuffer, 0);
+      glDrawBuffer(GL_BACK);
+      glNamedFramebufferReadBuffer(0, GL_BACK);
+      boundFbo = 0;
+      CheckErrors("in a world callback");
+    }
+
+    // Reports errors raised since the last check under `where`, so this device's own checks (CreateTexture, Flush,
+    // ReadScene) see only errors of their own calls. The first is logged; worldErrors counts them all.
+    unsigned worldErrors = 0;
+    void CheckErrors(const char* where) {
+      for (int i = 0; i < 16; ++i) {
+        const GLenum error = glGetError();
+        if (error == GL_NO_ERROR) return;
+        if (!worldErrors++) g_host->Log("%s: OpenGL error 0x%04X %s", kName, error, where);
+      }
+    }
+
+    bool CallbackTexture(GpuResource* texture, std::uint64_t& image, std::uint64_t& view) override {
+      if (wglGetCurrentContext() != context) return false;
+      image = view = texture && texture->native ? Name(*texture) : white;
+      return true;
+    }
+
+    NativeWorldApi WorldApi() const override { return NativeWorldApi_OpenGL; }
+
     void BindVertices(GLuint buffer, UINT stride) {
       if (vaoBuffer == buffer && vaoStride == stride) return;
       vaoBuffer = buffer;
       vaoStride = stride;
       glVertexArrayVertexBuffer(vao, 0, buffer, 0, stride);
-    }
-
-    void BindWorld(GLuint source, bool lightmapped) {
-      if (worldSource != source) {
-        worldSource = source;
-        glVertexArrayVertexBuffer(worldVao, 0, source, 0, sizeof(WorldVertex));
-      }
-      if (worldLightmapped != int(lightmapped)) {
-        worldLightmapped = lightmapped;
-        glVertexArrayAttribFormat(worldVao, 4, 2, GL_FLOAT, GL_FALSE, lightmapped ? 28 : 20);
-      }
-    }
-
-    // ---- FastDraw: world ----
-
-    bool WorldReady() const override { return worldReady; }
-
-    bool Allocate(UINT count, UINT& first) {
-      for (std::size_t i = 0; i < freeRanges.size(); ++i) {
-        Range& range = freeRanges[i];
-        if (range.count < count) continue;
-        first = range.first;
-        range.first += count;
-        range.count -= count;
-        if (!range.count) freeRanges.erase(freeRanges.begin() + i);
-        return true;
-      }
-      return false;
-    }
-
-    void Free(UINT first, UINT count) {
-      auto next = std::lower_bound(freeRanges.begin(), freeRanges.end(), first,
-                                   [](const Range& range, UINT value) { return range.first < value; });
-      next = freeRanges.insert(next, {first, count});
-      if (next + 1 != freeRanges.end() && next->first + next->count == (next + 1)->first) {
-        next->count += (next + 1)->count;
-        freeRanges.erase(next + 1);
-      }
-      if (next != freeRanges.begin() && (next - 1)->first + (next - 1)->count == next->first) {
-        (next - 1)->count += next->count;
-        freeRanges.erase(next);
-      }
-    }
-
-    // Finds or uploads the mesh. Under pressure the pending batch is submitted (nothing pending may reference
-    // recycled ranges) and least recently used meshes are evicted; false means the mesh is streamed instead.
-    const Mesh* Resident(const WorldMesh& mesh) {
-      auto found = meshes.find(mesh.id);
-      if (found != meshes.end()) {
-        found->second.lastUse = frame;
-        return &found->second;
-      }
-      if (mesh.count > kCacheVertices) return nullptr;
-      UINT first = 0;
-      if (!Allocate(mesh.count, first)) {
-        Submit();
-        do {
-          if (meshes.empty()) return nullptr;
-          auto oldest = meshes.begin();
-          for (auto it = meshes.begin(); it != meshes.end(); ++it)
-            if (it->second.lastUse < oldest->second.lastUse) oldest = it;
-          Free(oldest->second.first, oldest->second.count);
-          meshes.erase(oldest);
-        } while (!Allocate(mesh.count, first));
-      }
-      glNamedBufferSubData(cache, std::ptrdiff_t(first) * sizeof(WorldVertex), std::ptrdiff_t(mesh.count) * sizeof(WorldVertex),
-                           mesh.vertices);
-      return &meshes.emplace(mesh.id, Mesh{first, mesh.count, frame}).first->second;
-    }
-
-    void World(const WorldDraw& draw, std::uint32_t key, const DrawConstants& constants, GpuResource* first,
-               GpuResource* second) override {
-      if (!draw.mesh.count || (!visibilityProgram && Outside(draw))) return;
-      Current current(dc, context);
-      if (!current.valid) return;
-      const Mesh* mesh = Resident(draw.mesh);
-      GLuint source = cache;
-      UINT start = 0;
-      if (mesh) {
-        start = mesh->first;
-      } else {
-        Submit();
-        glNamedBufferData(stream, std::ptrdiff_t(draw.mesh.count) * sizeof(WorldVertex), draw.mesh.vertices, streamDraw);
-        source = stream;
-      }
-      Batch& batch = pending;
-      if (!batch.commands.empty() &&
-          (batch.key != key || batch.first != first || batch.second != second || batch.lightmapped != draw.lightmapped ||
-           batch.source != source || std::memcmp(&batch.constants, &constants, sizeof(constants)) != 0))
-        Submit();
-      if (batch.commands.empty()) {
-        batch.key = key;
-        batch.constants = constants;
-        batch.first = first;
-        batch.second = second;
-        batch.lightmapped = draw.lightmapped;
-        batch.source = source;
-      }
-      const GLuint index = GLuint(batch.commands.size());
-      batch.commands.push_back({draw.mesh.count, 1, start, index});
-      DrawRecord& record = batch.draws.emplace_back();
-      std::memcpy(record.clip, draw.clip, sizeof(record.clip));
-      record.fog[0] = draw.fogStart;
-      record.fog[1] = draw.fogEnd;
-      record.fog[2] = record.fog[3] = 0;
-      std::memcpy(record.low, draw.mesh.minimum, sizeof(draw.mesh.minimum));
-      record.low[3] = 0;
-      std::memcpy(record.high, draw.mesh.maximum, sizeof(draw.mesh.maximum));
-      record.high[3] = 0;
-      if (source == stream || batch.commands.size() == kMaxBatch) Submit();
-    }
-
-    // Places this batch's commands in the frame's arena. An unchanged batch at the same place uploads nothing.
-    UINT Arena(const std::vector<IndirectCommand>& commands) {
-      const UINT count = UINT(commands.size());
-      if (arenaHead + count > kArenaCommands) {
-        // The frame overran the arena: earlier slots' places are rewritten from here on.
-        arenaHead = 0;
-        for (CommandSlot& slot : commandSlots) slot.base = ~0u;
-      }
-      const UINT base = arenaHead;
-      arenaHead += count;
-      if (batchIndex >= commandSlots.size()) commandSlots.resize(batchIndex + 1);
-      CommandSlot& slot = commandSlots[batchIndex];
-      if (slot.base == base && slot.commands.size() == count &&
-          std::memcmp(slot.commands.data(), commands.data(), count * sizeof(IndirectCommand)) == 0)
-        return base;
-      glNamedBufferSubData(arena, std::ptrdiff_t(base) * sizeof(IndirectCommand), std::ptrdiff_t(count) * sizeof(IndirectCommand),
-                           commands.data());
-      // Other slots whose place overlaps no longer hold their commands there.
-      for (CommandSlot& other : commandSlots)
-        if (&other != &slot && other.base != ~0u && other.base < base + count && base < other.base + other.commands.size())
-          other.base = ~0u;
-      slot.base = base;
-      slot.commands.assign(commands.begin(), commands.end());
-      return base;
-    }
-
-    // Records the pending world batch as one indirect multi-draw. With the compute program, large batches are
-    // culled on the GPU; compaction then draws only the visible commands, in submission order.
-    void Submit() {
-      Batch& batch = pending;
-      if (batch.commands.empty()) return;
-      Target(nullptr);
-      State(batch.key);
-      Sample(0, batch.first, batch.constants.address[0]);
-      Sample(1, batch.second, batch.constants.address[1]);
-      const UINT count = UINT(batch.commands.size());
-      const std::size_t recordBytes = count * sizeof(DrawRecord);
-      const std::size_t records = Stream(batch.draws.data(), recordBytes, storageAlign);
-      glBindBufferRange(storageBuffer, 1, ring.buffer, records, recordBytes);
-      Constants(batch.constants);
-      const UINT base = Arena(batch.commands);
-      const bool cull = visibilityProgram && count >= 32;
-      const bool compact = cull && compaction && batchIndex < kCountSlots;
-      if (cull) {
-        UseProgram(visibilityProgram);
-        glUniform1ui(0, base);
-        glUniform1ui(1, count);
-        glUniform1ui(2, batchIndex);
-        glUniform1ui(3, compact);
-        glDispatchCompute(1, 1, 1);
-        glMemoryBarrier(commandBarrier | storageBarrier);
-      }
-      UseProgram(worldProgram);
-      BindVao(worldVao);
-      BindWorld(batch.source, batch.lightmapped);
-      BindIndirect(cull ? visible : arena);
-      const void* commands = reinterpret_cast<const void*>(std::uintptr_t(base) * sizeof(IndirectCommand));
-      if (compact)
-        glMultiDrawArraysIndirectCount(GL_TRIANGLES, commands, std::ptrdiff_t(batchIndex) * sizeof(GLuint), GLsizei(count), 0);
-      else
-        glMultiDrawArraysIndirect(GL_TRIANGLES, commands, GLsizei(count), 0);
-      ++batchIndex;
-      batch.commands.clear();
-      batch.draws.clear();
-    }
-
-    void ReleaseWorld(std::uint64_t id) override {
-      auto found = meshes.find(id);
-      if (found == meshes.end()) return;
-      Current current(dc, context);
-      if (current.valid) Submit();
-      Free(found->second.first, found->second.count);
-      meshes.erase(found);
     }
 
     // ---- FastDraw: sprites ----
@@ -1356,7 +1132,6 @@ namespace {
       if (!spritesReady || !count || (key & keyLightmapped) || constants.stage[1][0] > 1) return false;
       Current current(dc, context);
       if (!current.valid) return false;
-      Submit();
       Target(nullptr);
       State(key);
       UseProgram(spriteProgram);
@@ -1412,7 +1187,6 @@ namespace {
               GpuResource* texture0, GpuResource* texture1) override {
       Current current(dc, context);
       if (!current.valid) return;
-      Submit();
       Target(target);
       State(key);
       Sample(0, texture0, constants.address[0]);

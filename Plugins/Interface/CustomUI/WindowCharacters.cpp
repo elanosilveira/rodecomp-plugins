@@ -13,6 +13,8 @@
 #include "UI/Lists/UIComboBoxDefWnd.h"
 #include "UI/Lists/UIListBox.h"
 #include "UI/Lists/UIScrollBar.h"
+#include "Contents/Jobs/JobId.h"
+#include "UI/Login/FuncDrawWNDChar.h"
 #include "UI/Login/UIMakeCharWnd.h"
 #include "UI/Login/UINewMakeCharWnd.h"
 #include "UI/Login/UISelCharForUServerWnd.h"
@@ -354,11 +356,9 @@ namespace {
         rml += button("ro-minor ro-square", "key_round", {}, Command(SELECTCHAR_BUTTON_EDIT_SECOND_PASSWORD), true, "Manage PIN|Set up or remove the account's second password.");
       if (Available(w.m_textButton)) rml += button("ro-minor ro-square", "bell", {}, Command(ID_NOTICE), true, "Notices|Server notices.");
       rml += "</div></div>";
-      // The call to action stands alone at the bottom of the card: a two-tone accent bar with a top highlight line,
-      // white glowing label and an accent halo behind it.
       rml += "<div class='ro-enter-wrap'><div class='ro-enter-glow'/><div class='cui-button ro-enter" +
              std::string(startable ? "'" + c.On("click", Command(ID_OK)) : std::string(" cc-disabled'")) +
-             "><div class='ro-enter-sheen'/><div class='ro-enter-line'/><div class='ro-enter-content'>" + icon(info ? "play" : "user_plus") +
+             "><div class='ro-enter-content'>" + icon(info ? "play" : "user_plus") +
              "<span class='ro-label'>" + (w.m_gameStartPending ? "Entering\xE2\x80\xA6" : info ? "Enter world" : "Create character") +
              "</span></div></div></div>";
       c.Raw(rml + "</div></div>");
@@ -401,6 +401,20 @@ namespace {
   class Creator final : public Studio {
   public:
     using Studio::Studio;
+    // Draw only the sprites into separate regions, not the native creator's painted background.
+    void Update(Rml::DataModelHandle model) override {
+      if (Id() != WID_NEWMAKECHARWND) return Studio::Update(model);
+      auto& w = *static_cast<UINewMakeCharWnd*>(Lookup(Id()));
+      w.m_overlayPrimitives.clear();
+      const auto& ch = w.m_character;
+      auto draw = [&](int x, short job, short head, int palette, int facing) {
+        FuncDrawWNDChar(&w, x, 180, ch.sex, job, job, 0, head, 0, 0, 0, 0, 0, 0, 0, palette, facing, 0, 0).Draw(true);
+      };
+      draw(100, JT_NOVICE, 1, 0, 0);
+      if (g_session.m_makeableDoram) draw(280, JT_DO_SUMMONER, 1, 0, 0);
+      draw(500, ch.job, ch.head, ch.headPalette, w.m_view.action);
+      ControlsWindow::Update(model);
+    }
     UIEditCtrl* NameEdit(UIWindow& w) const {
       if (Id() == WID_NEWMAKECHARWND) return static_cast<UINewMakeCharWnd&>(w).m_nameEdit;
       return static_cast<UIMakeCharWnd&>(w).m_nameEdit;
@@ -422,16 +436,11 @@ namespace {
     }
     void Build(Controls& c, UIWindow& root) override {
       auto* edit = NameEdit(root);
-      c.Row(edit->Length() ? ToUtf8(edit->Text()) : "Character name", g_windowMgr.hoverWindow == edit,
-            [this](UIWindow& w) { g_windowMgr.SetFocus(NameEdit(w)); });
-      const bool modern = Id() == WID_NEWMAKECHARWND;
-      auto& view = modern ? static_cast<UINewMakeCharWnd&>(root).m_view : static_cast<UIMakeCharWnd&>(root).m_view;
-      c.Rich(Avatar(Id(), view.x, view.y, 112, 112));
-      c.BeginRow();
-      c.Button("Turn left", Command(ID_LEFT));
-      c.Button("Turn right", Command(ID_RIGHT));
-      c.EndRow();
-      if (modern) {
+      auto nameField = [&] {
+        c.Row(edit->Length() ? ToUtf8(edit->Text()) : "Character name", g_windowMgr.hoverWindow == edit,
+              [this](UIWindow& w) { g_windowMgr.SetFocus(NameEdit(w)); });
+      };
+      if (Id() == WID_NEWMAKECHARWND) {
         auto& w = static_cast<UINewMakeCharWnd&>(root);
         auto choose = [](int command, int index) {
           return [command, index](UIWindow& window) {
@@ -446,22 +455,51 @@ namespace {
             win.SendMsg(source, UM_COMMAND, command, command == ID_RADIOBTN ? 0x1EF : 0, 0, 0);
           };
         };
+        using std::to_string;
+        c.Raw("<div class='mk-columns'><div class='mk-races'>");
+        for (int i = 0; i < (g_session.m_makeableDoram ? 2 : 1); ++i) {
+          c.Raw("<div class='mk-tile mk-race" + std::string(w.m_race == i ? " chosen'" : "'") + c.On("click", choose(ID_SLOT, i)) + ">" +
+                Avatar(Id(), 100 + 180 * i, 180, 90, 120) + "<div class='mk-description'><div class='mk-title'>" +
+                (i ? "Doram" : "Human") + "</div>" + (i ? "Start as a Summoner. Master the powers of land, sea and life." :
+                "Start as a Novice. Choose your first job as you explore Rune Midgard.") + "</div></div>");
+        }
+        c.Raw("</div><div class='mk-center'>");
         c.BeginRow();
-        c.Tab("Human", !w.m_race, choose(ID_SLOT, 0));
-        if (g_session.m_makeableDoram) c.Tab("Doram", w.m_race == 1, choose(ID_SLOT, 1));
-        c.Tab("Female", w.m_character.sex == 0, choose(MAKECHAR_BUTTON_GENDER, 0));
         c.Tab("Male", w.m_character.sex == 1, choose(MAKECHAR_BUTTON_GENDER, 1));
+        c.Tab("Female", w.m_character.sex == 0, choose(MAKECHAR_BUTTON_GENDER, 0));
         c.EndRow();
-        c.Label("Hair style");
-        c.BeginRow();
-        for (int i = 0; i < (w.m_race ? 6 : 23); ++i) c.Tab(std::to_string(i + 1), w.m_character.head == i + 1, choose(MAKECHAR_BUTTON_HAIR_STYLE, i));
-        c.EndRow();
-        c.Label("Hair color");
-        c.BeginRow();
-        for (int i = 0; i < 9; ++i) c.Tab(std::to_string(i + 1), w.m_character.headPalette == i, choose(ID_RADIOBTN, i));
-        c.EndRow();
+        c.Raw("<div class='mk-preview'><div class='mk-turn'" + c.On("click", Command(ID_LEFT)) +
+              "><img class='ro-icon' src='?icon/sel_chevron_left'/></div>" +
+              CharacterPortrait(Id(), 449, 76, 102, 120, 136, 160) +
+              "<div class='mk-turn'" + c.On("click", Command(ID_RIGHT)) + "><img class='ro-icon' src='?icon/sel_chevron_right'/></div></div>");
+        c.Label("Name");
+        nameField();
+        c.Raw("</div><div class='mk-hair'>");
+        const char* style = w.m_race ? (w.m_character.sex ? "img_hairStyle_doramBoy" : "img_hairStyle_doramGirl") :
+                                      (w.m_character.sex ? "img_hairStyle" : "img_hairStyle_girl");
+        for (bool colors : {false, true}) {
+          c.Label(colors ? "Hair color" : "Hair style");
+          const int count = colors ? 9 : w.m_race ? 6 : 23;
+          for (int i = 0; i < count; ++i) {
+            if (i % 5 == 0) c.Raw("<div class='mk-grid'>");
+            const bool selected = colors ? w.m_character.headPalette == i : w.m_character.head == i + 1;
+            const std::string file = std::string("\xC0\xAF\xC0\xFA\xC0\xCE\xC5\xCD\xC6\xE4\xC0\xCC\xBD\xBA\\make_character_ver2\\") +
+              (colors ? "color" : style) + (i < 9 ? "0" : "") + to_string(i + 1) + (colors ? "_off.bmp" : ".bmp");
+            c.Raw("<div class='mk-tile" + std::string(colors ? " swatch" : "") + (selected ? " chosen'" : "'") +
+                  c.On("click", choose(colors ? ID_RADIOBTN : MAKECHAR_BUTTON_HAIR_STYLE, i)) +
+                  "><img src='" + ResourceSource(file) + "'/></div>");
+            if (i % 5 == 4 || i + 1 == count) c.Raw("</div>");
+          }
+        }
+        c.Raw("</div></div>");
       } else {
         auto& w = static_cast<UIMakeCharWnd&>(root);
+        nameField();
+        c.Rich(Avatar(Id(), w.m_view.x, w.m_view.y, 112, 112));
+        c.BeginRow();
+        c.Button("Turn left", Command(ID_LEFT));
+        c.Button("Turn right", Command(ID_RIGHT));
+        c.EndRow();
         for (bool style : {true, false}) {
           auto change = [style](int message) {
             return [style, message](UIWindow& window) {
@@ -476,10 +514,10 @@ namespace {
           c.EndRow();
         }
       }
-      c.BeginRow();
-      c.Button("Create character", Command(ID_OK));
-      c.Button("Cancel", Command(ID_CANCEL));
-      c.EndRow();
+      c.BeginActions();
+      c.Button("Back", Command(ID_CANCEL));
+      c.Primary("Create character", Command(ID_OK), edit->Length() > 0);
+      c.EndActions();
     }
   };
 
@@ -545,7 +583,7 @@ std::string CharacterPortrait(int id, int left, int top, int width, int height) 
 }
   std::unique_ptr<Window> MakeCharacters() { return std::make_unique<Characters>(); }
   std::unique_ptr<Window> MakeTransferCharacters() { return std::make_unique<Transfer>(); }
-  std::unique_ptr<Window> MakeCreateCharacter() { return std::make_unique<Creator>(WID_NEWMAKECHARWND, "createcharacter", "Create character", 450); }
+  std::unique_ptr<Window> MakeCreateCharacter() { return std::make_unique<Creator>(WID_NEWMAKECHARWND, "createcharacter", "Create character", 790); }
   std::unique_ptr<Window> MakeClassicCreation() { return std::make_unique<Creator>(WID_MAKECHARWND, "classiccreation", "Create character"); }
   std::unique_ptr<Window> MakeSecondCostume() { return std::make_unique<Costume>(); }
   std::string CharactersSheet() {
@@ -628,26 +666,36 @@ std::string CharacterPortrait(int id, int left, int top, int width, int height) 
 .cc-body .cui-button.ro-danger:hover { background-color:#E0625A33; }
 .cc-body .cui-button.ro-danger:hover .ro-icon { image-color:#E0625A; }
 .ro-top .cui-button.ro-minor { margin:0; }
-/* The call to action: accent body, lighter upper half (two-tone instead of a gradient, which the renderer has no
-   shader for), a 1dp highlight line on top and white glowing text (a soft outline halo, the only glow the font
-   engine draws). A wider accent halo (.ro-enter-glow) lights up around it on hover; darker when pressed. */
-.ro-enter-wrap { position:relative; margin:10dp 0 0 8dp; }
-.ro-enter-glow { position:absolute; left:-4dp; right:-4dp; top:-4dp; bottom:-4dp; border-radius:13dp; background-color:#ACCENT22;
-  transition:background-color 0.15s; }
-.cc-body .cui-button.ro-enter { display:block; position:relative; width:auto; height:52dp; line-height:52dp; padding:0; margin:0;
-  overflow:hidden; border-radius:9dp; background-color:#ACCENT; border:1dp #FFFFFF30; text-align:center; transition:transform background-color 0.1s; }
-.ro-enter-sheen { position:absolute; left:0; right:0; top:0; height:50%; background-color:#FFFFFF1C; }
-.ro-enter-line { position:absolute; left:8dp; right:8dp; top:1dp; height:1dp; background-color:#FFFFFF66; }
-.ro-enter-content { position:relative; display:inline-block; }
-.ro-enter .ro-icon { width:20dp; height:20dp; margin-right:10dp; image-color:#FFFFFF; }
-.ro-enter .ro-label { font-size:18dp; font-weight:bold; letter-spacing:2dp; text-transform:uppercase; color:#FFFFFF;
-  font-effect:outline(2dp #FFFFFF38); }
+.mk-columns, .mk-preview, .mk-grid { display:flex; align-items:center; }
+.mk-columns { align-items:flex-start; justify-content:space-between; }
+.mk-center { width:206dp; }
+.mk-center .cc-row { justify-content:center; }
+.mk-preview { height:178dp; margin:10dp 0; border-radius:10dp; background-color:#ACCENT14; }
+.mk-turn { width:36dp; height:42dp; line-height:42dp; text-align:center; cursor:pointer; border-radius:6dp; }
+.mk-turn:hover { background-color:#ACCENT55; }
+.mk-hair { width:230dp; }
+.mk-races { width:282dp; }
+.mk-race { display:flex; align-items:center; height:136dp; margin-bottom:10dp; }
+.mk-description { width:156dp; margin:0 10dp; line-height:19dp; color:#MUTED; }
+.mk-title { display:block; font-size:18dp; font-weight:bold; margin-bottom:8dp; color:#TEXT; }
+.mk-grid { justify-content:flex-start; margin-bottom:4dp; }
+.mk-tile { flex:0 0 auto; border:2dp #ACCENT22; border-radius:6dp; padding:2dp; margin:0 2dp 4dp 0; cursor:pointer; }
+.mk-tile:hover { border-color:#MUTED; }
+.mk-tile.chosen { border-color:#ACCENT; background-color:#ACCENT44; }
+.mk-grid .mk-tile { flex:0 0 42dp; width:42dp; height:42dp; box-sizing:border-box; padding:4dp; margin-right:4dp; }
+.mk-grid .swatch { padding:6dp; }
+.mk-tile img { display:block; width:30dp; height:30dp; pointer-events:none; }
+.mk-tile.swatch img { width:26dp; height:26dp; }
+.ro-enter-wrap { position:relative; margin:12dp 3dp 3dp 11dp; }
+.ro-enter-glow { position:absolute; left:-3dp; right:-3dp; top:-3dp; bottom:-3dp; border-radius:12dp; background-color:#ACCENT22; }
+.cc-body .cui-button.ro-enter { display:block; position:relative; height:46dp; line-height:46dp; padding:0; margin:0;
+  border-radius:9dp; background-color:#245DB6; border:1dp #FFFFFF33; text-align:center; }
+.ro-enter-content { display:inline-block; }
+.ro-enter .ro-icon { width:18dp; height:18dp; margin-right:8dp; image-color:#FFFFFF; }
+.ro-enter .ro-label { font-size:17dp; font-weight:bold; color:#FFFFFF; }
 .ro-enter-wrap:hover .ro-enter-glow { background-color:#ACCENT55; }
-.cc-body .cui-button.ro-enter:hover { background-color:#ACCENTEE; transform:translateY(-1dp); }
-.cc-body .cui-button.ro-enter:hover .ro-enter-sheen { background-color:#FFFFFF2C; }
-.cc-body .cui-button.ro-enter:hover .ro-label { font-effect:outline(3dp #FFFFFF50); }
-.cc-body .cui-button.ro-enter:active { transform:none; }
-.cc-body .cui-button.ro-enter:active .ro-enter-sheen { background-color:#00000030; }
+.cc-body .cui-button.ro-enter:hover { background-color:#286ACD; }
+.cc-body .cui-button.ro-enter:active { background-color:#194786; }
 )RCSS";
   }
 }

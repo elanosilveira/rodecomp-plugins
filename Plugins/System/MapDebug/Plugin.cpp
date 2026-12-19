@@ -1,7 +1,10 @@
 // GameControl dispatches inspection on the game thread. DrawFadeIn adds one
 // projected, depth-independent inspection mesh after the world, only when requested.
+// The Scene Inspector (3D models: hierarchy, inspector, boxes and axes) lives in ModelDebug.cpp and is drawn from
+// the same detour.
+#include "ModelDebug.h"
 #include "RoPlugin.h"
-#include "GameControlApi.h"
+#include "ExtensionApi.h"
 #include "GraphicsCoreApi.h"
 #include "../../Graphics/SmoothTerrain/SmoothTerrainApi.h"
 #include "Client/Mode/CGameMode.h"
@@ -149,40 +152,33 @@ J Cell(CWorld& world,int x,int y,bool detail,const float* sun) {
   }
   return result;
 }
-J Objects(CGameMode& game,const J& args) {
-  const auto* file=reinterpret_cast<const char*>(game.SendMsg(MM_QUERYRSWNAME,0,0,0,0));
-  auto* res=file?static_cast<C3dWorldRes*>(ResourceMgr::Instance().Load(file)):nullptr;
-  if(!res) throw std::runtime_error("Map resource unavailable.");
-  const int offset=Number(args,"offset",0,INT_MAX), limit=Number(args,"limit",32,128);
-  if (!limit) throw std::invalid_argument("limit must be positive.");
-  const auto kind=args.get_value_or<std::string>("kind","models");
-  J page(arr);
-  int count=0;
-  const auto take=[&] { return count++>=offset && page.size()<static_cast<size_t>(limit); };
-  if(kind=="models") {
-    for(const auto* m:res->models) if(take()) page.push_back(J(obj,{{"file",Name(m->model)},{"name",Name(m->name)},
-      {"node",Name(m->node)},{"xyz",Vec(m->position)},{"rotation",Vec(m->rotation)},{"scale",Vec(m->scale)},
-      {"animation",m->animation},{"speed",m->animationSpeed},{"flag",m->flag}}));
-  } else if(kind=="sounds") {
-    for(const auto* s:res->sounds) if(take()) page.push_back(J(obj,{{"file",Name(s->file)},{"name",Name(s->name)},
-      {"xyz",Array(s->position)},{"volume",s->volume},{"range",s->range},{"cycle",s->cycle},{"width",s->width},{"height",s->height}}));
-  } else if(kind=="effects") {
-    for(const auto* e:res->effects) if(take()) page.push_back(J(obj,{{"name",Name(e->name)},{"id",e->id},
-      {"xyz",Vec(e->position)},{"delay",e->delay},{"parameters",Array(e->parameters)}}));
-  } else if(kind=="bounds") {
-    for(const auto* m:game.scene->models) if(m && take()) page.push_back(J(obj,{{"xyz",Vec(m->position)},
-      {"min",Array(m->minimum)},{"max",Array(m->maximum)},{"occluded",bool(m->occluded)},{"enabled",bool(m->enabled)}}));
-  } else throw std::invalid_argument("Expected models, sounds, effects or bounds.");
-  return J(obj,{{"map",Text(file)},{"ground",Text(res->groundName)},{"terrain",Text(res->terrainName)},
-    {"latitude",res->latitude},{"longitude",res->longitude},{"kind",kind},{"offset",offset},{"total",count},{"items",std::move(page)}});
-}
-
 J Query(CGameMode& game,std::string_view name,const J& args) {
   if (!game.scene || !game.scene->ground || !game.scene->terrain) throw std::runtime_error("Map unavailable.");
   auto& world=*game.scene;
   auto& g=*world.ground;
-  if(name=="game_map_objects") return Objects(game,args);
-  if(name=="game_map_overlay") {
+  if(name=="textures") {
+    std::set<const CTexture*> textures;
+    modeldebug::CollectTextures(game,textures);
+    textures.insert(g.waterTexture);
+    for(int i=0;i<g.width*g.height;++i) {
+      const auto& cell=g.cells[i];
+      for(const GroundQuad* face:{cell.top,cell.side1,cell.side2}) if(face) {
+        textures.insert(face->texture);
+        textures.insert(face->lightmapTexture);
+      }
+    }
+    J rows(arr);
+    for(const auto* texture:textures) if(texture) rows.push_back(Image(texture));
+    return rows;
+  }
+  if(name=="bounds") {
+    J rows(arr);
+    for(int i=0;i<int(world.models.size());++i) if(const auto* m=world.models[i])
+      rows.push_back(J(obj,{{"index",i},{"xyz",Vec(m->position)},{"min",Array(m->minimum)},
+        {"max",Array(m->maximum)},{"occluded",bool(m->occluded)},{"enabled",bool(m->enabled)}}));
+    return rows;
+  }
+  if(name=="overlay") {
     const auto layer=args.at("layer").as<std::string>();
     const auto it=std::find(std::begin(layers),std::end(layers),layer);
     if(it==std::end(layers)) throw std::invalid_argument("Unknown map overlay layer.");
@@ -191,15 +187,41 @@ J Query(CGameMode& game,std::string_view name,const J& args) {
     return J(obj,{{"layer",layer},{"x",a.x},{"y",a.y},{"follow",overlay.follow},{"radius",a.r},
       {"legend","Yellow centre; height relative to water, slope and sun: blue low to red high; water: blue submerged, tan dry; collision: green walkable, red blocked; subdivision: gray native, green 2, orange 4, purple 8; texture: name hash; lightmap: baked RGB."}});
   }
-  const bool detail=args.get_value_or<bool>("detail",true);
-  Area a(game,args,0,detail?2:8);
+  if(name=="terrain") {
+    const bool detail=args.get_value_or<bool>("detail",true);
+    Area a(game,args,0,detail?2:8);
+    float sun[3]; enhanced::GraphicsCore_SunTowards(sun,-0.55f);
+    J cells(arr);
+    for(int y=std::max(0,a.y/2-a.r);y<=std::min(g.height-1,a.y/2+a.r);++y)
+      for(int x=std::max(0,a.x/2-a.r);x<=std::min(g.width-1,a.x/2+a.r);++x)
+        cells.push_back(Cell(world,x,y,detail,sun));
+    return cells;
+  }
+  if(name!="status" && name!="sounds" && name!="effects" && name!="placements")
+    return modeldebug::Query(game,name,args);
+  const auto* file=reinterpret_cast<const char*>(game.SendMsg(MM_QUERYRSWNAME,0,0,0,0));
+  auto* res=file?static_cast<C3dWorldRes*>(ResourceMgr::Instance().Load(file)):nullptr;
+  if(name!="status") {
+    if(!res) throw std::runtime_error("Map resource unavailable.");
+    J rows(arr);
+    if(name=="placements") {
+      for(const auto* m:res->models) rows.push_back(J(obj,{{"file",Name(m->model)},{"name",Name(m->name)},
+        {"node",Name(m->node)},{"xyz",Vec(m->position)},{"rotation",Vec(m->rotation)},{"scale",Vec(m->scale)},
+        {"animation",m->animation},{"speed",m->animationSpeed},{"flag",m->flag}}));
+    } else if(name=="sounds") {
+      for(const auto* s:res->sounds) rows.push_back(J(obj,{{"file",Name(s->file)},{"name",Name(s->name)},
+        {"xyz",Array(s->position)},{"volume",s->volume},{"range",s->range},{"cycle",s->cycle},{"width",s->width},{"height",s->height}}));
+    } else {
+      for(const auto* e:res->effects) rows.push_back(J(obj,{{"name",Name(e->name)},{"id",e->id},
+        {"xyz",Vec(e->position)},{"delay",e->delay},{"parameters",Array(e->parameters)}}));
+    }
+    return rows;
+  }
   float sun[3]; enhanced::GraphicsCore_SunTowards(sun,-0.55f);
-  J cells(arr);
-  for(int y=std::max(0,a.y/2-a.r);y<=std::min(g.height-1,a.y/2+a.r);++y)
-    for(int x=std::max(0,a.x/2-a.r);x<=std::min(g.width-1,a.x/2+a.r);++x)
-      cells.push_back(Cell(world,x,y,detail,sun));
   const auto& sky=enhanced::GraphicsCore_SkyLook();
-  return J(obj,{{"map",Text(game.MapName())},{"x",a.x},{"y",a.y},{"ground_width",g.width},{"ground_height",g.height},
+  int x=overlay.x,y=overlay.y;
+  if(overlay.follow) game.PlayerCell(&x,&y);
+  J result(obj,{{"map",Text(game.MapName())},{"x",x},{"y",y},{"ground_width",g.width},{"ground_height",g.height},
     {"walk_width",world.terrain->width},{"walk_height",world.terrain->height},{"cell_size",g.cellSize},
     {"coordinates","x,y are walk cells. Ground column=x/2, row=y/2. World Y increases down. Corners: (0,0),(1,0),(0,1),(1,1). Faces row-major, two per quad; sun_dot is geometric, not shadow visibility."},
     {"ambient",Vec(g_worldAmbient)},{"diffuse",Vec(g_worldDiffuse)},{"map_light",Vec(g_worldLightDirection)},
@@ -207,7 +229,16 @@ J Query(CGameMode& game,std::string_view name,const J& args) {
     {"water_type",g.waterType},{"water_texture",Image(g.waterTexture)},{"water_partitioned",g.waterPartitioned},
     {"wave_height",g.waterHeight},{"animation",g.waterAnimation},{"pitch",g.waterPitch},{"phase",g.waterPhase},
     {"models",world.models.size()},{"actors",world.actors.size()},{"items",world.items.size()},{"pending",world.pending},
-    {"fog",world.backgroundFog},{"overlay",layers[overlay.layer]},{"cells",std::move(cells)}});
+    {"fog",world.backgroundFog},{"overlay",layers[overlay.layer]},{"radius",overlay.radius},{"follow",overlay.follow},
+    {"inspector",modeldebug::Query(game,name,args)}});
+  if(res) {
+    result.insert_or_assign("rsw",Text(file));
+    result.insert_or_assign("ground",Text(res->groundName));
+    result.insert_or_assign("terrain",Text(res->terrainName));
+    result.insert_or_assign("latitude",res->latitude);
+    result.insert_or_assign("longitude",res->longitude);
+  }
+  return result;
 }
 const char* Invoke(CGameMode& game,const char* name,const char* args,bool* success) {
   static std::string reply;
@@ -216,16 +247,39 @@ const char* Invoke(CGameMode& game,const char* name,const char* args,bool* succe
   catch(const std::exception& e) { reply=e.what(); *success=false; }
   return reply.c_str();
 }
-constexpr gamecontrol::ExtensionTool tools[]={
-  {"game_map_inspect","Inspect terrain at player, cursor or walk x,y. Includes collision, water, lighting, texture, walls, actual tessellation and normals.",
+const char* Status(CGameMode& game) {
+  bool success;
+  const char* result=Invoke(game,"status","{}",&success);
+  return success?result:R"({"available":false})";
+}
+constexpr gamecontrol::Operation datasets[]={
+  {"terrain","Ground cells around player, cursor or walk x,y. Includes collision, water, lighting, texture, walls, actual tessellation and normals.",
    {{"x","integer","Walk column",true},{"y","integer","Walk row",true},{"cursor","boolean","Pick under cursor instead of player",true},
-    {"radius","integer","Ground cells each way: 0-2 detailed, 0-8 compact",true},{"detail","boolean","Include UVs, walls, lightmaps, mesh and normals (default true)",true}},Invoke},
-  {"game_map_objects","Page through map assets or live model bounds in world coordinates.",
-   {{"kind","string","models (default), effects, sounds or bounds",true},{"offset","integer","Start at this record",true},{"limit","integer","Page size up to 128",true}},Invoke},
-  {"game_map_overlay","Show a projected terrain heatmap. Follow the player unless x,y supplied. Use game_screenshot to capture it.",
-   {{"layer","string","off, height, slope, water, texture, collision, subdivision, sun or lightmap"},{"x","integer","Walk column",true},
-    {"y","integer","Walk row",true},{"radius","integer","Ground cells each way, 0-12",true}},Invoke}
+    {"radius","integer","Ground cells each way: 0-2 detailed, 0-8 compact",true},{"detail","boolean","Include UVs, walls, lightmaps, mesh and normals (default true)",true}},Invoke,
+   "column,row,walk_x,walk_y,heights,water_y,divisions,rgb,texture,slope_degrees,sun_dot,material,walk,has_east_wall,has_south_wall,top,east_wall,south_wall,rendered_heights,normals_and_sun_dot"},
+  {"models","Live hierarchy in world coordinates. Supply index for transform, bounds, renderer, nodes, meshes and textures without changing selection.",
+   {{"index","integer","Scene model index",true}},Invoke,"index,name,file,position,x,y,z,version,selected,hovered"},
+  {"placements","Original RSW model records, including unloaded placements.",{},Invoke,"file,name,node,xyz,rotation,scale,animation,speed,flag"},
+  {"bounds","Live world bounds by scene model index.",{},Invoke,"index,xyz,min,max,occluded,enabled"},
+  {"textures","Distinct live model, terrain, lightmap and water textures.",{},Invoke,"name,width,height,storage_width,storage_height"},
+  {"sounds","RSW sound emitters.",{},Invoke,"file,name,xyz,volume,range,cycle,width,height"},
+  {"effects","RSW effects.",{},Invoke,"name,id,xyz,delay,parameters"}
 };
+constexpr gamecontrol::Operation actions[]={
+  {"overlay","Show a projected terrain heatmap. Follow the player unless x,y supplied.",
+   {{"layer","string","off, height, slope, water, texture, collision, subdivision, sun or lightmap"},{"x","integer","Walk column",true},
+    {"y","integer","Walk row",true},{"radius","integer","Ground cells each way, 0-12",true}},Invoke,nullptr},
+  {"select_model","Select a scene model or clear selection.",{{"index","signed","Scene model index or -1 to clear"}},Invoke,nullptr},
+  {"pick_model","Select the smallest projected model box containing a viewport pixel.",
+   {{"x","integer","Viewport pixel x"},{"y","integer","Viewport pixel y"}},Invoke,nullptr},
+  {"preview_texture","Preview a selected model texture in Scene Inspector.",
+   {{"index","signed","texture_index from the model's detail sections, or -1 to close"}},Invoke,nullptr},
+  {"gizmos","Configure model gizmos independently of the Scene Inspector window.",
+   {{"show","boolean","Show or hide Scene Inspector",true},{"boxes","string","off, selected, nearby or all",true},
+    {"labels","boolean","Draw model indices",true},{"vertices","boolean","Mark selected model vertices",true},
+    {"faces","boolean","Draw selected model triangle edges",true},{"hierarchy_scroll","integer","First visible hierarchy row (zero-based)",true}},Invoke,nullptr}
+};
+constexpr gamecontrol::ExtensionV2 extension{actions,unsigned(std::size(actions)),datasets,unsigned(std::size(datasets)),Status};
 
 constexpr const wchar_t* layerNames[] = {L"Off", L"Height", L"Slope", L"Water", L"Texture", L"Collision", L"Subdivision", L"Sun", L"Lightmap"};
 static_assert(std::size(layerNames) == std::size(layers));
@@ -246,9 +300,19 @@ const gamecontrol::PanelControl controls[] = {
    }},
   {L"Reset overlay", gamecontrol::ControlKind::Action, nullptr, 0, 0, nullptr,
    [](CGameMode&, int) { overlay = {}; }},
+  {L"Scene Inspector (3D models)", gamecontrol::ControlKind::Toggle, nullptr, 0, 1,
+   [](CGameMode&) { return int(modeldebug::Shown()); }, [](CGameMode&, int value) { modeldebug::Show(value != 0); }},
+  {L"Model boxes", gamecontrol::ControlKind::Choice, modeldebug::kBoxNames, 0, 3,
+   [](CGameMode&) { return modeldebug::Boxes(); }, [](CGameMode&, int value) { modeldebug::SetBoxes(value); }},
+  {L"Model labels", gamecontrol::ControlKind::Toggle, nullptr, 0, 1,
+   [](CGameMode&) { return int(modeldebug::Labels()); }, [](CGameMode&, int value) { modeldebug::SetLabels(value != 0); }},
+  {L"Selected model vertices", gamecontrol::ControlKind::Toggle, nullptr, 0, 1,
+   [](CGameMode&) { return int(modeldebug::Vertices()); }, [](CGameMode&, int value) { modeldebug::SetVertices(value != 0); }},
+  {L"Selected model faces (wireframe)", gamecontrol::ControlKind::Toggle, nullptr, 0, 1,
+   [](CGameMode&) { return int(modeldebug::Faces()); }, [](CGameMode&, int value) { modeldebug::SetFaces(value != 0); }},
 };
 const gamecontrol::ExtensionPanel panel = {
-  L"MapDebug", L"Inspect terrain and lighting. Yellow marks the selected walk cell.", controls, unsigned(std::size(controls)),
+  L"MapDebug", L"Inspect terrain, lighting and 3D models. Yellow marks the selected walk cell.", controls, unsigned(std::size(controls)),
   [](CGameMode& game, wchar_t* text, unsigned size) {
     int x = overlay.x, y = overlay.y;
     if (overlay.follow) game.PlayerCell(&x, &y);
@@ -266,6 +330,7 @@ struct Hook : CMode {
     (this->*original)();
     auto* game=g_modeMgr.GetGameMode();
     if(!game || game!=static_cast<CMode*>(this) || !game->scene || !game->scene->ground || !game->scene->terrain || !game->camera) return;
+    modeldebug::Frame(*game);
     static bool held=false;
     const bool down=(GetAsyncKeyState(VK_F8)&GetAsyncKeyState(VK_CONTROL)&GetAsyncKeyState(VK_SHIFT)&0x8000)!=0;
     if(down && !held) {
@@ -347,8 +412,9 @@ struct Hook : CMode {
   }
 };
 }
+RO_PLUGIN_EXPORT const gamecontrol::ExtensionV2* GameControl_GetExtensionV2() { return &extension; }
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
-  return ro::Hook(host,&CMode::DrawFadeIn,&Hook::Draw,original,kName) &&
-         gamecontrol::GameControl_RegisterTools(tools,static_cast<unsigned>(std::size(tools))) &&
+  return modeldebug::Install(host) &&
+         ro::Hook(host,&CMode::DrawFadeIn,&Hook::Draw,original,kName) &&
          gamecontrol::GameControl_RegisterPanel(&panel);
 }

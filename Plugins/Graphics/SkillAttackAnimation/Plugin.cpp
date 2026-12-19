@@ -2,13 +2,18 @@
 // the hit's ActorDamageMessage (skillTarget = hit number). For CH_CHAINCRUSH it first queues the same message on the
 // attacker with action 108, which replays the attack animation at the hit's time. CGameActor::SendMsg is hooked: when
 // a target receives such a hit of a chosen skill, the attacker gets that queued action-108 message, as Chain Crush's.
+// The hook stays installed with both skills off so the GameControl panel can turn them on; it then only forwards.
 #include "RoPlugin.h"
 
 #include "Contents/Actors/ActorEnums.h"
 #include "Contents/Actors/GameActor.h"
 #include "Contents/Skills/SkillId.h"
+#include "../../System/GameControl/GameControlApi.h"
 
 #include <cstdint>
+#include <cstdio>
+#include <cwchar>
+#include <iterator>
 
 namespace {
   constexpr const char* kName = "SkillAttackAnimation";
@@ -16,6 +21,8 @@ namespace {
 
   bool g_sonicBlow;
   bool g_arrowVulcan;
+  bool g_initialSonicBlow;
+  bool g_initialArrowVulcan;
 
   void (CGameActor::*g_original)(CGameObject*, std::int64_t, std::int64_t, std::int64_t, std::int64_t, std::int64_t,
                                  std::int64_t, std::int64_t);
@@ -35,6 +42,38 @@ namespace {
       (this->*g_original)(sender, message, b, c, d, e, f, g);
     }
   };
+
+  using gamecontrol::ControlKind;
+  const gamecontrol::PanelControl controls[] = {
+    {L"Sonic Blow", ControlKind::Toggle, nullptr, 0, 1, [](CGameMode&) { return g_sonicBlow ? 1 : 0; },
+     [](CGameMode&, int v) { g_sonicBlow = v != 0; }},
+    {L"Arrow Vulcan", ControlKind::Toggle, nullptr, 0, 1, [](CGameMode&) { return g_arrowVulcan ? 1 : 0; },
+     [](CGameMode&, int v) { g_arrowVulcan = v != 0; }},
+    {L"Restore saved values", ControlKind::Action, nullptr, 0, 0, nullptr,
+     [](CGameMode&, int) {
+       g_sonicBlow = g_initialSonicBlow;
+       g_arrowVulcan = g_initialArrowVulcan;
+     }},
+  };
+  const gamecontrol::ExtensionPanel panel = {
+    L"Skill attack animation", L"Attacker animation on each hit; applies from the next hit, Save keeps it.", controls,
+    unsigned(std::size(controls)), [](CGameMode&, wchar_t* text, unsigned size) {
+      swprintf_s(text, size, L"Sonic Blow %s   |   Arrow Vulcan %s", g_sonicBlow ? L"on" : L"off",
+                 g_arrowVulcan ? L"on" : L"off");
+    }};
+}
+
+RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_original ? &panel : nullptr; }
+
+RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {
+  static char text[64];
+  if (written) {
+    g_initialSonicBlow = g_sonicBlow, g_initialArrowVulcan = g_arrowVulcan;
+    return text;
+  }
+  std::snprintf(text, sizeof(text), "{\"SonicBlow\":%s,\"ArrowVulcan\":%s}", g_sonicBlow ? "true" : "false",
+                g_arrowVulcan ? "true" : "false");
+  return text;
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
@@ -44,9 +83,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   }
   g_sonicBlow = host->SettingBool(kName, "SonicBlow");
   g_arrowVulcan = host->SettingBool(kName, "ArrowVulcan");
-  if (!g_sonicBlow && !g_arrowVulcan) {
-    host->Log("%s: no skill chosen", kName);
-    return true;
-  }
+  g_initialSonicBlow = g_sonicBlow, g_initialArrowVulcan = g_arrowVulcan;
   return ro::HookVirtual<&CGameActor::SendMsg>(host, &ActorHook::SendMsgDetour, g_original, kName);
 }

@@ -145,15 +145,24 @@ namespace enhanced {
   }
 
   bool Settings::PostProcessing() const {
-    return sharpen > 0 || diffusion > 0 || vignette > 0 || tiltShift > 0 || (grade != Grade::Off && gradeStrength > 0) ||
-           (weather != Weather::Off && weatherStrength > 0) || SkyActive();
+    return sharpen > 0 || diffusion > 0 || vignette > 0 || tiltShift > 0 || gradeMix.active || weatherMix.active || SkyActive();
   }
 
   bool Settings::Bloom(bool skyRays) const {
-    return diffusion > 0 || (weatherStrength > 0 && (weather == Weather::Sunrise || weather == Weather::Sunset)) || skyRays;
+    return diffusion > 0 || weatherMix.weight[int(Weather::Sunrise)] > 0 || weatherMix.weight[int(Weather::Sunset)] > 0 || skyRays;
   }
 
   bool HasGrayProvider() { return g_gray != nullptr; }
+}
+
+// Route each preview through its registering plugin's page without moving its MCP binding.
+RO_PLUGIN_EXPORT const char* GameControl_ControlOwnerV1(unsigned index) {
+  return index < unsigned(enhanced::kSettingCount) ? enhanced::g_settingPlugins[index] : nullptr;
+}
+
+RO_PLUGIN_EXPORT void GameControl_RestoreControlV1(unsigned index) {
+  using namespace enhanced;
+  if (index < unsigned(kSettingCount)) PreviewSetting(index, g_bindings[index].startup);
 }
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {

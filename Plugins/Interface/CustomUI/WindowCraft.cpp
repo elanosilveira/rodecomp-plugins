@@ -66,9 +66,11 @@ namespace {
         ++row;
       }
       c.EndList();
-      c.Button(Id() == WID_ITEMCOMPOSITIONWND ? "Insert card" : Id() == WID_ITEMIDENTIFYWND ? "Identify" : "Make",
-               Command(ID_OK), w.m_selected >= 0 && w.m_selected < row);
+      c.BeginActions();
       c.Button("Cancel", Command(ID_CANCEL));
+      c.Primary(Id() == WID_ITEMCOMPOSITIONWND ? "Insert card" : Id() == WID_ITEMIDENTIFYWND ? "Identify" : "Make",
+                Command(ID_OK), w.m_selected >= 0 && w.m_selected < row);
+      c.EndActions();
     }
   };
 
@@ -94,8 +96,11 @@ namespace {
         ++row;
       }
       c.EndList();
-      c.Button("Confirm", Command(ID_OK), list.selected >= 0 && list.selected < row);
+      c.BeginActions();
       c.Button("Cancel", Command(ID_CANCEL));
+      if (Id() == WID_WEAPONREFINEWND) c.Danger("Refine", Command(ID_OK), list.selected >= 0 && list.selected < row);
+      else c.Primary("Make", Command(ID_OK), list.selected >= 0 && list.selected < row);
+      c.EndActions();
     }
   };
 
@@ -122,7 +127,9 @@ namespace {
         product.SetItemId(w.makeType);
         c.Label(w.succeeded ? "Crafting succeeded" : "Crafting failed");
         c.Item(product);
-        c.Button("OK", Command(ID_OK));
+        c.BeginActions();
+        c.Primary("OK", Command(ID_OK));
+        c.EndActions();
         return;
       }
       auto& w = static_cast<UIMakeTargetProcessWnd&>(window);
@@ -135,8 +142,10 @@ namespace {
           target.SendMsg(nullptr, UM_CLEAR_ITEM, reinterpret_cast<std::intptr_t>(id.c_str()), 0, 0, 0);
         }, true, ItemIcon(item));
       }
-      c.Button("Forge", Command(ID_OK));
+      c.BeginActions();
       c.Button("Cancel", Command(ID_CANCEL));
+      c.Primary("Forge", Command(ID_OK));
+      c.EndActions();
     }
   };
 
@@ -161,7 +170,9 @@ namespace {
       for (int type : static_cast<UISelectCartWnd&>(window).cartTypes) {
         c.Button(type >= 10 && type <= 13 ? names[type - 10] : "Handcart " + to_string(type), Command(9000 + type));
       }
+      c.BeginActions();
       c.Button("Cancel", Command(ID_CLOSE));
+      c.EndActions();
     }
   };
 
@@ -180,8 +191,10 @@ namespace {
         if (text == edit->Text()) Command(ID_OK)(target);
       };
       c.Field("text", "Message (20 bytes)", ToUtf8(static_cast<UIGraffiStrboxWnd&>(window).edit->Text()), 20, FieldType::Text, submit);
-      c.Button("Send", submit);
+      c.BeginActions();
       c.Button("Cancel", Command(ID_CANCEL));
+      c.Primary("Send", submit);
+      c.EndActions();
     }
   };
 
@@ -194,8 +207,8 @@ namespace {
     }
     void Build(Controls& c, UIWindow& window) override {
       auto& w = static_cast<UIBank_NewWnd&>(window);
-      c.Label("Bank: " + to_string(g_session.m_bankBalance) + " z");
-      c.Label("Carried: " + to_string(g_session.m_zeny) + " z");
+      c.Label("Bank: " + Grouped(g_session.m_bankBalance) + " z");
+      c.Label("Carried: " + Grouped(g_session.m_zeny) + " z");
       c.Field("amount", "Amount", ToUtf8(w.m_amountEdit->Text()), 10);
       auto action = [this](int id) -> Action {
         return [this, id](UIWindow& target) {
@@ -212,8 +225,11 @@ namespace {
       };
       c.BeginRow(); c.Button("-", action(ID_DOWN)); c.Button("+", action(ID_UP)); c.Button("Max", action(ID_BANK_MAX)); c.EndRow();
       c.Rich(RichText(w.m_status.c_str()));
-      c.Button("Deposit", action(ID_BANK_DEPOSIT)); c.Button("Withdraw", action(ID_BANK_WITHDRAW));
+      c.BeginActions();
       c.Button("Close", Command(ID_CLOSE));
+      c.Button("Withdraw", action(ID_BANK_WITHDRAW));
+      c.Primary("Deposit", action(ID_BANK_DEPOSIT));
+      c.EndActions();
     }
   };
 
@@ -243,11 +259,13 @@ namespace {
       }
       c.EndList();
       for (const auto& item : w.itemList->data) c.Item(item);
-      c.Button("Open package", [](UIWindow& target) {
+      c.BeginActions();
+      c.Button("Cancel", Close(Id()));
+      c.Primary("Open package", [](UIWindow& target) {
         auto* button = static_cast<CUISelectPackageItemBox&>(target).okButton;
         if (!button->disabled && button->onClick) button->onClick();
       }, !w.okButton->disabled && w.tabList->selected >= 0 && static_cast<std::size_t>(w.tabList->selected) < static_cast<std::size_t>(row));
-      c.Button("Cancel", Close(Id()));
+      c.EndActions();
     }
   };
 
@@ -276,8 +294,10 @@ namespace {
       for (int i = 0; i < 10; ++i) show(g_session.swapCostumeItems[i], i, 0);
       if (g_session.swapArrowIndex) show(g_session.GetSwapCostumeItem(15), 15, 0);
       for (int i = 0; i < 10; ++i) show(g_session.swapEquippedItems[i], i, 1);
-      c.Button("Swap entire set", Command(SWAPEQUIP_BUTTON_SWAP));
+      c.BeginActions();
       c.Button("Close", Command(ID_CANCEL));
+      c.Primary("Swap entire set", Command(SWAPEQUIP_BUTTON_SWAP));
+      c.EndActions();
     }
   };
 }

@@ -479,7 +479,15 @@ function select(name) {
   for (const section of document.querySelectorAll("section")) section.classList.toggle("on", section.id === "tab-" + name);
   if (name === "flame") loadThreads().then(loadFlame, loadFlame);
 }
-for (const button of document.querySelectorAll("[role=tab]")) button.addEventListener("click", () => select(button.dataset.tab));
+// The address names the view (#flame, #threads…): the game's panel opens the flame graph this way, and a reload
+// keeps the view.
+function route() {
+  const name = location.hash.slice(1);
+  if (name !== tab && [...document.querySelectorAll("[role=tab]")].some(button => button.dataset.tab === name)) select(name);
+}
+for (const button of document.querySelectorAll("[role=tab]")) button.addEventListener("click", () => { select(button.dataset.tab); history.replaceState(null, "", "#" + button.dataset.tab); });
+window.addEventListener("hashchange", route);
+route();
 $("pause").addEventListener("click", () => {
   paused = !paused; $("pause").textContent = paused ? "Resume" : "Pause"; $("pause").setAttribute("aria-pressed", paused);
   if (paused) $("state").textContent = "Paused";

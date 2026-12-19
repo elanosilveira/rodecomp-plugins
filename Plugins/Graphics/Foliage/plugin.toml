@@ -1,6 +1,6 @@
 name = "Foliage"
 category = "Graphics"
-version = "1.2.0"
+version = "1.2.1"
 description = "Shared wind and map details for the plugins that draw grass and trees, so they sway together. On its own it changes nothing."
 
 [settings.Wind]

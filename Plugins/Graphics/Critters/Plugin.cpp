@@ -43,6 +43,8 @@ namespace critters {
   }
 }
 
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Vegetation"; }
+
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
   return critters::g_installed ? &critters::panel : nullptr;
 }

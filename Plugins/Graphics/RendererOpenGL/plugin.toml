@@ -1,11 +1,11 @@
 name = "RendererOpenGL"
 category = "Graphics"
-version = "3.0.0"
+version = "4.1.0"
 description = "Adds OpenGL to Settings > Graphics > Graphics API. If OpenGL cannot start, the game uses DirectX 9."
 libs = ["opengl32.lib", "user32.lib", "gdi32.lib"]
 
 [dependencies]
-RendererCore = "^3.0.0"
+RendererCore = "^4.1.0"
 
 [settings.PresentationRate]
 type = "int"

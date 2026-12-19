@@ -13,6 +13,8 @@
 // GraphicsCore's since it depends on it, draws the flames and glow over the graded picture.
 // A map may place a torch's effect beside or below the brazier or cup it burns in: once the map's models are loaded, each
 // torch is set on the top centre of the model standing right under it, if any (Holders.cpp).
+// Light > 0: GroundGeometry::Build (hooked) bakes each map torch's warm light into the ground's lightmap when the map
+// loads (Lightmap.cpp), with the pass's falloff; the pass then adds only the rest of the light, which flickers.
 // Settings: Torches (on/off), Flame, FlameBrightness, Glow, Light, Flicker. GameControl previews them live; each frame
 // hands the pass its own copy (TorchFrame::settings), so the render thread never reads settings being changed.
 #include "RoPlugin.h"
@@ -21,6 +23,7 @@
 #include <iterator>
 
 #include "Holders.h"
+#include "Lightmap.h"
 #include "TorchPass.h"
 
 #include "Client/Mode/CGameMode.h"
@@ -260,6 +263,8 @@ namespace torchfire {
   }
 }
 
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Lighting"; }
+
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
   return torchfire::g_renderSprites ? &torchfire::panel : nullptr;
 }
@@ -287,6 +292,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   enhanced::GraphicsCore_RegisterLightPool();
   return ro::Hook(host, &CEffectPrim::RenderSegmentSprites2, &PrimHook::RenderSegmentSprites2Detour, g_renderSprites, kName) &&
          RenderLayer_AddPublishCallback(&Publish, nullptr) && RenderLayer_AddStageCallback(&Stage, nullptr) &&
-         RenderLayer_AddWorldCallback(&World, nullptr) &&
+         RenderLayer_AddWorldCallback(&World, nullptr) && InstallLightmap(host) &&
          RenderLayer_AddReleaseCallback(&Release, nullptr) && enhanced::GraphicsCore_RegisterCleanup(&Forget);
 }

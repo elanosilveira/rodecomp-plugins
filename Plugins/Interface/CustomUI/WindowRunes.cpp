@@ -105,9 +105,9 @@ namespace {
           std::string pool = "Random upgrade to:";
           for (const auto& [id, rate] : random->second.rates) pool += "\n  " + Name(id);
           c.Label(pool);
-          Price(c, random->second);
+          Price(c, random->second.require);
           c.Button("Random upgrade", [mgr, group, index, s16](UIWindow&) { mgr->RequestUpgradeRandomEnchant(group, index, s16); },
-                   !busy && Affordable(random->second));
+                   !busy && Affordable(random->second.require));
         }
         const auto perfect = o.perfectUpgrades.find(base);
         if (perfect != o.perfectUpgrades.end()) {

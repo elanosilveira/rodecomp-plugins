@@ -81,6 +81,14 @@
 // 12-second keepalives continue while frozen. Frozen, every pinned read returns the value it had when the tool ran;
 // resumed, each clock reads real time minus an offset that grows by the frozen span, so it continues with no jump.
 // Before the first freeze the detours only check a flag and call the original.
+// Frozen, CGameMode::Update still runs a frame with no game step (GetSkipFrameCount 0) on every rendered frame: its
+// CWorld::OnProcess pass steps what ignores g_updateTick (actors' effectLaunchCnt, which relaunches EF_SIGHT and
+// EF_RUWACH; the aura and cast effects CRagEffect::OnProcess steps every frame). CWorld::OnProcess is skipped on the
+// main thread while frozen. Effects that draw with rand() (lightning, pyramids) get the same sequence every frame:
+// srand is reset to the frozen timeGetTime at each frozen game frame.
+// game_screenshot hide_fps and game_wait stable leave DebugTools' FPS counter out (DebugTools_HideFps) of the frames
+// they capture; stable compares the hashes of two captures `frames` apart, since the renderer's temporal passes take
+// about 60 frames to settle on a frozen picture.
 #include "Control.h"
 #include "RoPlugin.h"
 
@@ -93,6 +101,8 @@
 #include "Contents/Camera/Camera.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
 #include "Contents/Configuration/ServiceEnums.h"
+#include "Contents/Map/MapInfoMgr.h"
+#include "Client/Mode/ModeFade.h"
 #include "Contents/World/World.h"
 #include "Network/TextEncoding.h"
 #include "Render/Renderer.h"
@@ -118,6 +128,7 @@
 #include "UI/Window/WindowId.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <memory>
@@ -138,6 +149,7 @@ namespace {
 
   std::atomic<bool> g_engaged{false};
   std::atomic<bool> g_frozen{false};
+  unsigned g_frozenSeed;  // srand value of every frozen frame: the frozen timeGetTime
   DWORD g_mainThread;
   std::uintptr_t g_renderBegin, g_renderEnd;  // RendererDX12.dll's image, once known
   using QueryThread = LONG(NTAPI*)(HANDLE, ULONG, PVOID, ULONG, PULONG);
@@ -283,6 +295,7 @@ namespace {
       g_pinTick64.frozen = Running(g_pinTick64, tick64);
       g_pinCounter.frozen = Running(g_pinCounter, counter.QuadPart);
       g_pinFileTime.frozen = Running(g_pinFileTime, fileTime);
+      g_frozenSeed = g_pinTime.frozen;
       g_engaged.store(true, std::memory_order_release);
       g_frozen.store(true, std::memory_order_release);
     } else {
@@ -344,6 +357,10 @@ namespace {
     ULONGLONG startedAt = 0;
     unsigned stillSince = 0;
     float camera[5] = {};
+    // game_wait stable: the last capture's hash, and the frame a requested capture waits to be drawn after.
+    std::string lastHash;
+    unsigned captureFrame = 0;
+    bool capturing = false;
     bool done = false;
     Json result;
     std::exception_ptr error;
@@ -356,6 +373,7 @@ namespace {
   std::shared_ptr<Request> g_pending;
 
   void (CGameMode::*g_gameUpdate)();
+  void (CWorld::*g_worldOnProcess)();
   void (CLoginMode::*g_loginUpdate)();
   decltype(&CGameMode::ReceiveBroadcast) g_receiveBroadcast;
   std::optional<bool> g_monsterImmunity;
@@ -391,6 +409,10 @@ namespace {
 
   // game_wait: one check per frame on the game thread; nullopt keeps the request pending until it holds. request.seen
   // keeps a description of the last frame, which Call reports if the deadline passes first.
+  void HideFps(unsigned frames);
+  bool RequestReadback();
+  Json Screenshot(const Request& request);
+
   std::optional<Json> Wait(Request& request, CGameMode* game, const CLoginMode* login) {
     const auto& args = request.arguments;
     const std::string until = args.at("until").as_string();
@@ -417,7 +439,20 @@ namespace {
     ReleaseSRWLockExclusive(&g_lock);
 
     bool met = false;
-    if (until == "ready") {
+    if (until == "property") {
+      if (!args.contains("extension") || !args.contains("path") || args.at("path").as_string().empty() ||
+          args.contains("equals") == args.contains("value") || (args.contains("equals") && args.contains("operator")))
+        throw std::invalid_argument("property needs extension, path and either equals or value with an optional operator");
+      if (GameReady(game)) {
+        Json value = RunGeneric(Tool::Get, args, *game);
+        met = Matches(value, args.get_value_or<std::string>("operator", "=="), args.at(args.contains("equals") ? "equals" : "value"));
+        std::string last = args.at("path").as_string() + " = " + value.to_string().substr(0, 256);
+        AcquireSRWLockExclusive(&g_lock);
+        request.seen = std::move(last);
+        ReleaseSRWLockExclusive(&g_lock);
+        state.insert_or_assign("value", std::move(value));
+      }
+    } else if (until == "ready") {
       met = true;
     } else if (until == "login" || until == "char_select" || until == "game") {
       met = mode == until;
@@ -425,8 +460,8 @@ namespace {
       std::string want = args.at("map").as_string();
       if (want.size() < 4 || want.compare(want.size() - 4, 4, ".rsw") != 0) want += ".rsw";
       met = !map.empty() && _stricmp(map.c_str(), want.c_str()) == 0 &&
-            (!args.contains("x") || args.at("x").as<int>() == x) && (!args.contains("y") || args.at("y").as<int>() == y);
-    } else if (until == "still") {
+            (!args.contains("cell") || (args.at("cell")[0].as<int>() == x && args.at("cell")[1].as<int>() == y));
+    } else if (until == "still" || until == "settled") {
       if (!GameReady(game)) {
         request.stillSince = frame;
       } else {
@@ -436,12 +471,57 @@ namespace {
         if (std::memcmp(now, request.camera, sizeof(now)) != 0) request.stillSince = frame;
         std::memcpy(request.camera, now, sizeof(now));
       }
+      // settled: also the map's fade-in over (CMode::DrawFadeIn draws for 255 ms from g_modeFadeTick, armed by
+      // fadeInRequested) and its name banner gone (CMapInfoMgr::DrawMapName deletes m_display when it ends).
+      if (until == "settled" && GameReady(game)) {
+        const bool fading = game->fadeInRequested != 0 || timeGetTime() - g_modeFadeTick < 255;
+        const bool banner = g_mapInfoMgr && g_mapInfoMgr->m_display;
+        if (fading || banner) request.stillSince = frame;
+        request.seen += fading ? ", fading in" : banner ? ", map name shown" : "";
+      }
       const unsigned needed = args.contains("frames") ? args.at("frames").as<unsigned>() : 10;
       met = GameReady(game) && frame - request.stillSince >= std::max(needed, 1u);
+    } else if (until == "stable") {
+      // Two captures `frames` apart (default 30) with the same hash, FPS counter left out. Each asks a fresh frame
+      // like game_screenshot, then reads it once it has been drawn.
+      const unsigned gap = args.contains("frames") ? std::max(args.at("frames").as<unsigned>(), 1u) : 30;
+      if (!request.capturing && (request.lastHash.empty() || frame - request.captureFrame >= gap)) {
+        HideFps(3);
+        RequestReadback();
+        request.capturing = true;
+        request.captureFrame = frame;
+      } else if (request.capturing && frame != request.captureFrame) {
+        request.capturing = false;
+        request.captureFrame = frame;
+        request.text = "C:\\dumps\\gc_stable.bmp";
+        CreateDirectoryA("C:\\dumps", nullptr);
+        std::string hash = Screenshot(request).at("hash").as_string();
+        met = hash == request.lastHash;
+        request.lastHash = std::move(hash);
+        state.insert_or_assign("hash", request.lastHash);
+      }
+      request.seen += request.lastHash.empty() ? ", no capture yet" : ", last hash " + request.lastHash;
     } else if (until == "frames") {
       met = frame - request.initialFrame >= args.at("frames").as<unsigned>();
+    } else if (until == "window") {
+      const Json& window = args.at("window");
+      const bool want = !window.is_object() || !window.contains("open") || window.at("open").as<bool>();
+      const bool shown = (GameReady(game) || login) && WindowShown(window.is_object() ? window.at("id") : window);
+      request.seen += shown ? ", window open" : ", window closed";
+      // Opened, also wait two drawn frames: CustomUI builds a window's document the first time it opens and its
+      // layout can settle a frame later.
+      if (shown != want) request.stillSince = frame;
+      met = shown == want && (!want || frame - request.stillSince >= 2);
+    } else if (until == "actors") {
+      const Json& actors = args.at("actors");
+      const unsigned want = actors.contains("count") ? actors.at("count").as<unsigned>() : 1;
+      const unsigned have = GameReady(game) ? CountActors(*game, actors.contains("name") ? actors.at("name").as_string() : std::string(),
+                                                          actors.contains("kind") ? actors.at("kind").as_string() : std::string()) : 0;
+      request.seen += ", " + std::to_string(have) + " matching actors";
+      state.insert_or_assign("actors", have);
+      met = have >= want;
     } else {
-      throw std::invalid_argument("until must be ready, login, char_select, game, map, still or frames.");
+      throw std::invalid_argument("until must be ready, login, char_select, game, map, still, settled, stable, frames, window, actors or property.");
     }
     if (!met) return std::nullopt;
     state.insert_or_assign("waited_ms", RealTickCount64() - request.startedAt);
@@ -836,6 +916,23 @@ namespace {
     throw std::runtime_error("The client is not at a supported login or character selection screen.");
   }
 
+  // DebugTools' FPS counter (setting Fps) is drawn over the world: hide_fps leaves it out of the next frames, so two
+  // screenshots of the same picture hash the same. Without DebugTools there is no counter and nothing to do.
+  void HideFps(unsigned frames) {
+    static const auto hide = [] {
+      const HMODULE tools = GetModuleHandleA("DebugTools.dll");
+      return tools ? reinterpret_cast<void (*)(unsigned)>(GetProcAddress(tools, "DebugTools_HideFps")) : nullptr;
+    }();
+    if (hide) hide(frames);
+  }
+
+  // Asks a retained frame from a plugin renderer whose flip-discard buffer cannot be read after Present.
+  bool RequestReadback() {
+    const HMODULE core = GetModuleHandleA("RendererCore.dll");
+    auto prepare = core ? reinterpret_cast<bool (*)()>(GetProcAddress(core, "RendererCore_RequestReadback")) : nullptr;
+    return prepare && prepare();
+  }
+
   // The last drawn frame through the renderer's own screenshot path (format 0, BMP); RendererDX12 with RenderThread
   // waits there for the frames queued so far. The pixel bytes are hashed from the written file.
   Json Screenshot(const Request& request) {
@@ -932,12 +1029,12 @@ namespace {
       SetFrozen(request.number != 0);
       return Json(jsoncons::json_object_arg, {{"clock_frozen", request.number != 0}});
     case Tool::Screenshot:
-      // A flip-discard buffer cannot be read after Present. Request a retained frame
-      // before capturing it rather than returning an old scene or blocking the game.
+      // hide_fps: the counter is left out of the next three frames and the shot waits for one of them. A
+      // flip-discard buffer cannot be read after Present: request a retained frame before capturing it rather than
+      // returning an old scene or blocking the game.
       if (!request.started && g_renderer) {
-        const HMODULE core = GetModuleHandleA("RendererCore.dll");
-        auto prepare = core ? reinterpret_cast<bool (*)()>(GetProcAddress(core, "RendererCore_RequestReadback")) : nullptr;
-        if (prepare && prepare()) {
+        if (request.number) HideFps(3);
+        if (RequestReadback() | (request.number != 0)) {
           request.initialFrame = g_renderer->frame;
           request.started = true;
           return std::nullopt;
@@ -1002,8 +1099,7 @@ namespace {
     }
     if (request.tool == Tool::CloseDialogs) return CloseDialogs(request);
     if (g_windowMgr.Top()) throw std::runtime_error("Resolve the open dialog first with game_dialog and game_dialog_answer.");
-    if (request.tool == Tool::Extension) return RunExtension(*game, request.arguments);
-    if (request.tool == Tool::Panels || request.tool == Tool::PanelSet) return RunPanels(request.tool, request.arguments, *game);
+    if (request.tool >= Tool::Extensions && request.tool <= Tool::Query) return RunGeneric(request.tool, request.arguments, *game);
     if (request.tool == Tool::Chat) Chat(*game, request.text);
     else if (request.tool == Tool::Respawn) Respawn(*game);
     else return RunAction(request.tool, request.arguments, *game);
@@ -1090,10 +1186,19 @@ namespace {
     void UpdateDetour() {
       g_mainThread = GetCurrentThreadId();
       RunPending(this, nullptr);
+      if (g_frozen.load(std::memory_order_acquire)) std::srand(g_frozenSeed);
       // Frozen, GetSkipFrameCount stays 0, and CGameMode::Update sends its time sync (the keepalive) only on a frame
       // that steps: send it here instead. It waits g_gameTickInterval on the running clock between two, as the game.
       if (g_frozen.load(std::memory_order_acquire)) (this->*&CGameMode::SendSyncRequest)(false);
       (this->*g_gameUpdate)();
+    }
+  };
+
+  // Frozen: the frame-without-a-step pass does not run (see the header comment).
+  struct WorldHook : CWorld {
+    void OnProcessDetour() {
+      if (g_frozen.load(std::memory_order_acquire) && GetCurrentThreadId() == g_mainThread) return;
+      (this->*g_worldOnProcess)();
     }
   };
 
@@ -1160,8 +1265,24 @@ Json Call(Tool tool, const Json& arguments) {
       throw std::invalid_argument("until map needs map.");
     if (arguments.at("until").as_string() == "frames" && !arguments.contains("frames"))
       throw std::invalid_argument("until frames needs frames.");
-    for (const char* name : {"x", "y", "frames"})
-      if (arguments.contains(name) && !arguments.at(name).is_uint64()) throw std::invalid_argument(std::string(name) + " must be a non-negative integer.");
+    if (arguments.at("until").as_string() == "window") {
+      if (!arguments.contains("window")) throw std::invalid_argument("until window needs window.");
+      const Json& w = arguments.at("window");
+      const Json& id = w.is_object() && w.contains("id") ? w.at("id") : w;
+      if (!(id.is_string() || id.is_uint64()) || (w.is_object() && w.contains("open") && !w.at("open").is_bool()))
+        throw std::invalid_argument("window must be an id or a game_open_window name, or {\"id\": either, \"open\": boolean}.");
+    }
+    if (arguments.at("until").as_string() == "actors") {
+      const Json* a = arguments.contains("actors") ? &arguments.at("actors") : nullptr;
+      if (!a || (a->contains("name") && !a->at("name").is_string()) || (a->contains("kind") && !a->at("kind").is_string()) ||
+          (a->contains("count") && !a->at("count").is_uint64()) || (!a->contains("name") && !a->contains("kind")))
+        throw std::invalid_argument("until actors needs actors: {\"name\": string and/or \"kind\": string, \"count\": integer}.");
+    }
+    if (arguments.contains("cell")) {
+      const Json& c = arguments.at("cell");
+      if (c.size() != 2 || !c[0].is_uint64() || !c[1].is_uint64()) throw std::invalid_argument("cell must be [x, y].");
+    }
+    if (arguments.contains("frames") && !arguments.at("frames").is_uint64()) throw std::invalid_argument("frames must be a non-negative integer.");
     request->number = arguments.contains("timeout") ? NumberArgument(arguments, "timeout", 60) : 30;
     if (!request->number) throw std::invalid_argument("timeout must be 1 to 60 seconds.");
     request->arguments = arguments;
@@ -1169,8 +1290,9 @@ Json Call(Tool tool, const Json& arguments) {
   case Tool::FreezeClock:
     request->number = BoolArgument(arguments, "frozen");
     break;
-  case Tool::Screenshot:
+    case Tool::Screenshot:
     if (arguments.contains("path")) request->text = TextArgument(arguments, "path", 4 * MAX_PATH);
+    if (arguments.contains("hide_fps")) request->number = BoolArgument(arguments, "hide_fps");
     break;
   default:
     request->arguments = arguments;
@@ -1229,6 +1351,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
          ro::Hook(host, &CLoginMode::SendKeepalive, &KeepaliveHook::SendKeepaliveDetour, g_sendKeepalive, kName) &&
          ro::Hook(host, &CGameMode::ReceiveBroadcast, &GameHook::ReceiveBroadcastDetour, g_receiveBroadcast, kName) &&
          ro::HookVirtual<&CGameMode::Update>(host, &GameHook::UpdateDetour, g_gameUpdate, kName) &&
+         ro::Hook(host, &CWorld::OnProcess, &WorldHook::OnProcessDetour, g_worldOnProcess, kName) &&
          ro::HookVirtual<&CLoginMode::Update>(host, &LoginHook::UpdateDetour, g_loginUpdate, kName) &&
          InstallPanel(host) && InstallInput(host) && StartServer(static_cast<int>(host->SettingInt(kName, "Port")), host);
 }

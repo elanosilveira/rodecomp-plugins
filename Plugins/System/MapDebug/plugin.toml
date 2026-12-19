@@ -1,9 +1,9 @@
 name = "MapDebug"
 category = "System"
-version = "2.0.0"
-description = "Inspect terrain, textures, water, lighting and objects through GameControl. Press Ctrl+Shift+F8 to cycle map overlays. The overlay starts off."
-libs = ["user32.lib"]
+version = "3.1.0"
+description = "Inspect terrain, textures, water, lighting and objects through GameControl. Press Ctrl+Shift+F8 to cycle map overlays. Press Pause/Break and choose MapDebug > Scene Inspector. Scroll the hierarchy or Alt+click a model in the game to inspect its bounds, transform and nodes. Click a texture to preview it, or toggle vertices and wireframe faces. Both overlays and inspector start off."
+libs = ["user32.lib", "gdi32.lib"]
 
 [dependencies]
-GameControl = "^1.9.0"
+GameControl = "^2.0.0"
 GraphicsCore = "^1.3.0"

@@ -53,8 +53,13 @@ namespace perf {
   void StartMonitor(int samplesPerSecond);
   // The rate the main thread is sampled at now: the setting, or what SetSampleRate asked for.
   int SampleRate();
-  // The SampleRate setting.
+  // The SampleRate setting, or what the GameControl panel chose since.
   int ConfiguredSampleRate();
+  // Makes `hz` the rate the sampler runs at, and returns to after a SetSampleRate with seconds. A rate asked for a
+  // while keeps running until its end. Any thread.
+  void SetConfiguredSampleRate(int hz);
+  // Main-thread samples recorded since startup, including those no longer in the ring.
+  std::uint64_t MainSamples();
   // Main-thread samples taken over the last whole second.
   int AchievedSampleRate();
   // Whether the sampler waits on a high-resolution timer; without one it can't go much above the system tick (64 Hz

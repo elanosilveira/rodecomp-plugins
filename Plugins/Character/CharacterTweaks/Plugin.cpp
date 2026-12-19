@@ -37,7 +37,13 @@
 //   PCSTATE_DEAD puts the NPC in ST_SIT / ST_DEAD with the player sprite's sit / dead action, as CPc::SetState does
 //   (WARP NpcDeadSit).
 // A shifted tick is put back after the call unless the game stored a new one.
+// GameControl panel "Character": the delays, ResurrectionButton, ShowGvGDamage, NoAutoFollow, ModelCulling and
+// Intravision change at run time, so their hooks are installed whenever the plugin is enabled and each detour tests
+// its flag (or zero shift) first and calls straight through at the game's default. NoGMSprite / RestoreGMWeaponTrail
+// (sprites loaded at actor creation), OfficialPal (name tables built at startup), ShowBGEmblem and NpcSitDead (actor
+// entry) only act when something is created, so they stay plugin.toml settings.
 #include "RoPlugin.h"
+#include "../../System/GameControl/GameControlApi.h"
 
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMessage.h"
@@ -70,6 +76,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <string>
 
 extern int g_hoverActorGid;
@@ -79,7 +86,8 @@ extern int g_followLostTick;
 namespace {
   constexpr const char* kName = "CharacterTweaks";
 
-  bool g_noGmSprite, g_gmWeaponTrail, g_gvgDamage, g_noAutoFollow, g_leaderLeave, g_guildInClan, g_officialPal;
+  bool g_noGmSprite, g_gmWeaponTrail, g_gvgDamage, g_noAutoFollow, g_leaderLeave, g_guildInClan, g_officialPal, g_culling,
+      g_intravision;
   int g_emblemScope, g_emblemPaintScope;  // >0 while an emblem caller runs
   int g_resMode;  // 0 default, 1 hide, 2 always
   unsigned g_swapShift, g_walkShift, g_followShift, g_lostShift;
@@ -113,7 +121,7 @@ namespace {
   struct PlayerMoveHook : CPlayer {
     void SendMsgDetour(CGameObject* sender, std::int64_t message, std::int64_t b, std::int64_t c, std::int64_t d, std::int64_t e,
                        std::int64_t f, std::int64_t g) {
-      if (message != AM_REQ_MOVE_PRIMITIVE) {
+      if (message != AM_REQ_MOVE_PRIMITIVE || g_moveShift == 0) {
         (this->*g_playerSendMsg)(sender, message, b, c, d, e, f, g);
         return;
       }
@@ -189,11 +197,20 @@ namespace {
 
   struct IntravisionPcHook : CPc {
     void RenderDetour(int argument) {
+      if (!g_intravision) {
+        (this->*g_pcRender)(argument);
+        return;
+      }
       WithIntravision([&] { (this->*g_pcRender)(argument); });
     }
     void ApplyLayerEffects(SpriteQuad* quad, const SpriteFrameCell* cell, int layer, const tagRECT* box, float shiftX, float distance,
                            float bottomRhw, float topRhw, float screenX, float screenY, const std::uint32_t* palette,
                            const SpriteRleImage* image, int* blend, int offsetX, int offsetY) {
+      if (!g_intravision) {
+        (this->*g_applyLayerEffects)(quad, cell, layer, box, shiftX, distance, bottomRhw, topRhw, screenX, screenY, palette, image, blend,
+                                     offsetX, offsetY);
+        return;
+      }
       WithIntravision([&] {
         (this->*g_applyLayerEffects)(quad, cell, layer, box, shiftX, distance, bottomRhw, topRhw, screenX, screenY, palette, image, blend,
                                      offsetX, offsetY);
@@ -203,6 +220,10 @@ namespace {
 
   struct IntravisionNpcHook : CNpc {
     void RenderDetour(int argument) {
+      if (!g_intravision) {
+        (this->*g_npcRender)(argument);
+        return;
+      }
       WithIntravision([&] { (this->*g_npcRender)(argument); });
     }
   };
@@ -210,6 +231,10 @@ namespace {
   struct IntravisionObjectHook : CRenderObject {
     void DrawSpriteEffects(SpriteQuad* quad, const SpriteFrameCell* cell, const tagRECT* box, float offset, float bottomRhw, float topRhw,
                            const std::uint32_t* palette, const SpriteRleImage* image, int* blend, std::uint32_t color) {
+      if (!g_intravision) {
+        (this->*g_drawSpriteEffects)(quad, cell, box, offset, bottomRhw, topRhw, palette, image, blend, color);
+        return;
+      }
       WithIntravision([&] { (this->*g_drawSpriteEffects)(quad, cell, box, offset, bottomRhw, topRhw, palette, image, blend, color); });
     }
   };
@@ -294,7 +319,7 @@ namespace {
   struct ActorHook : CGameActor {
     void SendMsgDetour(CGameObject* sender, std::int64_t message, std::int64_t b, std::int64_t c, std::int64_t d, std::int64_t e, std::int64_t f, std::int64_t g) {
       CGameMode* mode = g_modeMgr.GetGameMode();
-      if (message != AM_MAKE_NUMBER || mode == nullptr || mode->scene == nullptr) {
+      if (!g_gvgDamage || message != AM_MAKE_NUMBER || mode == nullptr || mode->scene == nullptr) {
         (this->*g_actorSendMsg)(sender, message, b, c, d, e, f, g);
         return;
       }
@@ -379,16 +404,27 @@ namespace {
     }
 
     int ProcessGroundClick(int result) {
+      if (g_walkShift == 0) {
+        return (this->*g_processGroundClick)(result);
+      }
       return Shifted(this->leftBtnClickTick, g_walkShift, [&] { return (this->*g_processGroundClick)(result); });
     }
 
     void ProcessActorPick(int& handled, ActorPickInfo* pick, CGameActor* actor) {
+      if (!g_noAutoFollow) {
+        (this->*g_processActorPick)(handled, pick, actor);
+        return;
+      }
       const int saved = g_hoverActorGid;
       (this->*g_processActorPick)(handled, pick, actor);
       g_hoverActorGid = saved;
     }
 
     void UpdateDetour() {
+      if (g_followShift == 0 && g_lostShift == 0) {
+        (this->*g_update)();
+        return;
+      }
       Shifted(g_followUpdateTick, g_followShift, [&] {
         if (g_followLostTick == 0) {
           (this->*g_update)();
@@ -401,6 +437,10 @@ namespace {
 
   struct SwapButtonHook : UISwapBitmapButton {
     void PaintDetour() {
+      if (g_swapShift == 0) {
+        (this->*g_swapPaint)();
+        return;
+      }
       Shifted(g_session.m_swapEquipmentTick, g_swapShift, [&] { (this->*g_swapPaint)(); });
     }
   };
@@ -415,7 +455,9 @@ namespace {
 
   struct ModelHook : C3dActor {
     void MarkOccludedDetour(const float* ray) {
-      this->occlusionEnabled = 1;
+      if (g_culling) {
+        this->occlusionEnabled = 1;
+      }
       (this->*g_markOccluded)(ray);
     }
   };
@@ -465,6 +507,83 @@ namespace {
       g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(text), 0x00FFFF, 0, 0, 0);
     }
   };
+
+  // Panel values; the settings read at init (or last saved) are the Restore baseline.
+  int WalkDelay() { return static_cast<int>(600u - g_walkShift); }
+  int SwapDelay() { return static_cast<int>((10000u - g_swapShift) / 1000u); }
+  int FollowDelay() { return static_cast<int>(1000u - g_followShift); }
+  int LostDelay() { return static_cast<int>(10000u - g_lostShift); }
+
+  struct Baseline {
+    int walk, swap, follow, lost, res;
+    bool gvg, noFollow, culling, intravision;
+  } g_baseline;
+
+  Baseline Current() {
+    return {WalkDelay(), SwapDelay(), FollowDelay(), LostDelay(), g_resMode, g_gvgDamage, g_noAutoFollow, g_culling, g_intravision};
+  }
+
+  void SetSwapDelay(int seconds) { g_swapShift = 10000u - static_cast<unsigned>(seconds) * 1000u; }
+  void SetFollowDelay(int ms) { g_followShift = 1000u - static_cast<unsigned>(ms); }
+  void SetLostDelay(int ms) { g_lostShift = 10000u - static_cast<unsigned>(ms); }
+
+  const char* const kResNames[] = {"Default", "Hide", "Always"};
+  const wchar_t* const kResChoices[] = {L"As the game does", L"Never", L"Everywhere"};
+
+  using gamecontrol::ControlKind;
+  const gamecontrol::PanelControl kControls[] = {
+    {L"Walk delay (ms)", ControlKind::Range, nullptr, 0, 1000, [](CGameMode&) { return WalkDelay(); },
+     [](CGameMode&, int v) { SetWalkDelay(static_cast<unsigned>(v)); }},
+    {L"Quick switch delay (s)", ControlKind::Range, nullptr, 0, 255, [](CGameMode&) { return SwapDelay(); },
+     [](CGameMode&, int v) { SetSwapDelay(v); }},
+    {L"Auto-follow step delay (ms)", ControlKind::Range, nullptr, 0, 1000, [](CGameMode&) { return FollowDelay(); },
+     [](CGameMode&, int v) { SetFollowDelay(v); }},
+    {L"Auto-follow stop delay (ms)", ControlKind::Range, nullptr, 0, 600000, [](CGameMode&) { return LostDelay(); },
+     [](CGameMode&, int v) { SetLostDelay(v); }},
+    {L"Resurrection button", ControlKind::Choice, kResChoices, 0, 2, [](CGameMode&) { return g_resMode; },
+     [](CGameMode&, int v) { g_resMode = v; }},
+    {L"Show damage on GvG / Battleground", ControlKind::Toggle, nullptr, 0, 1, [](CGameMode&) { return int(g_gvgDamage); },
+     [](CGameMode&, int v) { g_gvgDamage = v != 0; }},
+    {L"Disable auto-follow", ControlKind::Toggle, nullptr, 0, 1, [](CGameMode&) { return int(g_noAutoFollow); },
+     [](CGameMode&, int v) { g_noAutoFollow = v != 0; }},
+    {L"Fade models hiding your character", ControlKind::Toggle, nullptr, 0, 1, [](CGameMode&) { return int(g_culling); },
+     [](CGameMode&, int v) { g_culling = v != 0; }},
+    {L"Always see hidden / cloaked actors", ControlKind::Toggle, nullptr, 0, 1, [](CGameMode&) { return int(g_intravision); },
+     [](CGameMode&, int v) { g_intravision = v != 0; }},
+    {L"Restore saved values", ControlKind::Action, nullptr, 0, 0, nullptr, [](CGameMode&, int) {
+       const Baseline& b = g_baseline;
+       SetWalkDelay(static_cast<unsigned>(b.walk));
+       SetSwapDelay(b.swap);
+       SetFollowDelay(b.follow);
+       SetLostDelay(b.lost);
+       g_resMode = b.res;
+       g_gvgDamage = b.gvg;
+       g_noAutoFollow = b.noFollow;
+       g_culling = b.culling;
+       g_intravision = b.intravision;
+     }},
+  };
+  const gamecontrol::ExtensionPanel kPanel = {L"Character", L"Delays apply on the next walk, switch or follow step; Save keeps them.",
+                                              kControls, unsigned(std::size(kControls)), nullptr};
+}
+
+RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
+  return &kPanel;
+}
+
+RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {
+  static char text[384];
+  if (written) {
+    g_baseline = Current();
+    return text;
+  }
+  const Baseline c = Current();
+  std::snprintf(text, sizeof(text),
+                "{\"WalkDelay\":%d,\"QuickSwitchDelay\":%d,\"AutoFollowDelay\":%d,\"AutoFollowStopDelay\":%d,"
+                "\"ResurrectionButton\":\"%s\",\"ShowGvGDamage\":%s,\"NoAutoFollow\":%s,\"ModelCulling\":%s,\"Intravision\":%s}",
+                c.walk, c.swap, c.follow, c.lost, kResNames[c.res], c.gvg ? "true" : "false", c.noFollow ? "true" : "false",
+                c.culling ? "true" : "false", c.intravision ? "true" : "false");
+  return text;
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
@@ -487,9 +606,10 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_guildInClan = host->SettingBool(kName, "AllowGuildInClan");
   const bool skipFriend = host->SettingBool(kName, "SkipFriendCheck");
   const bool skipGuild = host->SettingBool(kName, "SkipGuildCheck");
-  const bool culling = host->SettingBool(kName, "ModelCulling");
+  g_culling = host->SettingBool(kName, "ModelCulling");
   g_officialPal = host->SettingBool(kName, "OfficialPal");
-  const bool intravision = host->SettingBool(kName, "Intravision");
+  g_intravision = host->SettingBool(kName, "Intravision");
+  g_baseline = Current();
   const bool bgEmblem = host->SettingBool(kName, "ShowBGEmblem");
   const bool npcSitDead = host->SettingBool(kName, "NpcSitDead");
 
@@ -503,34 +623,23 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
          ro::HookVirtual<&CPc::SetSprWeapon2>(host, &PcHook::SetSprWeapon2Detour, g_setSprWeapon2, kName) &&
          ro::HookVirtual<&CPc::SetSprShield>(host, &PcHook::SetSprShieldDetour, g_setSprShield, kName);
   }
-  if (g_gvgDamage) {
-    ok = ok && ro::HookVirtual<&CGameActor::SendMsg>(host, &ActorHook::SendMsgDetour, g_actorSendMsg, kName);
-  }
-  if (g_resMode != 0) {
-    ok = ok && ro::Hook(host, &CGameMode::HasResurrectionItem, &ModeHook::HasResurrectionItem, g_hasResurrectionItem, kName);
-  }
-  if (g_swapShift || g_leaderLeave || g_guildInClan) {
-    ok = ok && ro::HookVirtual<&CGameMode::SendMsg>(host, &ModeHook::SendMsgDetour, g_modeSendMsg, kName);
-  }
-  if (g_swapShift) {
-    ok = ok && ro::HookVirtual<&UISwapBitmapButton::Paint>(host, &SwapButtonHook::PaintDetour, g_swapPaint, kName);
-  }
+  // Panel-controlled hooks: installed always, each detour passes through at the default (see the header).
+  ok = ok && ro::HookVirtual<&CGameActor::SendMsg>(host, &ActorHook::SendMsgDetour, g_actorSendMsg, kName) &&
+       ro::Hook(host, &CGameMode::HasResurrectionItem, &ModeHook::HasResurrectionItem, g_hasResurrectionItem, kName) &&
+       ro::HookVirtual<&CGameMode::SendMsg>(host, &ModeHook::SendMsgDetour, g_modeSendMsg, kName) &&
+       ro::HookVirtual<&UISwapBitmapButton::Paint>(host, &SwapButtonHook::PaintDetour, g_swapPaint, kName) &&
+       ro::Hook(host, &CGameMode::ProcessGroundClick, &ModeHook::ProcessGroundClick, g_processGroundClick, kName) &&
+       ro::HookVirtual<&CPlayer::SendMsg>(host, &PlayerMoveHook::SendMsgDetour, g_playerSendMsg, kName) &&
+       ro::Hook(host, &CGameMode::ProcessActorPick, &ModeHook::ProcessActorPick, g_processActorPick, kName) &&
+       ro::HookVirtual<&CGameMode::Update>(host, &ModeHook::UpdateDetour, g_update, kName) &&
+       ro::HookVirtual<&C3dActor::MarkOccluded>(host, &ModelHook::MarkOccludedDetour, g_markOccluded, kName) &&
+       ro::HookVirtual<&CPc::Render>(host, &IntravisionPcHook::RenderDetour, g_pcRender, kName) &&
+       ro::HookVirtual<&CNpc::Render>(host, &IntravisionNpcHook::RenderDetour, g_npcRender, kName) &&
+       ro::Hook(host, &CPc::ApplyLayerEffects, &IntravisionPcHook::ApplyLayerEffects, g_applyLayerEffects, kName) &&
+       ro::Hook(host, &CRenderObject::DrawSpriteEffects, &IntravisionObjectHook::DrawSpriteEffects, g_drawSpriteEffects, kName);
   if (walkCommand) {
     ok = ok && ro::Hook(host, &CSession::GetTalkType, &TalkLineHook::GetTalkTypeDetour, g_getTalkType, kName) &&
          ro::Hook(host, &CGameMode::ExecuteTalkType, &WalkCommandHook::ExecuteTalkTypeDetour, g_executeTalkType, kName);
-  }
-  if (g_walkShift || walkCommand) {
-    ok = ok && ro::Hook(host, &CGameMode::ProcessGroundClick, &ModeHook::ProcessGroundClick, g_processGroundClick, kName);
-    if (g_moveShift || walkCommand) {
-      ok = ok && ro::HookVirtual<&CPlayer::SendMsg>(host, &PlayerMoveHook::SendMsgDetour, g_playerSendMsg,
-                                 kName);
-    }
-  }
-  if (g_noAutoFollow) {
-    ok = ok && ro::Hook(host, &CGameMode::ProcessActorPick, &ModeHook::ProcessActorPick, g_processActorPick, kName);
-  }
-  if (g_followShift || g_lostShift) {
-    ok = ok && ro::HookVirtual<&CGameMode::Update>(host, &ModeHook::UpdateDetour, g_update, kName);
   }
   if (skipFriend) {
     ok = ok && ro::Hook(host, &CSession::IsFriendNameDifferent, &SessionHook::FriendDifferent, g_friendDifferent, kName);
@@ -538,17 +647,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (skipGuild) {
     ok = ok && ro::Hook(host, &CSession::IsGuildMemberNameDifferent, &SessionHook::GuildDifferent, g_guildDifferent, kName);
   }
-  if (culling) {
-    ok = ok && ro::HookVirtual<&C3dActor::MarkOccluded>(host, &ModelHook::MarkOccludedDetour, g_markOccluded, kName);
-  }
   if (g_officialPal) {
     ok = ok && ro::Hook(host, &CSession::InitResourceNameTables, &SessionHook::InitResourceNameTables, g_initResourceNameTables, kName);
-  }
-  if (intravision) {
-    ok = ok && ro::HookVirtual<&CPc::Render>(host, &IntravisionPcHook::RenderDetour, g_pcRender, kName) &&
-         ro::HookVirtual<&CNpc::Render>(host, &IntravisionNpcHook::RenderDetour, g_npcRender, kName) &&
-         ro::Hook(host, &CPc::ApplyLayerEffects, &IntravisionPcHook::ApplyLayerEffects, g_applyLayerEffects, kName) &&
-         ro::Hook(host, &CRenderObject::DrawSpriteEffects, &IntravisionObjectHook::DrawSpriteEffects, g_drawSpriteEffects, kName);
   }
   if (npcSitDead) {
     ok = ok && ro::HookVirtual<&CCharacterNpc::SendMsg>(host, &CharacterNpcHook::SendMsgDetour,

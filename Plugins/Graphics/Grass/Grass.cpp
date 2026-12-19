@@ -1,11 +1,14 @@
 // The game side of the grass: once per frame the renderer draws (RenderLayer's publish callback, on the game's thread,
 // after the game queued the frame) it reads the camera, the map, the water and the steps, and hands them to the render
 // side in one of two slots by the publish index's parity. The stage callback (RenderLayerStage_Opaque: the map's models
-// and ground drawn, no sprites yet) reads only the slot of the frame it draws.
-// World: the chunks of green ground within the Distance setting of the camera are built (a few a frame, the nearest
-// first) and kept until the camera leaves them well behind; each frame lists those in the view's frustum, the
-// farthest first, each with the blades its nearest point's distance keeps. Screen: the ground cells about the camera
+// and ground drawn, no sprites yet) reads only the slot of the frame it draws. Run late so shadows see terrain depth,
+// not blade edges, and the tufts sample the shaded ground regardless of plugin load order.
+// World: the chunks of green ground within the Distance setting of the camera, and a ring of one chunk past it, are
+// asked of the chunk cache (GrassMap.cpp builds them off the game's thread, the nearest first, at most kFetchesPerFrame
+// asked a frame) and kept until the camera leaves them well behind; each frame lists those in the view's frustum, the
+// farthest first, at the same density throughout. Screen: the ground cells about the camera
 // (for the passes' "own ground" test), and whether any green chunk is in view at all (none: no passes).
+// Profile: the game side's CPU time per frame and the cache's counters, logged every kProfileFrames frames.
 #include "Grass.h"
 
 #include "FoliageApi.h"
@@ -13,6 +16,7 @@
 
 #include "RoPlugin.h"
 
+#include "Client/Application/Launcher.h"
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMgr.h"
 #include "Contents/Actors/GameActor.h"
@@ -24,8 +28,10 @@
 #include "Render/Renderer.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <deque>
+#include <iterator>
 #include <unordered_map>
 #include <vector>
 
@@ -37,66 +43,64 @@ namespace grass {
       float x, z, born;
     };
 
+    // A foot: the actor it belongs to (its walker's key - an actor's address while it lives) and where it stands.
+    struct Foot {
+      const void* who;
+      vector3d at;
+    };
+
     class Tracker {
     public:
       static constexpr size_t kMax = 64;       // the newest kept
       static constexpr float kStride = 4.5f;   // world units between steps
 
-      void Update(const std::vector<vector3d>& feet, float time, float life) {
-        taken_.assign(walkers_.size(), false);
-        for (const vector3d& f : feet) {
-          // The walker it is: the nearest seen last within 8 units.
-          int best = -1;
-          float bestD2 = 8.0f * 8.0f;
-          for (size_t i = 0; i < walkers_.size(); ++i) {
-            if (taken_[i]) continue;
-            const float wx = walkers_[i].x - f.x, wz = walkers_[i].z - f.z, d2 = wx * wx + wz * wz;
-            if (d2 < bestD2) {
-              bestD2 = d2;
-              best = static_cast<int>(i);
-            }
-          }
-          if (best < 0) {
-            walkers_.push_back({f.x, f.z, f.x, f.z, time, false});
-            taken_.push_back(true);
-            continue;
-          }
-          taken_[best] = true;
-          Walker& w = walkers_[best];
-          w.x = f.x;
-          w.z = f.z;
+      void Update(const std::vector<Foot>& feet, float time, float life) {
+        for (const Foot& foot : feet) {
+          const vector3d& f = foot.at;
+          // Its walker by the actor it is, no search (100 monsters in one spot cost 100 lookups, not 100 x 100).
+          // An address taken again by a new actor finds the old one's walker far off: a warp, no trail.
+          auto [it, fresh] = walkers_.try_emplace(foot.who, Walker{f.x, f.z, time, false});
+          Walker& w = it->second;
           w.seen = time;
-          const float dx = f.x - w.lastX, dz = f.z - w.lastZ, d = std::hypot(dx, dz);
-          if (d > kStride * 6.0f) {  // a warp, a jump of the camera: no trail across
+          if (fresh) continue;
+          const float dx = f.x - w.lastX, dz = f.z - w.lastZ, d2 = dx * dx + dz * dz;
+          if (d2 < kStride * kStride) continue;  // most frames: not a stride yet, no square root
+          if (d2 > kStride * kStride * 36.0f) {  // a warp, a jump of the camera: no trail across
             w.lastX = f.x;
             w.lastZ = f.z;
             continue;
           }
-          if (d < kStride) continue;
-          const float side = (w.left ? -0.9f : 0.9f) / d;
+          const float side = (w.left ? -0.9f : 0.9f) / std::sqrt(d2);
           steps_.push_back({f.x - dz * side, f.z + dx * side, time});
+          ++revision_;
           w.left = !w.left;
           w.lastX = f.x;
           w.lastZ = f.z;
         }
-        for (size_t i = walkers_.size(); i-- > 0;)
-          if (time - walkers_[i].seen > 1.0f) walkers_.erase(walkers_.begin() + static_cast<long>(i));
-        while (!steps_.empty() && (time - steps_.front().born > life || steps_.size() > kMax)) steps_.pop_front();
+        for (auto it = walkers_.begin(); it != walkers_.end();)
+          it = time - it->second.seen > 1.0f ? walkers_.erase(it) : std::next(it);
+        while (!steps_.empty() && (time - steps_.front().born > life || steps_.size() > kMax)) {
+          steps_.pop_front();
+          ++revision_;
+        }
       }
       const std::deque<Step>& Steps() const { return steps_; }
+      // Changes whenever a step is added or dropped.
+      unsigned Revision() const { return revision_; }
       void Clear() {
         walkers_.clear();
+        if (!steps_.empty()) ++revision_;
         steps_.clear();
       }
 
     private:
       struct Walker {
-        float x, z, lastX, lastZ, seen;
+        float lastX, lastZ, seen;  // its last step; when it was last seen
         bool left;
       };
-      std::vector<Walker> walkers_;
-      std::vector<bool> taken_;
+      std::unordered_map<const void*, Walker> walkers_;
       std::deque<Step> steps_;
+      unsigned revision_ = 0;
     };
 
     float AgeOf(const Step& s, float now, float life) {
@@ -110,10 +114,20 @@ namespace grass {
 
     // The steps' hold over the grid around them: how far each spot's blades are pushed aside (x, z) and the share of
     // their height left. A step pushes within sqrt(12) units.
-    void BuildTrample(const std::deque<Step>& steps, float now, float life, TrampleGrid& out, std::vector<float>& sums) {
+    // The texel buffers built so far: one no frame still holds (only this list owns it) is written again, never one
+    // a published frame or the render side may read.
+    std::shared_ptr<std::vector<std::uint8_t>> FreeTexels(std::vector<std::shared_ptr<std::vector<std::uint8_t>>>& pool, size_t size) {
+      for (auto& texels : pool)
+        if (texels.use_count() == 1) return texels;
+      pool.push_back(std::make_shared<std::vector<std::uint8_t>>(size));
+      return pool.back();
+    }
+
+    void BuildTrample(const std::deque<Step>& steps, float now, float life, TrampleGrid& out, std::vector<float>& sums,
+                      std::vector<std::shared_ptr<std::vector<std::uint8_t>>>& pool) {
       constexpr float kReach = 3.4641016f;
       constexpr int n = TrampleGrid::kSide;
-      out.texels.clear();
+      out.texels.reset();
       float x0 = 0, z0 = 0, x1 = 0, z1 = 0;
       bool any = false;
       for (const Step& s : steps) {
@@ -152,38 +166,34 @@ namespace grass {
             t[2] *= 1.0f + (std::clamp(dd / 9.0f, 0.0f, 1.0f) - 1.0f) * (1.0f - age);
           }
       }
-      out.texels.resize(static_cast<size_t>(n) * n * 4);
+      auto texels = FreeTexels(pool, static_cast<size_t>(n) * n * 4);
       for (size_t i = 0, j = 0; i < sums.size(); i += 3, j += 4) {
-        out.texels[j] = Byte(0.5f * sums[i]);
-        out.texels[j + 1] = Byte(0.5f * sums[i + 1]);
-        out.texels[j + 2] = Byte(sums[i + 2]);
-        out.texels[j + 3] = 128;
+        (*texels)[j] = Byte(0.5f * sums[i]);
+        (*texels)[j + 1] = Byte(0.5f * sums[i + 1]);
+        (*texels)[j + 2] = Byte(sums[i + 2]);
+        (*texels)[j + 3] = 128;
       }
-    }
-
-    // Dew on the grass, 0-1: at dawn and in the morning, gone by noon.
-    float Ramp(float x, float a, float b) {
-      const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
-      return t * t * (3.0f - 2.0f * t);
-    }
-    float Dew(int minute) {
-      const float h = minute / 60.0f;
-      return Ramp(h, 5.0f, 6.5f) * (1.0f - Ramp(h, 9.0f, 12.0f));
+      out.texels = std::move(texels);
     }
 
     constexpr int kMostCells = 256;
 
     struct Building {
       Tracker tracker;
-      std::vector<vector3d> feet;
+      std::vector<Foot> feet;
       std::vector<float> sums;
+      std::vector<std::shared_ptr<std::vector<std::uint8_t>>> texels;  // BuildTrample's buffers, reused
       const GroundGeometry* ground = nullptr;
       int cellsColumn = 0, cellsRow = 0;  // the grid's first cell
       std::shared_ptr<CellGrid> cells;
       unsigned revision = 0;
       const GroundGeometry* waterGround = nullptr;
       float waterTop = 1e9f;
+      TrampleGrid lastTrample;   // the steps' grid last built, and its revision
+      unsigned trampleSteps = 0;  // the tracker's revision it was built from
+      float trampleBuilt = 0.0f;  // and when
     } g_building;
+    constexpr float kFadeSteps = 64.0f;
 
     // The highest the map's water comes (its level less its waves; up is -y), when some ground lies under it (the
     // game draws a water cell only there); none: far below.
@@ -261,17 +271,64 @@ namespace grass {
       const GroundGeometry* ground = nullptr;
       const GroundCell* cells = nullptr;
       float waterTop = 0.0f;
+      float flowers = 0.0f;
       std::unordered_map<int, std::shared_ptr<const GrassChunk>> chunks;  // null: built, no blades
       std::shared_ptr<const std::vector<std::shared_ptr<const GrassChunk>>> list;
       unsigned revision = 0;
-      std::uint64_t serial = 0;
       bool changed = true;
       std::vector<std::pair<float, int>> wanted;
       std::vector<std::pair<float, ChunkDraw>> draws;
     } g_residency;
     bool g_rebuild;
 
-    constexpr int kBuildsPerFrame = 4;
+    constexpr size_t kFetchesPerFrame = 64;  // the nearest missing chunks asked of the cache a frame
+    constexpr float kPrefetchRing = 1.0f;    // chunks asked past the reach
+
+    // Profile: the game side's time in each part, summed over kProfileFrames frames.
+    constexpr unsigned kProfileFrames = 600;
+    struct Profile {
+      using Clock = std::chrono::steady_clock;
+      enum Part { Total, Trample, Residency, Visible, Count };
+      double seconds[Count] = {};
+      double worst = 0.0;
+      unsigned frames = 0;
+      size_t resident = 0, draws = 0;
+    } g_profile;
+
+    // Times a part while profiling (nothing read off the clock otherwise).
+    class Timed {
+    public:
+      explicit Timed(Profile::Part part) : part_(part) {
+        if (g_settings.profile) start_ = Profile::Clock::now();
+      }
+      ~Timed() {
+        if (!g_settings.profile) return;
+        const double s = std::chrono::duration<double>(Profile::Clock::now() - start_).count();
+        g_profile.seconds[part_] += s;
+        if (part_ == Profile::Total) g_profile.worst = std::max(g_profile.worst, s);
+      }
+      Timed(const Timed&) = delete;
+      Timed& operator=(const Timed&) = delete;
+
+    private:
+      Profile::Part part_;
+      Profile::Clock::time_point start_{};
+    };
+
+    void ProfileFrame() {
+      if (!g_settings.profile || ++g_profile.frames < kProfileFrames) return;
+      const double ms = 1000.0 / g_profile.frames;
+      const GrassCacheStats s = GrassMapStats();
+      g_host->Log("%s: profile %u frames: %.3f ms a frame (worst %.3f; trample %.3f, chunks %.3f of which visible %.3f), %zu chunks kept, "
+                  "%zu drawn; cache %llu hits, %llu misses, %llu from disk, %llu built, %llu dropped, %zu queued, %zu building, %.1f MiB",
+                  kName, g_profile.frames, g_profile.seconds[Profile::Total] * ms, g_profile.worst * 1000.0,
+                  g_profile.seconds[Profile::Trample] * ms, g_profile.seconds[Profile::Residency] * ms,
+                  g_profile.seconds[Profile::Visible] * ms, g_profile.resident / g_profile.frames, g_profile.draws / g_profile.frames,
+                  static_cast<unsigned long long>(s.hits), static_cast<unsigned long long>(s.misses),
+                  static_cast<unsigned long long>(s.diskHits), static_cast<unsigned long long>(s.built),
+                  static_cast<unsigned long long>(s.dropped), s.queued, s.inFlight, s.memoryBytes / (1024.0 * 1024.0));
+      g_profile = Profile{};
+    }
 
     // The chunk box's view depth range and whether it can be on screen (a frustum test in the game's projection).
     bool InView(const GrassFrame& f, const float box[6], float& nearest, float& farthest) {
@@ -304,7 +361,9 @@ namespace grass {
 
     // Outside a grassy map: let go of the chunks and the map (a later map may reuse its memory).
     void ForgetResidency() {
-      if (!g_residency.ground && !g_residency.list) return;
+      g_building.waterGround = nullptr;
+      g_building.ground = nullptr;
+      g_building.cells.reset();
       g_residency.chunks.clear();
       g_residency.list.reset();
       g_residency.ground = nullptr;
@@ -316,7 +375,10 @@ namespace grass {
     // Keeps the chunks about the camera, then lists those in view.
     void PublishWorld(GrassFrame& out, const GroundGeometry& ground, const vector3d& target, float flowers) {
       Residency& r = g_residency;
-      if (r.ground != &ground || r.cells != ground.cells.data() || r.waterTop != out.waterTop) {
+      Timed timedResidency(Profile::Residency);
+      if (g_rebuild || r.ground != &ground || r.cells != ground.cells.data() || r.waterTop != out.waterTop || r.flowers != flowers) {
+        g_rebuild = false;
+        r.flowers = flowers;
         r.ground = &ground;
         r.cells = ground.cells.data();
         r.waterTop = out.waterTop;
@@ -326,37 +388,44 @@ namespace grass {
       }
       const int across = GrassMapAcross(), down = GrassMapDown();
       const float cx = (target.x / ground.cellSize + ground.width / 2) / kChunkCells, cz = (target.z / ground.cellSize + ground.height / 2) / kChunkCells;
-      const float reach = std::min(static_cast<float>(g_settings.distance) * ground.cellSize, kTuftReach) / ground.cellSize / kChunkCells;
+      const float reach = static_cast<float>(g_settings.distance) / kChunkCells;
+      const float ask = reach + 0.75f + kPrefetchRing;
+      const float retain = ask + reach * 0.25f;
       // Leave the chunks well behind.
       for (auto it = r.chunks.begin(); it != r.chunks.end();) {
         const float dx = it->first % across + 0.5f - cx, dz = it->first / across + 0.5f - cz;
-        if (dx * dx + dz * dz > (reach * 1.25f + 1.0f) * (reach * 1.25f + 1.0f)) {
+        if (dx * dx + dz * dz > retain * retain) {
           it = r.chunks.erase(it);
           r.changed = true;
         } else {
           ++it;
         }
       }
-      // Build the nearest missing ones.
+      // Ask the cache for the nearest missing ones, the reach's and a ring past it; those it has are kept at once,
+      // the rest it builds by these frames' priorities (a request not asked again is dropped from its queue).
       r.wanted.clear();
       float box[6];
-      const int c0 = std::max(0, static_cast<int>(cx - reach - 1.0f)), c1 = std::min(across - 1, static_cast<int>(cx + reach + 1.0f));
-      const int r0 = std::max(0, static_cast<int>(cz - reach - 1.0f)), r1 = std::min(down - 1, static_cast<int>(cz + reach + 1.0f));
+      const int c0 = std::max(0, static_cast<int>(cx - ask - 1.0f)), c1 = std::min(across - 1, static_cast<int>(cx + ask + 1.0f));
+      const int r0 = std::max(0, static_cast<int>(cz - ask - 1.0f)), r1 = std::min(down - 1, static_cast<int>(cz + ask + 1.0f));
       for (int row = r0; row <= r1; ++row)
         for (int column = c0; column <= c1; ++column) {
           const float dx = column + 0.5f - cx, dz = row + 0.5f - cz, d2 = dx * dx + dz * dz;
-          if (d2 > (reach + 0.75f) * (reach + 0.75f) || r.chunks.count(column + row * across) || !GrassMapChunk(column, row, box)) continue;
+          if (d2 > ask * ask || r.chunks.count(column + row * across) || !GrassMapChunk(column, row, box)) continue;
           r.wanted.emplace_back(d2, column + row * across);
         }
+      GrassMapPrefetchBegin();
       if (!r.wanted.empty()) {
-        const size_t n = std::min<size_t>(r.wanted.size(), kBuildsPerFrame);
+        const size_t n = std::min(r.wanted.size(), kFetchesPerFrame);
         std::partial_sort(r.wanted.begin(), r.wanted.begin() + n, r.wanted.end());
+        std::shared_ptr<const GrassChunk> chunk;
         for (size_t i = 0; i < n; ++i) {
           const int key = r.wanted[i].second;
-          r.chunks.emplace(key, GrassMapBuild(key % across, key / across, ++r.serial, flowers));
+          if (!GrassMapFetch(key % across, key / across, flowers, g_settings.amount, r.wanted[i].first, chunk)) continue;
+          r.chunks.emplace(key, std::move(chunk));
+          r.changed = true;
         }
-        r.changed = true;
       }
+      GrassMapPrefetchEnd();
       if (r.changed || !r.list) {
         r.changed = false;
         auto list = std::make_shared<std::vector<std::shared_ptr<const GrassChunk>>>();
@@ -367,11 +436,12 @@ namespace grass {
       }
       out.resident = r.list;
       out.residentRevision = r.revision;
-      // In view: the farthest first, each with the tufts kept at its nearest point to the camera's target.
+      // In view: farthest first. Only the explicit Thin option reduces density.
+      Timed timedVisible(Profile::Visible);
       r.draws.clear();
       out.target[0] = target.x;
       out.target[1] = target.z;
-      out.reach = std::min(static_cast<float>(g_settings.distance) * ground.cellSize, kTuftReach);
+      out.reach = static_cast<float>(g_settings.distance) * ground.cellSize;
       const auto& list = *r.list;
       for (std::uint32_t i = 0; i < list.size(); ++i) {
         const GrassChunk& chunk = *list[i];
@@ -379,18 +449,19 @@ namespace grass {
         if (!InView(out, chunk.box, nearest, farthest)) continue;
         const float dx = std::max({chunk.box[0] - target.x, 0.0f, target.x - chunk.box[3]});
         const float dz = std::max({chunk.box[2] - target.z, 0.0f, target.z - chunk.box[5]});
-        const float along = std::sqrt(dx * dx + dz * dz);
-        if (along >= out.reach) continue;
-        // the shader fades each tuft out over a band above its share: those up to 1.25 times it are drawn
-        const float kept = 1.25f * KeptAt(along, kTuftFull) * out.keep;
-        if (kept <= 0.0f) continue;
-        const size_t blades = static_cast<size_t>(std::upper_bound(chunk.keys.begin(), chunk.keys.end(), kept) - chunk.keys.begin());
-        if (!blades) continue;
-        r.draws.push_back({farthest, {i, chunk.ends[blades - 1]}});
+        if (dx * dx + dz * dz > out.reach * out.reach) continue;
+        const size_t tufts = out.thin ? static_cast<size_t>(std::upper_bound(chunk.keys.begin(), chunk.keys.end(), 1.25f * out.keep) - chunk.keys.begin())
+                                      : chunk.vertices.size();
+        if (!tufts) continue;
+        r.draws.push_back({farthest, {i, static_cast<std::uint32_t>(tufts * kTuftVertices)}});
       }
       std::sort(r.draws.begin(), r.draws.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
       out.draws.clear();
       for (const auto& d : r.draws) out.draws.push_back(d.second);
+      if (g_settings.profile) {
+        g_profile.resident += list.size();
+        g_profile.draws += out.draws.size();
+      }
     }
 
     // Screen: whether any chunk of green ground is in view (the map read once, as for the world blades). A map whose
@@ -408,9 +479,21 @@ namespace grass {
       return !any;
     }
 
+    void PublishFrame();
+
     void Publish(void*) {
+      {
+        Timed timed(Profile::Total);
+        PublishFrame();
+      }
+      ProfileFrame();
+    }
+
+    void PublishFrame() {
       GrassFrame& out = g_published[RenderLayer_PublishIndex() & 1];
       out.valid = false;
+      out.resident.reset();
+      out.cells.reset();
       CGameMode* mode = g_modeMgr.GetGameMode();
       CWorld* world = mode ? mode->scene : nullptr;
       const CView* view = mode ? mode->camera : nullptr;
@@ -419,12 +502,11 @@ namespace grass {
         ForgetResidency();
         return;
       }
-      if (g_rebuild) {
-        g_rebuild = false;
-        ForgetResidency();
-      }
       const GroundGeometry& ground = *world->ground;
-      if (ground.width <= 0 || ground.cellSize <= 0.0f || ground.cells.size() != static_cast<size_t>(ground.width) * ground.height) return;
+      if (ground.width <= 0 || ground.height <= 0 || ground.cellSize <= 0.0f || ground.cells.size() != static_cast<size_t>(ground.width) * ground.height) {
+        ForgetResidency();
+        return;
+      }
       const RendererViewport& vp = g_renderer->viewport;
       if (vp.width <= 0 || vp.height <= 0 || !Invert(view->frame.view.values, out.toWorld)) return;
       std::copy_n(view->frame.view.values, 12, out.fromWorld);
@@ -437,13 +519,13 @@ namespace grass {
       out.gameWidth = vp.width;
       out.gameHeight = vp.height;
       out.thin = g_settings.thin;
+      out.amount = 0.65f * static_cast<float>(g_settings.amount) / 100.0f;
       out.keep = g_settings.thin ? 0.5f : 1.0f;
       out.world = g_settings.mode == Mode::World && !g_worldFailed.load(std::memory_order_relaxed);
       out.time = Foliage_ShaderTime();
       const FoliagePlace place = Foliage_Place(false);
       out.flowers = g_settings.flowers && place.flowers >= 0 ? 0.12f : 0.0f;
       out.palette = std::max(place.flowers, 0);
-      out.dew = g_settings.dew ? Dew(Foliage_LocalMinute()) : 0.0f;
       out.wind[0] = out.wind[1] = 0.0f;
       if (Foliage_SharedWind()) {
         const FoliageWind wind = Foliage_WindAt(out.time);
@@ -463,10 +545,24 @@ namespace grass {
       feet.clear();
       if (life > 0.0f) {
         for (CGameActor* actor : world->actors)
-          if (actor && actor->render.visible && actor->render.shadowVisible && feet.size() < 256) feet.push_back(actor->placement.position);
+          if (actor && actor->render.visible && actor->render.shadowVisible && feet.size() < 256) feet.push_back({actor, actor->placement.position});
         g_building.tracker.Update(feet, now, life);
       }
-      BuildTrample(g_building.tracker.Steps(), now, life, out.trample, g_building.sums);
+      // The steps' grid rebuilt only when a step came or went, and while steps fade, kFadeSteps times over their life
+      // (a byte's fade is 1/127 of it: steps of under 2 %, unseen) - not every frame. The render side uploads it on a
+      // new revision alone.
+      TrampleGrid& grid = g_building.lastTrample;
+      const std::deque<Step>& steps = g_building.tracker.Steps();
+      const unsigned stepsSeen = g_building.tracker.Revision();
+      const bool fading = grid.texels && now - g_building.trampleBuilt >= life / kFadeSteps;
+      if (stepsSeen != g_building.trampleSteps || fading) {
+        Timed timed(Profile::Trample);
+        g_building.trampleSteps = stepsSeen;
+        g_building.trampleBuilt = now;
+        BuildTrample(steps, now, life, grid, g_building.sums, g_building.texels);
+        ++grid.revision;
+      }
+      out.trample = grid;  // the texels shared, not copied
 
       const vector3d& target = view->camera.target;
       if (out.world) {
@@ -476,7 +572,6 @@ namespace grass {
         return;
       }
       if (g_residency.list) ForgetResidency();
-      out.resident.reset();
       out.draws.clear();
       out.inView = GreenInView(out, ground);
       if (!out.inView) return;  // no green ground in view: no passes, no depth needed
@@ -505,6 +600,22 @@ namespace grass {
         DrawGrass(frame, in);
     }
 
+    void (CGameMode::*g_end)();
+    struct ModeHook : CGameMode {
+      void EndDetour() {
+        ForgetResidency();
+        g_building.tracker.Clear();
+        (this->*g_end)();
+      }
+    };
+
+    void (*g_shutdownManagers)();
+    void Shutdown() {
+      ForgetResidency();
+      GrassMapShutdown();
+      g_shutdownManagers();
+    }
+
     void Release(reshade::api::device* device, void*) {
       ReleaseGrassEffect(device);
       ReleaseGrassWorld(device);
@@ -514,15 +625,16 @@ namespace grass {
   void RebuildGrass() { g_rebuild = true; }
 
   std::atomic<bool> g_worldFailed{false};
-  std::atomic<float> g_targetScale{1.0f};
 
-  bool InstallGrass(const RoHostApi*) {
+  bool InstallGrass(const RoHostApi* host) {
+    if (!ro::Hook(host, &ShutdownManagers, &Shutdown, g_shutdownManagers, kName) ||
+        !ro::HookVirtual<&CGameMode::End>(host, &ModeHook::EndDetour, g_end, kName)) return false;
     RenderLayer_SetStageDemand(&Stage, [](unsigned published, unsigned stage) {
       return stage == RenderLayerStage_Opaque && g_published[published & 1].valid;
     });
     if (g_settings.mode == Mode::World) PrepareGrassWorld();
     PrepareGrassEffect();
-    return RenderLayer_AddPublishCallback(&Publish, nullptr) && RenderLayer_AddStageCallback(&Stage, nullptr) &&
+    return RenderLayer_AddPublishCallback(&Publish, nullptr) && RenderLayer_AddLateStageCallback(&Stage, nullptr) &&
            RenderLayer_AddReleaseCallback(&Release, nullptr);
   }
 }

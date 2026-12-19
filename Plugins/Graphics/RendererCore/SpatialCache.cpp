@@ -10,7 +10,7 @@
 // destructor) drops the cache, and so does a change of the root's dirty flag. Inserted or removed models change
 // no bounds; the leaves' object lists are read live by CView::Render. Recursive CollectNode calls and picking
 // (WorldRayQuery, its own walk) run unchanged.
-#include "WorldQueue.h"
+#include "Renderer.h"
 #include "OptimizeSwitchApi.h"
 
 #include "Contents/World/WorldModelView.h"

@@ -2,6 +2,8 @@
 // for code points the family lacks, so Hangul always shows), glyphs are rasterised with GetGlyphOutlineW
 // (GGO_GRAY8_BITMAP) into one atlas texture shared by every face, uploaded once per frame when glyphs were added.
 // Font effects: outline (the glyph drawn at eight offsets under it) and shadow (one offset copy); others are ignored.
+// Rml::ReleaseFontResources (a size change in game) empties the faces and the atlas; the version makes RmlUi lay out
+// its text again with the new glyphs.
 #include "CustomUI.h"
 
 #include "../../../ThirdParty/rmlui/Source/Core/FontEffectOutline.h"
@@ -9,6 +11,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <map>
@@ -160,9 +163,20 @@ namespace {
       return width;
     }
 
-    int GetVersion(Rml::FontFaceHandle) override { return 1; }
+    int GetVersion(Rml::FontFaceHandle) override { return m_version; }
 
-    void ReleaseFontResources() override {}
+    void ReleaseFontResources() override {
+      SelectObject(m_dc, GetStockObject(SYSTEM_FONT));  // a font selected into the DC can't be deleted
+      for (const auto& entry : m_faces) {
+        DeleteObject(entry.second->font);
+        if (entry.second->fallback) DeleteObject(entry.second->fallback);
+      }
+      m_faces.clear();
+      std::fill(m_pixels.begin(), m_pixels.end(), 0u);
+      m_shelfX = 0, m_shelfY = 1, m_shelfHeight = 0;
+      m_dirty = true;
+      ++m_version;
+    }
 
     void Flush() {
       if (!m_dirty) {
@@ -261,6 +275,7 @@ namespace {
     std::vector<std::uint32_t> m_pixels;
     int m_shelfX = 0, m_shelfY = 1, m_shelfHeight = 0;  // row 0 left clear
     bool m_dirty = false;
+    int m_version = 1;
     Rml::TextureHandle m_texture = 0;
     Rml::CallbackTextureSource m_source{[this](const Rml::CallbackTextureInterface& texture) {
       Flush();

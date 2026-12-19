@@ -1,6 +1,6 @@
 name = "SmoothSprites"
 category = "Graphics"
-version = "2.1.0"
+version = "3.0.0"
 description = "Smooths character and monster animations with extra frames. On by default."
 libs = ["winmm.lib"]
 

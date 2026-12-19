@@ -35,9 +35,8 @@ namespace gamecontrol {
     // Host.cpp: off the game thread.
     PluginList, PluginSet, PluginEnable, PluginDisable, ClientRestart, ClientLaunch, Instances,
     // Internal: the game's own quit (MM_QUIT), used by client_restart.
-    Quit, Extension,
-    // Panel.cpp: extension panels (game thread, world ready).
-    Panels, PanelSet,
+    Quit,
+    Extensions, Describe, Get, Set, Invoke, Query,
   };
 
   // What the instance registry records about the game (written by the game thread on change).
@@ -56,6 +55,9 @@ namespace gamecontrol {
   void AbandonClick();
   bool StartServer(int port, const RoHostApi* host);
   int ServerPort();
+  // Actions.cpp (game thread), for game_wait.
+  bool WindowShown(const Json& window);
+  unsigned CountActors(CGameMode& game, const std::string& name, const std::string& kind);
   bool InstallPanel(const RoHostApi* host);
   void UpdatePanel(CGameMode* game, ULONGLONG now);
   void LogAction(const char* tool, bool failed, ULONGLONG elapsed);
@@ -83,8 +85,8 @@ namespace gamecontrol {
   Json SendGameMessage(const Json& arguments, CMode& mode, CGameMode* game);
   // Game thread only, with the world ready: every tool after SendMsg in Tool.
   Json RunAction(Tool tool, const Json& arguments, CGameMode& game);
-  Json RunExtension(CGameMode& game, const Json& request);
-  Json RunPanels(Tool tool, const Json& arguments, CGameMode& game);
+  Json RunGeneric(Tool tool, const Json& arguments, CGameMode& game);
+  bool Matches(const Json& actual, const std::string& op, const Json& expected);
   Json RunForm(Tool tool, const Json& arguments);
 }
 

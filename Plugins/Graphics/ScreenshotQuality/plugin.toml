@@ -1,6 +1,6 @@
 name = "ScreenshotQuality"
 category = "Graphics"
-version = "1.0.0"
+version = "1.1.0"
 description = "Sets the JPEG quality of screenshots."
 
 [settings.Quality]

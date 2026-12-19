@@ -13,7 +13,9 @@
 // - ParticleDensity below 100: CEffectPrim::Render (hooked) skips drawing a fixed share of the sprite particles
 //   (PP_3DPARTICLE family, the kinds a crowd spawns by the thousand), chosen by a hash of the particle so the same ones
 //   stay hidden from frame to frame (no flicker). They still move, age and end exactly as before.
-// Every detour runs the original while OptimizeSwitch is off.
+// Every detour runs the original while OptimizeSwitch is off. All three hooks are installed whenever the plugin is
+// enabled, so the GameControl "Particles" panel can switch them at run time; each detour checks its setting first and
+// calls the original straight through when it is off (at density 100 no particle is skipped).
 #include "RoPlugin.h"
 #include "OptimizeSwitchApi.h"
 
@@ -24,10 +26,13 @@
 #include "Render/Primitives/RenderPrimitive.h"
 #include "Render/Primitives/RenderQueues.h"
 #include "Render/Renderer.h"
+#include "../../System/GameControl/GameControlApi.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <functional>
+#include <iterator>
 #include <vector>
 
 namespace {
@@ -36,14 +41,18 @@ namespace {
   void (CRenderer::*g_submitTriangle)(RenderTriangle&, int);
   void (CRendererDX9::*g_drawDepthQueue)(bool, std::vector<DepthPrimitive>&);
   void (CEffectPrim::*g_render)(int);
+  bool g_cull, g_group;
   unsigned g_density = 100;
+  bool g_initialCull, g_initialGroup;
+  unsigned g_initialDensity = 100;
+  bool g_ready;
 
   bool Beyond(float a, float b, float c, float limit) { return a > limit && b > limit && c > limit; }
   bool Before(float a, float b, float c) { return a < -1.0f && b < -1.0f && c < -1.0f; }
 
   struct RendererHook : CRenderer {
     void SubmitTriangleDetour(RenderTriangle& triangle, int flags) {
-      if (OptimizeSwitch_Enabled()) {
+      if (g_cull && OptimizeSwitch_Enabled()) {
         const RenderVertex* v = triangle.vertices;
         const float right = static_cast<float>(this->viewport.width) + 1.0f;
         const float bottom = static_cast<float>(this->viewport.height) + 1.0f;
@@ -59,7 +68,7 @@ namespace {
 
   struct RendererDX9Hook : CRendererDX9 {
     void DrawDepthQueueDetour(bool sort, std::vector<DepthPrimitive>& queue) {
-      if (sort && &queue == &this->additiveQueue && OptimizeSwitch_Enabled()) {
+      if (g_group && sort && &queue == &this->additiveQueue && OptimizeSwitch_Enabled()) {
         std::stable_sort(queue.begin(), queue.end(), [](const DepthPrimitive& a, const DepthPrimitive& b) {
           return std::less<const CTexture*>{}(a.primitive->texture, b.primitive->texture);
         });
@@ -86,7 +95,7 @@ namespace {
 
   struct PrimHook : CEffectPrim {
     void RenderDetour(int argument) {
-      if (SpriteParticle(this->state.count) && OptimizeSwitch_Enabled()) {
+      if (g_density < 100 && SpriteParticle(this->state.count) && OptimizeSwitch_Enabled()) {
         // A particle's address is fixed for its life: the same particles stay hidden.
         std::uint32_t h = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(this) >> 4);
         h ^= h >> 16;
@@ -97,6 +106,39 @@ namespace {
       (this->*g_render)(argument);
     }
   };
+
+  using gamecontrol::ControlKind;
+  const gamecontrol::PanelControl controls[] = {
+    {L"Particle density (%)", ControlKind::Range, nullptr, 25, 100,
+     [](CGameMode&) { return int(g_density); }, [](CGameMode&, int v) { g_density = unsigned(std::clamp(v, 25, 100)); }},
+    {L"Skip off-screen effect sprites", ControlKind::Toggle, nullptr, 0, 1,
+     [](CGameMode&) { return int(g_cull); }, [](CGameMode&, int v) { g_cull = v != 0; }},
+    {L"Group glowing effects by image (DirectX 9)", ControlKind::Toggle, nullptr, 0, 1,
+     [](CGameMode&) { return int(g_group); }, [](CGameMode&, int v) { g_group = v != 0; }},
+    {L"Restore saved values", ControlKind::Action, nullptr, 0, 0, nullptr, [](CGameMode&, int) {
+       g_density = g_initialDensity, g_cull = g_initialCull, g_group = g_initialGroup;
+     }},
+  };
+  const gamecontrol::ExtensionPanel panel = {
+    L"Particles", L"Cheaper skill-effect drawing. Changes apply at once; Save keeps them.", controls,
+    unsigned(std::size(controls)), [](CGameMode&, wchar_t* text, unsigned size) {
+      swprintf_s(text, size, L"Optimizations %ls", OptimizeSwitch_Enabled() ? L"on" : L"off (OptimizeSwitch)");
+    }};
+}
+
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Graphics/Effects"; }
+
+RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_ready ? &panel : nullptr; }
+
+RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {
+  static char text[96];
+  if (written) {
+    g_initialDensity = g_density, g_initialCull = g_cull, g_initialGroup = g_group;
+    return text;
+  }
+  std::snprintf(text, sizeof(text), "{\"CullOffscreen\":%s,\"GroupAdditive\":%s,\"ParticleDensity\":%u}",
+                g_cull ? "true" : "false", g_group ? "true" : "false", g_density);
+  return text;
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
@@ -104,24 +146,17 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
-  const bool cull = host->SettingBool(kName, "CullOffscreen");
-  const bool group = host->SettingBool(kName, "GroupAdditive");
+  g_cull = g_initialCull = host->SettingBool(kName, "CullOffscreen");
+  g_group = g_initialGroup = host->SettingBool(kName, "GroupAdditive");
   const long long density = host->SettingInt(kName, "ParticleDensity");
-  g_density = static_cast<unsigned>(density < 25 ? 25 : density > 100 ? 100 : density);
-  if (!cull && !group && g_density == 100) {
-    host->Log("%s: every setting off, nothing to do", kName);
-    return true;
-  }
-  if (cull && !ro::Hook(host, &CRenderer::SubmitTriangle, &RendererHook::SubmitTriangleDetour, g_submitTriangle, kName)) {
+  g_density = g_initialDensity = static_cast<unsigned>(density < 25 ? 25 : density > 100 ? 100 : density);
+  if (!ro::Hook(host, &CRenderer::SubmitTriangle, &RendererHook::SubmitTriangleDetour, g_submitTriangle, kName) ||
+      !ro::Hook(host, &CRendererDX9::DrawDepthQueue, &RendererDX9Hook::DrawDepthQueueDetour, g_drawDepthQueue, kName) ||
+      !ro::HookVirtual<&CEffectPrim::Render>(host, &PrimHook::RenderDetour, g_render, kName)) {
     return false;
   }
-  if (group && !ro::Hook(host, &CRendererDX9::DrawDepthQueue, &RendererDX9Hook::DrawDepthQueueDetour, g_drawDepthQueue, kName)) {
-    return false;
-  }
-  if (g_density < 100 && !ro::HookVirtual<&CEffectPrim::Render>(host, &PrimHook::RenderDetour, g_render, kName)) {
-    return false;
-  }
-  host->Log("%s: off-screen culling %s, additive grouping %s, particle density %u%%", kName, cull ? "on" : "off",
-            group ? "on (DirectX 9)" : "off", g_density);
+  g_ready = true;
+  host->Log("%s: off-screen culling %s, additive grouping %s, particle density %u%%", kName, g_cull ? "on" : "off",
+            g_group ? "on (DirectX 9)" : "off", g_density);
   return true;
 }

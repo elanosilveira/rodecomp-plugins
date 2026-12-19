@@ -40,6 +40,7 @@ namespace {
   struct MapHook : CGameMode {
     void DrawMinimapDetour() {
       g_layer.clear();
+      if (!cui::Enabled()) return (this->*g_drawMinimap)();
       auto& queue = g_renderer->noDepthAlphaQueue;
       const auto first = queue.size();
       (this->*g_drawMinimap)();

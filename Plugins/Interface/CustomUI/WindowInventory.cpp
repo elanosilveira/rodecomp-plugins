@@ -117,8 +117,10 @@ namespace {
       // The list changes rarely: compare a hash of what is shown before building it.
       cui::Hash hash;
       hash.Add(static_cast<std::uint64_t>(m_tab));
+      // Worn items are not in m_inventoryItems (the game moves them to the equipment slots), so every entry is shown,
+      // as UIItemWnd::FilterItem does. A card's wearLocation holds where it can be inserted, not where it is worn.
       for (const ITEM_INFO& item : g_session.m_inventoryItems) {
-        if (TabOf(item) == m_tab && item.wearLocation == 0) {
+        if (TabOf(item) == m_tab) {
           hash.Add(item.itemIndex);
           hash.Add(static_cast<std::uint64_t>(item.quantity));
           hash.Add(item.itemId);
@@ -129,7 +131,7 @@ namespace {
         m_hash = hash.value;
         m_items.clear();
         for (const ITEM_INFO& item : g_session.m_inventoryItems) {
-          if (TabOf(item) == m_tab && item.wearLocation == 0) {
+          if (TabOf(item) == m_tab) {
             m_items.push_back({static_cast<int>(item.itemIndex), cui::ItemIcon(item), item.quantity});
           }
         }

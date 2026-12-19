@@ -80,12 +80,6 @@ RENDERLAYER_API void RenderLayer_SetWorldDemand(RenderLayerWorldCallback callbac
 // command itself and the game's draw is skipped. False: it recorded nothing.
 using RenderLayerDrawCallback = bool (*)(const RenderLayerDraw& draw, void* user);
 using RenderLayerDrawFilter = bool (*)(const void* command, void* user);
-class CTexture;
-// Game-thread opt-in for skipping opaque command generation. Ground blocks pass no textures;
-// model nodes pass their texture table. Water and blended draws still use the command filter.
-using RenderLayerWorldFilter = bool (*)(bool ground, CTexture* const* textures, unsigned count);
-RENDERLAYER_API bool RenderLayer_AddScopedDraw(RenderLayerDrawCallback callback, void* user, RenderLayerDrawFilter filter,
-                                             RenderLayerWorldFilter canCache);
 // Runs before `device` goes away: destroy everything created on it (programs included).
 using RenderLayerReleaseCallback = void (*)(reshade::api::device* device, void* user);
 
@@ -94,10 +88,18 @@ RENDERLAYER_API bool RenderLayer_AddWorldCallback(RenderLayerWorldCallback callb
 RENDERLAYER_API void RenderLayer_RemoveWorldCallback(RenderLayerWorldCallback callback, void* user);
 RENDERLAYER_API bool RenderLayer_AddDrawCallback(RenderLayerDrawCallback callback, void* user, RenderLayerDrawFilter filter = nullptr);
 RENDERLAYER_API void RenderLayer_RemoveDrawCallback(RenderLayerDrawCallback callback, void* user);
+// (0.8.1) Whether the draw callback has anything to draw in the frame of this publication slot (`stage` is unused).
+// A frame where no draw callback has any lets the renderer keep its fast paths (sprite batching): set it whenever the
+// filter can only accept commands of frames that published something.
+RENDERLAYER_API void RenderLayer_SetDrawDemand(RenderLayerDrawCallback callback, RenderLayerDemand demand);
 RENDERLAYER_API bool RenderLayer_AddReleaseCallback(RenderLayerReleaseCallback callback, void* user);
 RENDERLAYER_API void RenderLayer_RemoveReleaseCallback(RenderLayerReleaseCallback callback, void* user);
 RENDERLAYER_API bool RenderLayer_AddStageCallback(RenderLayerStageCallback callback, void* user);
 RENDERLAYER_API void RenderLayer_RemoveStageCallback(RenderLayerStageCallback callback, void* user);
+// (0.7.5) A stage callback that runs after every one added with RenderLayer_AddStageCallback, whatever the plugins'
+// load order: for a pass over the whole picture of the stage (antialiasing). RenderLayer_SetStageDemand applies to it
+// too, and it is removed with RenderLayer_RemoveStageCallback.
+RENDERLAYER_API bool RenderLayer_AddLateStageCallback(RenderLayerStageCallback callback, void* user);
 
 // (0.5.0) Frame publishing. The callbacks above may run on another thread than the game's, while the game already
 // builds the next frame (RendererDX12's RenderThread setting): they must only read state handed over by a publish
@@ -224,6 +226,15 @@ RENDERLAYER_API bool RenderLayer_UploadBuffer(const RenderLayerFrame& frame, Ren
 // Draws `vertexCount` of its vertices of `stride` bytes from `firstVertex` with the bound pass.
 RENDERLAYER_API void RenderLayer_DrawBuffer(const RenderLayerFrame& frame, const RenderLayerBuffer* buffer, unsigned stride,
                                             unsigned firstVertex, unsigned vertexCount);
+// (0.8.4) Instanced drawing where RENDERLAYER_INSTANCING is 1 (Direct3D 12, Vulkan, OpenGL; the preprocessor defines
+// it 0 elsewhere, and on Direct3D 9 this draws nothing: draw the expanded vertices with RenderLayer_DrawBuffer).
+// Draws `instances` instances of `verticesPerInstance` vertices with the bound pass, instance i reading element i of
+// the buffer (`stride` bytes each, from the first): the program's inputs read it per instance (input_element
+// instance_step_rate = 1), and the vertex shader tells the vertices of an instance apart by SV_VertexID
+// (0..verticesPerInstance-1 on every device). SV_InstanceID is not available (reshadefx has no GLSL/SPIR-V builtin
+// for it): put what an instance needs in its element.
+RENDERLAYER_API void RenderLayer_DrawInstances(const RenderLayerFrame& frame, const RenderLayerBuffer* buffer, unsigned stride,
+                                               unsigned verticesPerInstance, unsigned instances);
 
 // Copies the picture so far into `destination`: a texture the size and format of the target, created with
 // copy_dest | shader_resource usage and kept in the shader_resource state.

@@ -1,6 +1,6 @@
 name = "ParticleRenderer"
 category = "Performance"
-version = "1.0.0"
+version = "1.1.1"
 description = "Makes skill effects cheaper to draw: effect sprites that are entirely off screen are skipped before they are prepared, and glowing (additive) effects can be grouped by image so the graphics card draws them together. Skills keep their timing; with the default settings the picture is the same."
 
 [dependencies]

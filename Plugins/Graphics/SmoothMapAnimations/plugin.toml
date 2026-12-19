@@ -1,6 +1,6 @@
 name = "SmoothMapAnimations"
 category = "Graphics"
-version = "1.1.0"
+version = "2.0.0"
 description = "Smooths moving objects on maps. On by default."
 
 [dependencies]

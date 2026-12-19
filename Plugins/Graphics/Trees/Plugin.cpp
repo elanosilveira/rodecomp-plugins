@@ -54,6 +54,8 @@ namespace trees {
   }
 }
 
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Vegetation"; }
+
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
   using namespace trees;
   return !g_installed ? nullptr : g_looks ? &fullPanel : &swayPanel;

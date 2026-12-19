@@ -15,7 +15,6 @@
 
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -163,79 +162,15 @@ public:
   void SubmitDraw(D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void* vertices, UINT vertexCount, UINT stride,
                   const std::uint16_t* indices, std::uint32_t key, const DrawConstants& constants) override;
 
-  // FastDraw (RendererCore/FastDraw.h), on the recording thread under the device lock. World meshes stay in a GPU
-  // arena (streamed from upload memory when it is full), are transformed on the GPU and batched: a batch is culled
-  // by a compute pass against each draw's bounds and drawn with one ExecuteIndirect per pipeline. Textures are picked
-  // in the shader by their persistent index in the shader-visible heap. Off (fast stays null) without resource binding
-  // tier 2 or with RENDERERDX12_FAST=0.
-  bool WorldReady() const override;
-  void World(const WorldDraw& draw, std::uint32_t key, const DrawConstants& constants, GpuResource* first, GpuResource* second) override;
-  void ReleaseWorld(std::uint64_t id) override;
+  // FastDraw (RendererCore/FastDraw.h), on the recording thread under the device lock: sprites drawn instanced, their
+  // textures picked in the shader by their persistent index in the shader-visible heap. Off (fast stays null) without
+  // resource binding tier 2 or with RENDERERDX12_FAST=0.
   bool Sprites(const SpriteQuad* quads, UINT count, std::uint32_t key, const DrawConstants& constants) override;
   // Gathered quads (Sprites) or sprites read in place from the frame (the paired alpha pass); instantiated for both.
   template <class Sprite>
   bool SubmitSprites(const Sprite* sprites, UINT count, std::uint32_t key, const DrawConstants& constants, bool paired);
 
 private:
-  // One ExecuteIndirect command (m_worldSignature): root constants b0, root constants b1, vertex buffer, draw.
-  struct WorldCommand {
-    std::uint32_t constants[24];
-    float clip[16];
-    std::uint32_t textures[2];
-    float fogStart, fogEnd;
-    D3D12_VERTEX_BUFFER_VIEW view;
-    D3D12_DRAW_ARGUMENTS draw;
-  };
-  // What the visibility pass reads: the command, then the mesh's object-space bounds.
-  struct CullRecord {
-    WorldCommand command;
-    float minimum[3], pad0;
-    float maximum[3], pad1;
-  };
-  // One run of a batch's draws sharing a pipeline, as the visibility pass reads it (byte offsets): `source` into the
-  // pass's input (run table, then the records), `destination` and `countOffset` from the batch's argument space.
-  struct WorldRun {
-    UINT source, count, destination, countOffset;
-  };
-  // A large batch seen again with the same records and pipelines (a static sequence): from its second sighting its run
-  // table and records stay in `resident` (default heap), so a hit only compares, with no upload and no run building.
-  struct StaticBatch {
-    std::vector<CullRecord> records;
-    std::vector<ID3D12PipelineState*> pipelines;
-    std::vector<WorldRun> runs;
-    ComPtr<ID3D12Resource> resident;
-    UINT64 inputBytes = 0;  // run table + records
-    UINT64 lastFence = 0;   // the fence value of the last submission that reads `resident`
-    UINT64 lastUse = 0;     // m_staticClock at the last sighting
-  };
-  struct RetiredBuffer {
-    UINT64 fence;
-    ComPtr<ID3D12Resource> buffer;
-  };
-  std::vector<StaticBatch> m_staticBatches;
-  std::vector<RetiredBuffer> m_staticRetired;
-  UINT64 m_staticClock = 0;
-  std::vector<WorldRun> m_worldRuns;  // scratch for FlushWorld
-  // The pending batch's static sequence entry: a hit, or a fresh candidate filled with it; null below kStaticMin.
-  StaticBatch* FindStaticBatch(bool& hit);
-  // Builds m_worldRuns for the pending batch with a run table of `tableBytes` before the records.
-  void BuildWorldRuns(UINT& tableBytes);
-  // The pending batch culled on the CPU into upload memory and drawn with exact counts (small batches, or when the
-  // frame slot's argument space is used up).
-  void DrawWorldOnCpu();
-  // World visibility hooks: after CreateFastObjects succeeds, and in Close once the GPU is idle.
-  void SetupWorldVisibility();
-  void TeardownWorldVisibility();
-  struct MeshEntry {
-    UINT64 offset, bytes;
-    UINT64 lastFence;  // the fence value of the last submission that draws it
-  };
-  // An arena range whose mesh was released or evicted while the GPU may still read it: free once `fence` is reached.
-  struct ArenaRelease {
-    UINT64 fence, offset, bytes;
-  };
-  std::vector<ArenaRelease> m_arenaReleases;
-  void ReleaseArenaRanges();
   HRESULT CreateFastObjects();
   void FillPipelineState(std::uint32_t key, D3D12_GRAPHICS_PIPELINE_STATE_DESC& desc);
   ID3D12PipelineState* FastPipeline(std::uint32_t key, PsoCacheDX12::Kind kind);
@@ -246,52 +181,20 @@ private:
   void StartPipelineCache();
   void ClosePipelineCache();
   PsoCacheDX12 m_psoCache;
-  // The world batch so far, recorded: before any other command goes into the list (Record), a submit or a callback.
-  void FlushWorld();
   // Root parameter 3 (the bindless table): the whole shader-visible heap, after each root bind.
   void BindFastTable();
   bool m_fastBound = false;  // parameter 3 is bound since the last root bind
   // The index of `texture` in the bindless table: its persistent shader-visible descriptor, written with its view.
   UINT FrameSlot(const DX12Texture& texture);
-  bool ArenaAllocate(UINT64 bytes, UINT64& offset);
-  void ArenaFree(UINT64 offset, UINT64 bytes);
-  // Arena space of meshes not drawn in the submission being recorded, at most once per submission.
-  void EvictStaleMeshes();
-  // Explicit buffer transitions from the tracked state. Before a game list ends (SubmitJob, DirectScope) EndFastList
-  // returns the arena and the arguments buffer to COMMON, so every list starts them there, whether the lists run in one
-  // ExecuteCommandLists or several.
-  void TransitionBuffer(ID3D12Resource* buffer, D3D12_RESOURCE_STATES& state, D3D12_RESOURCE_STATES next);
-  void EndFastList();
-  D3D12_RESOURCE_STATES m_arenaState = D3D12_RESOURCE_STATE_COMMON;
-  D3D12_RESOURCE_STATES m_argumentState = D3D12_RESOURCE_STATE_COMMON;  // of m_arguments[m_frame]
-  // A mesh copy from upload memory into the arena, recorded at the start of the batch that first draws it.
-  struct WorldUpload {
-    ID3D12Resource* source;
-    UINT64 sourceOffset, destinationOffset, bytes;
-  };
-  std::vector<WorldUpload> m_worldUploads;
   // Records `constants` as root parameter 0 unless they are what is bound already.
   void BindConstants(const DrawConstants& constants);
-  UINT64 m_arenaSize = 0;
   bool m_fastReady = false;
   // fastEnabled, RENDERERDX12_FAST is not 0 and resource binding tier 2 or better: the root signature then has the
-  // world constants (parameter 2) and the bindless table (parameter 3), shared with the device's own draws.
+  // draw's texture indices (parameter 2) and the bindless table (parameter 3), shared with the device's own draws.
   bool m_fastCapable = false;
-  bool m_holdWorld = false;      // Record leaves the world batch pending (FastDraw's own commands, FlushWorld itself)
-  ComPtr<ID3D12RootSignature> m_cullRoot;
-  ComPtr<ID3D12PipelineState> m_cullPipeline;
-  ComPtr<ID3D12CommandSignature> m_worldSignature;
-  ComPtr<ID3DBlob> m_worldShader, m_worldShaderLightmapped, m_spriteShader, m_billboardShader, m_fastPixelShader;
+  ComPtr<ID3DBlob> m_spriteShader, m_billboardShader, m_fastPixelShader;
   ComPtr<ID3DBlob> m_indexedVertex, m_indexedLightmapped;
-  std::unordered_map<std::uint32_t, ComPtr<ID3D12PipelineState>> m_worldPipelines, m_spritePipelines, m_billboardPipelines;
-  ComPtr<ID3D12Resource> m_arena;
-  std::map<UINT64, UINT64> m_arenaFree;  // offset -> bytes, coalesced
-  std::unordered_map<std::uint64_t, MeshEntry> m_meshes;
-  UINT64 m_evictFence = 0;  // the fence value being recorded at the last eviction pass (one per submission)
-  ComPtr<ID3D12Resource> m_arguments[FrameCount];  // the cull pass's output, per frame slot
-  UINT m_argumentsUsed[FrameCount] = {};
-  std::vector<CullRecord> m_worldPending;                 // the world batch, in the game's order
-  std::vector<ID3D12PipelineState*> m_worldPipelineOf;    // the pipeline of each pending record
+  std::unordered_map<std::uint32_t, ComPtr<ID3D12PipelineState>> m_spritePipelines, m_billboardPipelines;
 
   struct UploadPage {
     ComPtr<ID3D12Resource> buffer;
@@ -373,8 +276,7 @@ private:
     UINT64 sorted = 0;
     LONGLONG sortTicks = 0;
     // FastDraw
-    UINT64 worldDraws = 0, worldBatches = 0, worldIndirect = 0, worldUnculled = 0, worldStreamed = 0;
-    UINT64 worldUploads = 0, worldUploadBytes = 0, worldEvicted = 0, sprites = 0, spriteBatches = 0;
+    UINT64 sprites = 0, spriteBatches = 0;
     double gpuMs = 0;
     UINT gpuFrames = 0, frames = 0;
     ULONGLONG start = 0;

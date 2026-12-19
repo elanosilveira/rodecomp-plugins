@@ -50,11 +50,12 @@ namespace perf {
     std::vector<Thread> g_threads;
     std::vector<std::uint32_t> g_samples[2];
     int g_generation;
+    std::uint64_t g_mainSamples;
     ProcessStats g_process;
     TcpStats g_tcp;
 
     std::vector<Range> g_code;  // the loaded modules, sorted; the monitor thread's own
-    int g_configuredRate;
+    std::atomic<int> g_configuredRate;  // the setting, or what the GameControl panel chose since
     std::atomic<int> g_rate;
     std::atomic<std::uint64_t> g_rateUntil;  // ticks; 0: the setting is in use
     std::atomic<int> g_rateFloor;
@@ -265,6 +266,7 @@ namespace perf {
         words.push_back(static_cast<std::uint32_t>(capture.time >> 32));
         words.insert(words.end(), capture.frames, capture.frames + capture.count);
       }
+      g_mainSamples += main;
       ReleaseSRWLockExclusive(&g_lock);
       return main;
     }
@@ -524,7 +526,7 @@ namespace perf {
         if (until != 0 && now >= until) {
           std::uint64_t expected = until;
           if (g_rateUntil.compare_exchange_strong(expected, 0)) {
-            g_rate.store(g_configuredRate, std::memory_order_release);
+            g_rate.store(g_configuredRate.load(std::memory_order_acquire), std::memory_order_release);
           }
         }
         const int wanted = SampleRate();
@@ -586,7 +588,7 @@ namespace perf {
   }
 
   void StartMonitor(int samplesPerSecond) {
-    g_configuredRate = samplesPerSecond;
+    g_configuredRate.store(samplesPerSecond);
     g_rate.store(samplesPerSecond);
     g_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_generationWords = std::max(MinGenerationWords, static_cast<std::size_t>(samplesPerSecond) * WordsPerSecondPerHz);
@@ -617,7 +619,23 @@ namespace perf {
   }
 
   int ConfiguredSampleRate() {
-    return g_configuredRate;
+    return g_configuredRate.load(std::memory_order_acquire);
+  }
+
+  void SetConfiguredSampleRate(int hz) {
+    hz = std::clamp(hz, 0, MaxSampleRate);
+    g_configuredRate.store(hz, std::memory_order_release);
+    // A rate asked for a while keeps running; it ends at the new setting.
+    if (g_rateUntil.load(std::memory_order_acquire) == 0) {
+      SetSampleRate(hz, 0);
+    }
+  }
+
+  std::uint64_t MainSamples() {
+    AcquireSRWLockShared(&g_lock);
+    const auto count = g_mainSamples;
+    ReleaseSRWLockShared(&g_lock);
+    return count;
   }
 
   int AchievedSampleRate() {

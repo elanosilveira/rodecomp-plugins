@@ -1,0 +1,121 @@
+name = "DX12Diagnostics"
+category = "Graphics"
+version = "1.1.0"
+description = "Stores troubleshooting sessions in DX12Diagnostics beside the game or in the temporary folder. Enable only while troubleshooting."
+libs = ["dxgi.lib", "d3d12.lib", "version.lib", "user32.lib", "advapi32.lib"]
+
+[dependencies]
+RendererDX12 = "^5.3.0"
+
+[settings.EnableDred]
+type = "bool"
+label = "Record GPU breadcrumbs (DRED)"
+description = "On by default while this plugin is enabled. Records the last GPU commands and page faults before a hang or driver reset. Slows rendering while turned on."
+default = true
+
+[settings.DebugLayer]
+type = "bool"
+label = "Enable Direct3D 12 debug layer"
+description = "Validates DirectX 12 calls and saves warnings and errors into the report. Requires Windows Graphics Tools to be installed and significantly slows rendering."
+default = false
+
+[settings.WriteMiniDump]
+type = "bool"
+label = "Save crash minidump (.dmp)"
+description = "On by default. Crash and stall dumps may contain private data from game memory. Share only with trusted recipients."
+default = true
+
+[settings.DisablePsoCache]
+type = "bool"
+label = "Disable pipeline cache"
+description = "Skips loading and saving cached pipelines to test whether a stale or driver-incompatible cache causes the crash."
+default = false
+
+[settings.DisableFastDrawing]
+type = "bool"
+label = "Disable fast sprite drawing"
+description = "Turns off instanced bindless sprite drawing to test whether shader model 5.1 features trigger a driver crash."
+default = false
+
+[settings.DisableDirectSwapChain]
+type = "bool"
+label = "Disable direct swap chain rendering"
+description = "Always renders through an offscreen scene texture instead of drawing directly into the swap chain."
+default = false
+
+[settings.DisableTableReuse]
+type = "bool"
+label = "Disable descriptor table reuse"
+description = "Stops reusing descriptor tables inside each frame."
+default = false
+
+[settings.GpuBasedValidation]
+type = "bool"
+label = "Validate on the GPU (enables the debug layer; very slow)"
+default = false
+
+[settings.SynchronizedQueueValidation]
+type = "bool"
+label = "Validate queue synchronization (enables the debug layer)"
+default = false
+
+[settings.EnableDredContexts]
+type = "bool"
+label = "Include GPU command labels with DRED (on by default)"
+default = true
+
+[settings.ReportLiveObjects]
+type = "bool"
+label = "Report remaining GPU objects on shutdown (enables the debug layer)"
+default = false
+
+[settings.TrackResourceLifetime]
+type = "bool"
+label = "Trace texture use, memory and release"
+default = false
+
+[settings.HangWatchdog]
+type = "bool"
+label = "Save a report when rendering stalls"
+default = false
+
+[settings.HangTimeoutSeconds]
+type = "int"
+label = "Rendering stall threshold (seconds)"
+default = 30
+min = 5
+max = 600
+
+[settings.KeepSessions]
+type = "int"
+label = "Sessions to keep (0 keeps all; older reports are deleted)"
+default = 10
+min = 0
+max = 100
+
+[settings.DisableEarlySubmit]
+type = "bool"
+label = "Disable early submission to the GPU"
+default = false
+
+[settings.EnableGpuTiming]
+type = "bool"
+label = "Measure GPU rendering time"
+default = false
+
+[settings.EnableRendererStats]
+type = "bool"
+label = "Log rendering statistics"
+default = false
+
+[settings.Offscreen]
+type = "bool"
+label = "Test without presenting frames (no visible game updates)"
+default = false
+
+[settings.SubmissionGroup]
+type = "int"
+label = "Frames per submission when limiting presentation or testing offscreen (0 = automatic)"
+default = 0
+min = 0
+max = 8

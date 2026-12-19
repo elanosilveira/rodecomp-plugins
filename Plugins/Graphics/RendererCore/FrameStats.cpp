@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <cstring>
 
-StageTotals g_stages{0, 0, 0, 0, 0, 0, 0, 0, 0, RendererStageOther};
+StageTotals g_stages{0, 0, 0, 0, 0, 0, 0, RendererStageOther};
 BuildTotals g_build{};
 namespace {
   SRWLOCK lock = SRWLOCK_INIT;
@@ -102,7 +102,7 @@ void PresentMeasured(RenderDevice& device) {
   next.size = sizeof(next);
   next.v1 = {frames, successes, double(end - windowStart) / hz, g_stages.opaque * perFrame,
              g_stages.ground * perFrame, g_stages.alpha * perFrame, queues * perFrame, presents * us / attempts,
-             g_stages.groundMeshes, g_stages.modelMeshes, g_stages.spriteBatches, g_stages.sprites};
+             0, 0, g_stages.spriteBatches, g_stages.sprites};
   for (unsigned i = 0; i < RendererStageCount; ++i) {
     const auto& s = g_stages.stage[i];
     next.stage[i] = {s.draws, s.vertices, s.triangles, s.ticks * us};

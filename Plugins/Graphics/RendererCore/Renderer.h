@@ -5,7 +5,7 @@
 
 #include "RenderDevice.h"
 #include "Texture.h"
-#include "WorldQueue.h"
+#include "RoPlugin.h"
 
 #include <cstdint>
 #include <cstring>
@@ -95,7 +95,6 @@ struct PluginFrameQueues {
   bool lightmapOn = false;
   unsigned char multitexture = 0;
   unsigned sequence = 0;
-  WorldFrame world;
   bool batchSprites = false;
 
   // Copies of what the game owns outside its pools, sized before they are filled (pointers into them stay valid).
@@ -172,10 +171,8 @@ public:
   bool SaveScreenshot(const char* filename, int format, CTexture* overlay, const tagRECT* rectangle);
 
   RenderDevice* device;
-  WorldQueue world;
   std::shared_ptr<const PluginFrameQueues> replayWorld;
   EffectVertices effects;
-  void DrawMeshes(const std::vector<WorldBatch>& batches);
   unsigned clearColor = 0;
   unsigned lastTick = 0;
   unsigned frames = 0;
@@ -219,5 +216,10 @@ private:
   std::vector<std::uint32_t> m_captured;
   std::vector<std::uint32_t> m_lockedBackBuffer;
 };
+
+extern PluginRenderer* g_worldRenderer;
+// The FastGeometry setting: sprite batching and the view culling cache (SpatialCache.cpp).
+extern bool g_fastGeometry;
+bool InstallSpatialCache(const RoHostApi* host);
 
 #endif

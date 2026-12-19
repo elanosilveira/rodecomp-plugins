@@ -871,7 +871,7 @@ namespace perf {
       CopySamples(thread, span.from, span.to, words);
       ParseSamples(words, samples);
       if (samples.empty() && SampleRate() == 0) {
-        throw std::runtime_error("the flame graph is off: call perf_set_sample_rate or perf_capture, or set PerfMonitor's SampleRate above 0");
+        throw std::runtime_error("the flame graph is off: use GameControl's set_sample_rate action, perf_set_sample_rate or a positive SampleRate setting");
       }
       out.insert_or_assign("thread", thread);
       WriteSpan(out, span);

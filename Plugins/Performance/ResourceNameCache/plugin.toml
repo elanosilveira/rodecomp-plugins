@@ -1,0 +1,8 @@
+name = "ResourceNameCache"
+category = "Performance"
+version = "1.0.0"
+libs = ["winmm.lib"]
+description = "Finds already loaded game files faster: the file name the game asks for is remembered with the file it found, instead of working the name out again on every request. The shadow under every monster and dropped item asks for its picture on every frame, so crowds and loot piles ask thousands of times per second. The same files are used."
+
+[dependencies]
+OptimizeSwitch = "^2.0.0"

@@ -52,6 +52,19 @@ struct RenderLayerBackend {
   reshade::api::resource_view nullTexture;
   void (*bindViews)(reshade::api::pipeline_layout, const reshade::api::resource_view*, unsigned);
   const bool* viewsFailed = nullptr;
+  // Vulkan (null elsewhere): draws go into render passes RenderLayer opens itself. flush ends the open one before
+  // anything that is not a draw (barriers, copies, clears); bindTargets replaces bind_render_targets_and_depth_stencil.
+  void (*flush)(const RenderLayerFrame& frame) = nullptr;
+  void (*bindTargets)(const RenderLayerFrame& frame, reshade::api::resource_view target, reshade::api::resource_view depth) = nullptr;
+  // Vulkan: the uniforms are a uniform buffer (SPIR-V has no root constants), written per bind.
+  void (*pushUniforms)(const RenderLayerFrame& frame, reshade::api::pipeline_layout layout, const void* data, unsigned bytes) = nullptr;
+  // Vulkan: a kept buffer drawn with its stride (the stride is dynamic state there, not part of the binding): `count`
+  // vertices from `first`, `instances` times.
+  void (*drawBuffer)(const RenderLayerFrame& frame, reshade::api::resource buffer, unsigned stride, unsigned first, unsigned count,
+                     unsigned instances) = nullptr;
+  // OpenGL (null elsewhere): after each bind_pipeline, the state ReShade's bind sets that effects need otherwise
+  // (Direct3D's 0..1 clip depth).
+  void (*boundPipeline)(const RenderLayerFrame& frame) = nullptr;
 };
 
 namespace renderlayer {
@@ -65,7 +78,8 @@ namespace renderlayer {
   bool HasWorldCallbacks();
   bool NeedsPass(unsigned published, unsigned stage);
   bool HasDrawCallbacks();
-  bool CanCacheWorld(bool ground, CTexture* const* textures, unsigned count);
+  // Whether a draw callback has work in the frame of that publication slot (RenderLayer_SetDrawDemand).
+  bool DrawsIn(unsigned published);
   bool HasStageCallbacks();
   // Runs the publish callbacks on the game's thread; returns the index published.
   unsigned Publish();
@@ -117,6 +131,14 @@ namespace renderlayer {
   reshade::api::resource_view WorldDepthDX9();
   // LayerDX12.cpp: registers with RendererDX12's world stage and draws. False when RendererDX12 is not loaded.
   bool RegisterLayerDX12(const RoHostApi* host);
+  // LayerVulkan.cpp: subscribes to RendererCore's native world callbacks. False when RendererCore is not loaded.
+  bool RegisterLayerVulkan(const RoHostApi* host);
+  // The native renderer in use is RendererVulkan with a device effects can draw on.
+  bool ActiveVulkan();
+  // LayerOpenGL.cpp: subscribes to RendererCore's native world callbacks. False when RendererCore is not loaded.
+  bool RegisterLayerOpenGL(const RoHostApi* host);
+  // The native renderer in use is RendererOpenGL.
+  bool ActiveOpenGL();
 }
 
 #endif

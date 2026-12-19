@@ -1,6 +1,6 @@
 name = "RendererCore"
 category = "Graphics"
-version = "3.0.2"
+version = "4.1.0"
 description = "Adds enabled renderer plugins to Settings > Graphics > Graphics API. If the selected renderer cannot start, the game uses DirectX 9."
 libs = ["gdi32.lib", "user32.lib", "winmm.lib"]
 
@@ -9,6 +9,6 @@ OptimizeSwitch = "^2.0.0"
 
 [settings.FastGeometry]
 type = "bool"
-label = "Accelerate world and sprite rendering"
-description = "Cache static geometry on the graphics card and draw groups of sprites together. Turn this off if objects or effects look incorrect."
+label = "Accelerate sprite rendering"
+description = "Draw groups of characters, monsters and effects together, and reuse the map's visible area while the camera stays still. The picture is unchanged. Turn this off if characters or effects look incorrect."
 default = false

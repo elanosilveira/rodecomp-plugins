@@ -12,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+std::atomic<unsigned> diagFlagsDX12{0};
+
 namespace {
   DeviceDX12* g_device;
   // RendererDX12_GetStats may run on a background reader (PerfMonitor): it holds this shared while it reads the device,
@@ -22,13 +24,87 @@ namespace {
   std::vector<std::pair<RendererDX12DrawCallback, void*>> g_drawCallbacks;
   // One per draw callback, in the same order; null: the callback wants every command.
   std::vector<RendererDX12DrawFilter> g_drawFilters;
-  std::vector<RendererDX12WorldFilter> g_worldFilters;
   std::vector<std::pair<RendererDX12StageCallback, void*>> g_stageCallbacks;
   std::vector<std::pair<RendererDX12PublishCallback, void*>> g_publishCallbacks;
   bool g_renderThread;
   RendererDX12WorldCallback g_filteredWorld;
   RendererDX12StageCallback g_filteredStage;
   bool (*g_passWanted)(unsigned sequence, unsigned stage);
+  RendererDX12DrawCallback g_demandDraw;
+  bool (*g_drawWanted)(unsigned sequence);
+  RendererDX12DiagnosticSink g_diagSink = {};
+  void* g_diagUser = nullptr;
+  SRWLOCK g_diagLock = SRWLOCK_INIT;
+}
+
+bool RendererDX12_SetDiagnosticSink(const RendererDX12DiagnosticSink* sink, void* user) {
+  AcquireSRWLockExclusive(&g_diagLock);
+  if (!sink) {
+    g_diagSink = {};
+    g_diagUser = nullptr;
+  } else if (!((sink->version == 1 && sink->size >= offsetof(RendererDX12DiagnosticSink, initializing)) ||
+               (sink->version == 2 && sink->size >= sizeof(*sink)))) {
+    ReleaseSRWLockExclusive(&g_diagLock);
+    return false;
+  } else {
+    g_diagSink = {};
+    std::memcpy(&g_diagSink, sink, sink->version == 1 ? offsetof(RendererDX12DiagnosticSink, initializing) : sizeof(*sink));
+    g_diagUser = user;
+  }
+  diagFlagsDX12.store(!sink ? 0u : DiagActive | (g_diagSink.trackResources ? DiagResources : 0u) |
+                      (g_diagSink.markers ? DiagMarkers : 0u));
+  ReleaseSRWLockExclusive(&g_diagLock);
+  return true;
+}
+
+void DiagInitializingDX12(ID3D12Device* device, IDXGIFactory4* factory) {
+  AcquireSRWLockShared(&g_diagLock);
+  const auto fn = g_diagSink.initializing;
+  void* user = g_diagUser;
+  ReleaseSRWLockShared(&g_diagLock);
+  if (fn) fn(device, factory, user);
+}
+
+void DiagStageDX12(const char* name, unsigned code, unsigned long long value) {
+  if (!diagFlagsDX12.load(std::memory_order_relaxed)) return;
+  AcquireSRWLockShared(&g_diagLock);
+  const auto fn = g_diagSink.stage;
+  void* user = g_diagUser;
+  ReleaseSRWLockShared(&g_diagLock);
+  if (fn) fn(name, code, value, user);
+}
+
+void DiagInitFailedDX12(const char* stage, long hr) {
+  AcquireSRWLockShared(&g_diagLock);
+  const auto fn = g_diagSink.initFailed;
+  void* user = g_diagUser;
+  ReleaseSRWLockShared(&g_diagLock);
+  if (fn) fn(stage, hr, user);
+}
+
+void DiagDeviceReadyDX12(ID3D12Device* device, IDXGIFactory4* factory, IDXGISwapChain3* swapChain,
+                         const RendererDX12DeviceInfo& info) {
+  AcquireSRWLockShared(&g_diagLock);
+  const auto fn = g_diagSink.deviceReady;
+  void* user = g_diagUser;
+  ReleaseSRWLockShared(&g_diagLock);
+  if (fn) fn(device, factory, swapChain, &info, user);
+}
+
+void DiagDeviceLostDX12(ID3D12Device* device, const char* where, long hr) {
+  AcquireSRWLockShared(&g_diagLock);
+  const auto fn = g_diagSink.deviceLost;
+  void* user = g_diagUser;
+  ReleaseSRWLockShared(&g_diagLock);
+  if (fn) fn(device, where, hr, user);
+}
+
+void DiagDeviceClosingDX12(ID3D12Device* device) {
+  AcquireSRWLockShared(&g_diagLock);
+  const auto fn = g_diagSink.deviceClosing;
+  void* user = g_diagUser;
+  ReleaseSRWLockShared(&g_diagLock);
+  if (fn) fn(device, user);
 }
 
 bool RendererDX12_AddPublishCallback(RendererDX12PublishCallback callback, void* user) {
@@ -144,7 +220,6 @@ bool RendererDX12_AddDrawCallback(RendererDX12DrawCallback callback, void* user)
   }
   g_drawCallbacks.push_back(entry);
   g_drawFilters.push_back(nullptr);
-  g_worldFilters.push_back(nullptr);
   return true;
 }
 
@@ -158,21 +233,8 @@ void RendererDX12_RemoveDrawCallback(RendererDX12DrawCallback callback, void* us
   const auto found = std::find(g_drawCallbacks.begin(), g_drawCallbacks.end(), std::make_pair(callback, user));
   if (found != g_drawCallbacks.end()) {
     g_drawFilters.erase(g_drawFilters.begin() + (found - g_drawCallbacks.begin()));
-    g_worldFilters.erase(g_worldFilters.begin() + (found - g_drawCallbacks.begin()));
     g_drawCallbacks.erase(found);
   }
-}
-
-bool RendererDX12_SetWorldFilter(RendererDX12DrawCallback callback, void* user, RendererDX12WorldFilter filter) {
-  const auto it = std::find(g_drawCallbacks.begin(), g_drawCallbacks.end(), std::make_pair(callback, user));
-  if (it == g_drawCallbacks.end() || !g_drawFilters[it - g_drawCallbacks.begin()]) return false;
-  g_worldFilters[it - g_drawCallbacks.begin()] = filter;
-  return true;
-}
-
-bool RendererDX12_CanCacheWorld(bool ground, CTexture* const* textures, unsigned count) {
-  for (auto filter : g_worldFilters) if (!filter || !filter(ground, textures, count)) return false;
-  return true;
 }
 
 bool DrawWantedDX12(const void* command) {
@@ -266,6 +328,19 @@ extern "C" __declspec(dllexport) void RendererDX12_SetLayerDemand(RendererDX12Wo
   g_filteredWorld = world;
   g_filteredStage = stage;
   g_passWanted = wanted;
+}
+
+// A layer's draw callback may say per frame whether it has anything to draw: a frame where it has nothing keeps the
+// renderer's fast paths. Other draw callbacks always count.
+extern "C" __declspec(dllexport) void RendererDX12_SetDrawDemand(RendererDX12DrawCallback callback, bool (*wanted)(unsigned)) {
+  g_demandDraw = callback;
+  g_drawWanted = wanted;
+}
+
+bool DrawsInDX12(unsigned sequence) {
+  for (const auto& entry : g_drawCallbacks)
+    if (entry.first != g_demandDraw || !g_drawWanted || g_drawWanted(sequence)) return true;
+  return false;
 }
 
 bool PassNeededDX12(unsigned sequence, unsigned stage) {

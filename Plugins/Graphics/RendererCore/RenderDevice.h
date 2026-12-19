@@ -140,11 +140,12 @@ public:
   bool Deferring() const { return extensions && extensions->Deferring(); }
   void Mark(const char* point) { if (extensions) extensions->Mark(point); }
   void MapTexture(const void* owner, GpuResource* texture) { if (extensions) extensions->MapTexture(owner, texture); }
+  // The texture draws go to, null for the scene.
+  GpuResource* DrawTarget() { return Target(); }
   RenderExtensions* extensions = nullptr;
   NativeDevice* native = nullptr;
   FastDraw* fast = nullptr;
   bool fastEnabled = false;
-  void DrawWorld(const WorldDraw& draw, GpuResource* texture, GpuResource* lightmap);
   bool DrawSprites(const SpriteQuad* quads, UINT count);
   bool DrawAlphaSprites(const SpriteSource* sprites, UINT count);
   DeviceStateDX12 state;

@@ -4,7 +4,7 @@
 
 #include "RendererCoreApi.h"
 #include "RenderSystem.h"
-#include "WorldQueue.h"
+#include "Renderer.h"
 #include "FrameStats.h"
 #include "Contents/Actors/RenderObject.h"
 #include "UI/Window/UIWindowMgr.h"
@@ -268,8 +268,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   }
   g_fastGeometry = host->version >= 6 && host->SettingBool(kName, "FastGeometry");
   if (g_fastGeometry) {
-    if (!InstallGroundCache(host) || !InstallModelCache(host) || !InstallSpatialCache(host)) return false;
-    host->Log("%s: GPU world geometry and sprite batching enabled", kName);
+    if (!InstallSpatialCache(host)) return false;
+    host->Log("%s: sprite batching and view culling cache enabled", kName);
   }
   return host->Replace(FunctionAddress(&EnumerateRenderBackends), FunctionAddress(&AvailableBackends), kName) &&
          host->Replace(FunctionAddress(&EnumerateRenderAdapters), FunctionAddress(&AvailableAdapters), kName) &&

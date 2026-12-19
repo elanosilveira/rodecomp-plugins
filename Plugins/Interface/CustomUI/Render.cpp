@@ -3,9 +3,13 @@
 // no-depth alpha queue, drawn in submission order after the world), so the documents are drawn by whichever renderer
 // the game uses (DirectX 7, 9, or RendererDX12's DirectX 12) with no shader of ours. Textures are CTextures of the
 // game (TextureCache::CreateTexture, A8R8G8B8, filled with CTexture::Upload).
-// - Vertices live in per-frame arenas, kept for three frames: RendererDX12 may draw a frame on its render thread
-//   while the game builds the next one (it copies commands when the frame is published, but the copy is made later
-//   than our Submit).
+// - Each compiled geometry keeps its vertices converted to the game's format for the last translation and texture
+//   it was drawn with, so an unchanged element submits the same buffer frame after frame with no per-vertex work.
+//   A buffer that is replaced or released is freed three frames later: RendererDX12 may draw a frame on its render
+//   thread while the game builds the next one (it copies commands when the frame is published, later than Submit).
+// - Geometry too large for one command, or clipped by a scissor region it crosses, is converted every frame into
+//   per-frame arenas, kept three frames for the same reason. Geometry wholly inside the scissor region takes the
+//   cached path; wholly outside it is skipped.
 // - Colours: RmlUi's are premultiplied, the game's queue blends SRCALPHA / INVSRCALPHA: converted back to straight.
 // - Scissor regions clip the triangles on the CPU; transforms are applied to the vertices on the CPU; clip masks and
 //   layers (filters) are not supported (RmlUi then draws unclipped / unfiltered).
@@ -43,9 +47,21 @@ namespace {
   constexpr char kGamePrefix[] = "?game/";  // RmlUi passes '?' sources through unresolved
   constexpr char kIconPrefix[] = "?icon/";  // an RCDATA PNG of CustomUI.dll (Icons.rc), by resource name
 
+  // The game-format copy of a geometry for one translation and texture. Never written once built.
+  struct Converted {
+    std::unique_ptr<RenderVertex[]> vertices;
+    std::unique_ptr<std::uint16_t[]> indices;
+  };
+
   struct Geometry {
     std::vector<Rml::Vertex> vertices;
     std::vector<int> indices;
+    float left = 0, top = 0, right = 0, bottom = 0;  // bounds before translation
+    std::unique_ptr<Converted> converted;
+    Rml::Vector2f translation;
+    const CTexture* texture = nullptr;  // with its UV scale: a released Texture's address can be reused
+    float u = 0, v = 0;
+    unsigned builtFrame = 0;
   };
 
   struct Texture {
@@ -121,10 +137,24 @@ namespace {
       auto* geometry = new Geometry;
       geometry->vertices.assign(vertices.begin(), vertices.end());
       geometry->indices.assign(indices.begin(), indices.end());
+      if (!geometry->vertices.empty()) {
+        geometry->left = geometry->right = geometry->vertices[0].position.x;
+        geometry->top = geometry->bottom = geometry->vertices[0].position.y;
+        for (const Rml::Vertex& v : geometry->vertices) {
+          geometry->left = std::min(geometry->left, v.position.x);
+          geometry->right = std::max(geometry->right, v.position.x);
+          geometry->top = std::min(geometry->top, v.position.y);
+          geometry->bottom = std::max(geometry->bottom, v.position.y);
+        }
+      }
       return reinterpret_cast<Rml::CompiledGeometryHandle>(geometry);
     }
 
-    void ReleaseGeometry(Rml::CompiledGeometryHandle handle) override { delete reinterpret_cast<Geometry*>(handle); }
+    void ReleaseGeometry(Rml::CompiledGeometryHandle handle) override {
+      auto* geometry = reinterpret_cast<Geometry*>(handle);
+      Retire(std::move(geometry->converted));
+      delete geometry;
+    }
 
     void RenderGeometry(Rml::CompiledGeometryHandle handle, Rml::Vector2f translation, Rml::TextureHandle textureHandle) override {
       const Geometry& geometry = *reinterpret_cast<const Geometry*>(handle);
@@ -132,8 +162,19 @@ namespace {
       if (!texture || !texture->texture || geometry.indices.empty()) {
         return;
       }
+      if (!m_transformOn && m_scissorOn) {
+        const float left = geometry.left + translation.x, right = geometry.right + translation.x;
+        const float top = geometry.top + translation.y, bottom = geometry.bottom + translation.y;
+        if (right <= m_scissor[0] || left >= m_scissor[2] || bottom <= m_scissor[1] || top >= m_scissor[3]) {
+          return;  // wholly clipped away
+        }
+        if (left >= m_scissor[0] && right <= m_scissor[2] && top >= m_scissor[1] && bottom <= m_scissor[3]) {
+          SubmitCached(*reinterpret_cast<Geometry*>(handle), translation, *texture);
+          return;
+        }
+      }
       if (!m_scissorOn && !m_transformOn) {
-        Submit(geometry, translation, *texture);
+        SubmitCached(*reinterpret_cast<Geometry*>(handle), translation, *texture);
         return;
       }
       SubmitClipped(geometry, translation, *texture);
@@ -192,6 +233,7 @@ namespace {
         delete texture;
       }
       released.clear();
+      m_retired[m_frame % kFrames].clear();
     }
 
     Rml::TextureHandle Create(int width, int height, const std::uint32_t* pixels) {
@@ -259,6 +301,54 @@ namespace {
       g_renderer->Submit(command, RSF_ALPHA | RSF_NO_DEPTH);
     }
 
+    // A converted buffer may still be read by a queued command: free it three frames from now.
+    void Retire(std::unique_ptr<Converted> converted) {
+      if (converted) m_retired[m_frame % kFrames].push_back(std::move(converted));
+    }
+
+    // Unchanged geometry submits its game-format copy as is; a new translation or texture builds a new copy once.
+    void SubmitCached(Geometry& geometry, Rml::Vector2f t, const Texture& texture) {
+      const int vertexCount = static_cast<int>(geometry.vertices.size());
+      const int indexCount = static_cast<int>(geometry.indices.size());
+      if (vertexCount > kChunkVertices || indexCount > kChunkVertices * 3) {
+        SubmitClipped(geometry, t, texture);  // too big for one command: split into triangles
+        return;
+      }
+      const bool current = geometry.converted && geometry.texture == texture.texture && geometry.u == texture.u &&
+                           geometry.v == texture.v && geometry.translation == t;
+      if (!current) {
+        if (geometry.converted && geometry.builtFrame == m_frame) {
+          Submit(geometry, t, texture);  // drawn twice this frame at different places: don't rebuild per draw
+          return;
+        }
+        auto converted = std::make_unique<Converted>();
+        converted->vertices.reset(new RenderVertex[vertexCount]);
+        converted->indices.reset(new std::uint16_t[indexCount]);
+        Convert(geometry, t, texture, converted->vertices.get(), converted->indices.get());
+        Retire(std::move(geometry.converted));
+        geometry.converted = std::move(converted);
+        geometry.texture = texture.texture;
+        geometry.u = texture.u;
+        geometry.v = texture.v;
+        geometry.translation = t;
+        geometry.builtFrame = m_frame;
+      }
+      Queue(geometry.converted->vertices.get(), vertexCount, geometry.converted->indices.get(), indexCount, texture);
+    }
+
+    static void Convert(const Geometry& geometry, Rml::Vector2f t, const Texture& texture, RenderVertex* vertices, std::uint16_t* indices) {
+      const int vertexCount = static_cast<int>(geometry.vertices.size());
+      const int indexCount = static_cast<int>(geometry.indices.size());
+      for (int i = 0; i < vertexCount; ++i) {
+        const Rml::Vertex& v = geometry.vertices[i];
+        Put(vertices[i], v.position.x + t.x, v.position.y + t.y, Straight(v.colour), v.tex_coord.x * texture.u,
+            v.tex_coord.y * texture.v);
+      }
+      for (int i = 0; i < indexCount; ++i) {
+        indices[i] = static_cast<std::uint16_t>(geometry.indices[i]);
+      }
+    }
+
     void Submit(const Geometry& geometry, Rml::Vector2f t, const Texture& texture) {
       Arena& arena = m_arenas[m_frame % kFrames];
       const int vertexCount = static_cast<int>(geometry.vertices.size());
@@ -269,14 +359,7 @@ namespace {
         SubmitClipped(geometry, t, texture);  // too big for one command: split into triangles
         return;
       }
-      for (int i = 0; i < vertexCount; ++i) {
-        const Rml::Vertex& v = geometry.vertices[i];
-        Put(vertices[i], v.position.x + t.x, v.position.y + t.y, Straight(v.colour), v.tex_coord.x * texture.u,
-            v.tex_coord.y * texture.v);
-      }
-      for (int i = 0; i < indexCount; ++i) {
-        indices[i] = static_cast<std::uint16_t>(geometry.indices[i]);
-      }
+      Convert(geometry, t, texture, vertices, indices);
       Queue(vertices, vertexCount, indices, indexCount, texture);
     }
 
@@ -413,6 +496,7 @@ namespace {
 
     Arena m_arenas[kFrames];
     std::vector<CTexture*> m_released[kFrames];
+    std::vector<std::unique_ptr<Converted>> m_retired[kFrames];
     unsigned m_frame = 0;
     Texture* m_white = nullptr;
     bool m_scissorOn = false;

@@ -2,12 +2,15 @@
 // as the game polls it outside WindowProc). An owned,
 // non-activating palette leaves focus in the game. Only UpdatePanel calls plugins.
 #include "Control.h"
-#include "GameControlApi.h"
+#include "Registry.h"
+#include "Explorer.h"
 #include "RoPlugin.h"
 #include "Client/Application/ApplicationWindow.h"
 #include "Client/Mode/CGameMode.h"
 #include <algorithm>
 #include <array>
+#include <set>
+#include <deque>
 #include <string>
 #include <vector>
 
@@ -25,8 +28,7 @@ Event logRing[capacity];
 unsigned head, used, revision;
 std::vector<const ExtensionPanel*> panels;
 // Index-aligned with panels: plugin name and optional settings export.
-struct Owner { std::string plugin; PanelSettings settings; std::string category; };
-std::vector<Owner> owners;
+std::vector<Provider> owners;
 decltype(&WindowProc) nextProc;
 HWND palette;
 const RoHostApi* hostApi;
@@ -51,20 +53,34 @@ unsigned seen;
 ULONGLONG refresh;
 std::vector<Event> snapshot;
 std::vector<int> values;
-std::vector<int> order; // panel indices grouped by category, then by title
-std::wstring status;
+// Layout is independent of the extension registry: MCP IDs and persistence stay with the original provider.
+struct Section {
+  unsigned owner;
+  int first, end;
+  bool folded=false;
+  std::wstring status;
+  void (*restoreOne)(unsigned)=nullptr;
+};
+struct Page {
+  std::string category;
+  std::wstring title;
+  std::vector<Section> sections;
+  std::vector<const PanelControl*> controls;
+};
+std::vector<Page> pages;
 std::wstring notice;
 ULONGLONG noticeUntil;
 
-enum class Action { None, Hide, Page, Pause, Errors, Copy, Clear, Control, Save };
+enum class Action { None, Hide, Page, Pause, Errors, Copy, Clear, Control, Save, Fold, SectionFold, Restore };
+std::set<std::string> folded; // categories collapsed in the sidebar, for this session
 struct Button { RECT box; Action action; int id, value; bool slider=false; };
 std::vector<Button> buttons;
 int hover = -1;
 int dragging = -1;
 RECT clipBox = {0,0,width,height};
-struct Change { const PanelControl* control; int value; };
+struct Change { const PanelControl* control; int value; void (*restore)(unsigned)=nullptr; };
 std::vector<Change> pending;
-bool saveRequested;
+int saveRequested=-1;
 
 void Fill(HDC dc, RECT rect, COLORREF paint) {
   SetDCBrushColor(dc,paint);
@@ -108,7 +124,18 @@ void ButtonAt(HDC dc, RECT r, const wchar_t* text, Action action, int id = 0, in
   const COLORREF color = look == Look::Primary ? white : ink;
   const int textW = *text ? TextWidth(dc,text,regular) : 0;
   int x = (r.left + r.right - ((glyph ? 16 : 0) + (glyph && textW ? 8 : 0) + textW)) / 2;
-  if (glyph) { Glyph(dc,{x,r.top,x+16,r.bottom},glyph,color,iconsSmall); x += 24; }
+  if (glyph==L'\x25AD') {
+    const int top=(r.top+r.bottom)/2-6;
+    for(int k=0;k<=15;k+=3) {
+      Fill(dc,{x+k,top,x+k+2,top+2},color);
+      Fill(dc,{x+k,top+12,x+k+2,top+14},color);
+    }
+    for(int k=3;k<12;k+=3) {
+      Fill(dc,{x,top+k,x+2,top+k+2},color);
+      Fill(dc,{x+15,top+k,x+17,top+k+2},color);
+    }
+    x+=24;
+  } else if (glyph) { Glyph(dc,{x,r.top,x+16,r.bottom},glyph,color,iconsSmall); x += 24; }
   if (textW) Label(dc,{x,r.top,x+textW+2,r.bottom},text,color,regular);
 }
 void ScrollThumb(HDC dc, int x, int top, int bottom, int scroll, int total) {
@@ -204,19 +231,26 @@ void Sidebar(HDC dc) {
   int y=top-sideScroll;
   Row(dc,y,-1,L"Activity log",0xE81C); y+=34;
   const std::string* group=nullptr;
-  for (int i : order) {
-    const std::string& category=owners[i].category;
+  for (int i=0;i<int(pages.size());++i) {
+    const std::string& category=pages[i].category;
+    const bool closed=folded.count(category)!=0;
     if (!group || *group!=category) {
       group=&category;
       std::wstring name(category.begin(),category.end());
       for (auto& ch : name) ch=towupper(ch);
-      Glyph(dc,{16,y+6,34,y+28},CategoryIcon(category),dim,iconsSmall);
-      Label(dc,{40,y+6,editX-12,y+28},name.empty()?L"OTHER":name.c_str(),dim,caption);
+      // The heading folds its category; the id is the first panel of the group.
+      const RECT r={8,y+4,editX-12,y+28};
+      const bool hot=Push(r,Action::Fold,i);
+      if (hot) Round(dc,r,hoverBg,6);
+      Glyph(dc,{16,y+6,34,y+28},CategoryIcon(category),hot?ink:dim,iconsSmall);
+      Label(dc,{40,y+6,editX-36,y+28},name.empty()?L"OTHER":name.c_str(),hot?ink:dim,caption);
+      Glyph(dc,{editX-36,y+6,editX-18,y+28},closed?0xE76C:0xE70D,dim,iconsTiny);
       y+=30;
     }
-    Row(dc,y,i,panels[i]->title,0); y+=26;
+    if (closed) continue;
+    Row(dc,y,i,pages[i].title.c_str(),0); y+=26;
   }
-  if (panels.empty()) { Label(dc,{20,y,editX-10,y+26},L"No plugin panels",dim,regular); y+=26; }
+  if (pages.empty()) { Label(dc,{20,y,editX-10,y+26},L"No plugin panels",dim,regular); y+=26; }
   sideHeight=y+sideScroll-top+8;
   SelectClipRgn(dc,nullptr);
   clipBox={0,0,width,height};
@@ -276,30 +310,59 @@ void Activity(HDC dc) {
 
 // Controls scroll as one list under a fixed heading; the restore action is a heading button.
 void Extension(HDC dc) {
-  const auto& p=*panels[page];
-  const int restore=RestoreControl(p);
+  const auto& layout=pages[page];
+  const auto& first=layout.sections.front();
+  const auto& main=*panels[first.owner];
+  const bool grouped=layout.sections.size()>1;
   int right=contentR;
-  if (owners[page].settings) right=HeadButton(dc,right,L"Save",0xE74E,Action::Save,0,Look::Primary);
-  if (restore>=0) right=HeadButton(dc,right,L"Restore",0xE777,Action::Control,restore,Look::Ghost);
-  Heading(dc,p.title,p.description,right);
-  if (!ready || values.size()!=p.count) {
+  if (!grouped) {
+    if (owners[first.owner].settings) right=HeadButton(dc,right,L"Save settings",0xE74E,Action::Save,first.owner,Look::Secondary);
+    if (RestoreControl(main)>=0) right=HeadButton(dc,right,L"Restore",0xE777,Action::Restore,0,Look::Ghost);
+  }
+  Heading(dc,layout.title.c_str(),grouped?L"Select a section heading to expand or collapse it.":main.description,right);
+  if (!ready || values.size()!=layout.controls.size()) {
     Glyph(dc,{contentL,bodyTop+20,contentR,bodyTop+70},0xE909,faint,icons);
     Label(dc,{contentL,bodyTop+70,contentR,bodyTop+100},ready?L"Reading controls\u2026":L"Enter a map to use these controls",dim,regular,DT_CENTER);
     return;
   }
-  const RECT pill={contentL,headY+80,contentR,headY+106};
-  Round(dc,pill,field,8,fieldEdge);
-  Glyph(dc,{pill.left+8,pill.top,pill.left+28,pill.bottom},0xE946,accent,iconsSmall);
-  Label(dc,{pill.left+34,pill.top,pill.right-10,pill.bottom},status.empty()?L"Live preview":status.c_str(),ink,regular);
-  const int view=bodyBottom-bodyTop;
+  const int top=grouped?headY+80:bodyTop;
+  if (!grouped) {
+    const RECT pill={contentL,headY+80,contentR,headY+106};
+    Round(dc,pill,field,8,fieldEdge);
+    Glyph(dc,{pill.left+8,pill.top,pill.left+28,pill.bottom},0xE946,accent,iconsSmall);
+    Label(dc,{pill.left+34,pill.top,pill.right-10,pill.bottom},first.status.empty()?L"Live preview":first.status.c_str(),ink,regular);
+  }
+  const int view=bodyBottom-top;
   offset=std::clamp(offset,0,std::max(0,contentHeight-view));
-  clipBox={editX,bodyTop,width,bodyBottom};
-  IntersectClipRect(dc,editX,bodyTop,width,bodyBottom);
-  int y=bodyTop-offset;
+  clipBox={editX,top,width,bodyBottom};
+  IntersectClipRect(dc,editX,top,width,bodyBottom);
+  int y=top-offset;
   wchar_t value[32];
-  for (int i=0;i<static_cast<int>(p.count);++i) {
-    if (i==restore) continue;
-    const auto& c=p.controls[i];
+  for (int index=0;index<int(layout.sections.size());++index) {
+    const auto& section=layout.sections[index];
+    const auto& p=*panels[section.owner];
+    if (grouped) {
+      RECT bar={contentL,y,contentR,y+38};
+      const bool hot=Push(bar,Action::SectionFold,index);
+      Round(dc,bar,hot?selectBg:field,6);
+      Glyph(dc,{contentL+6,y,contentL+28,y+38},section.folded?0xE76C:0xE70D,ink,iconsTiny);
+      int edge=contentR-5;
+      if (owners[section.owner].settings) {
+        ButtonAt(dc,{edge-134,y+4,edge,y+34},L"Save settings",Action::Save,section.owner,0,0xE74E);
+        edge-=140;
+      }
+      if (RestoreControl(p)>=0) {
+        ButtonAt(dc,{edge-98,y+4,edge,y+34},L"Restore",Action::Restore,index,0,0xE777);
+        edge-=104;
+      }
+      Label(dc,{contentL+32,y,edge,y+38},p.title,white,bold);
+      y+=38;
+      if (section.folded) { y+=6; continue; }
+      Label(dc,{contentL,y+2,contentR,y+26},section.status.empty()?p.description:section.status.c_str(),dim,regular);
+      y+=26;
+    }
+    for (int i=section.first;i<section.end;++i) {
+    const auto& c=*layout.controls[i];
     const int current=values[i];
     if (c.kind==ControlKind::Choice) {
       Label(dc,{contentL,y+8,contentR,y+30},c.label,ink,bold);
@@ -312,12 +375,34 @@ void Extension(HDC dc) {
         Label(dc,{r.left+8,r.top,r.right-8,r.bottom},c.choices[j],on?white:ink,regular,DT_CENTER);
       }
       y+=34+34*(c.maximum/perRow+1)+8;
+    } else if (c.kind==ControlKind::Toggle && c.choices) {
+      // Paired verb labels opt into a transport button instead of an on/off switch.
+      const int w=std::max(TextWidth(dc,c.choices[0],bold),TextWidth(dc,c.choices[1],bold))+68;
+      const RECT r={contentL,y+10,contentL+w,y+48};
+      const bool hot=Push(r,Action::Control,i,!current);
+      Round(dc,r,hot?RGB(214,49,65):RGB(182,32,49),9);
+      Round(dc,{contentL+17,y+22,contentL+31,y+36},white,current?3:14);
+      Label(dc,{contentL+42,r.top,r.right-10,r.bottom},c.choices[current!=0],white,bold);
+      int left=r.right+10;
+      while (i+1<section.end && layout.controls[i+1]->kind==ControlKind::Action) {
+        const auto& action=*layout.controls[i+1];
+        const int rightEdge=left+TextWidth(dc,action.label,regular)+46;
+        if(rightEdge>contentR) break;
+        ++i;
+        RECT box={left,r.top,rightEdge,r.bottom};
+        if(current) {
+          Round(dc,box,line,6);
+          Label(dc,box,action.label,faint,regular,DT_CENTER);
+        } else ButtonAt(dc,box,action.label,Action::Control,i,0,left==r.right+10?0x25AD:0xE777);
+        left=rightEdge+10;
+      }
+      y+=58;
     } else if (c.kind==ControlKind::Action) {
       ButtonAt(dc,{contentL,y+8,contentL+TextWidth(dc,c.label,regular)+52,y+36},c.label,Action::Control,i,0,0xE768);
       y+=44;
     } else {
       constexpr int h=44;
-      Label(dc,{contentL,y,trackStart-16,y+h},c.label,ink,regular);
+      Label(dc,{contentL,y,c.kind==ControlKind::Toggle?contentR-128:trackStart-16,y+h},c.label,ink,regular);
       if (c.kind==ControlKind::Toggle) {
         const RECT knob={contentR-44,y+12,contentR,y+32};
         const bool hot=Push({contentR-120,y+6,contentR,y+38},Action::Control,i,!current);
@@ -346,10 +431,13 @@ void Extension(HDC dc) {
     }
     Fill(dc,{contentL,y-1,contentR,y},line);
   }
-  contentHeight=y+offset-bodyTop;
+    if(grouped) y+=10;
+  }
+  contentHeight=y+offset-top;
+  if(offset>std::max(0,contentHeight-view)) Redraw();
   SelectClipRgn(dc,nullptr);
   clipBox={0,0,width,height};
-  if (contentHeight>view) ScrollThumb(dc,width-10,bodyTop,bodyBottom,offset,contentHeight);
+  if (contentHeight>view) ScrollThumb(dc,width-10,top,bodyBottom,offset,contentHeight);
 }
 void Paint(HDC dc) {
   SetBkMode(dc,TRANSPARENT);
@@ -361,6 +449,7 @@ void Paint(HDC dc) {
   if (page<0) Activity(dc); else Extension(dc);
 }
 void Hide() {
+  CloseExplorer();
   if(dragging>=0) ReleaseCapture();
   dragging=-1;
   visible=false;
@@ -371,8 +460,29 @@ void Activate(Button button) {
   case Action::None: return;
   case Action::Hide: Hide(); return;
   case Action::Page: page=button.id; offset=0; values.clear(); refresh=0; break;
-  case Action::Control: if(page>=0) pending.push_back({&panels[page]->controls[button.id],button.value}); break;
-  case Action::Save: saveRequested=true; break;
+  case Action::Control: pending.push_back({pages[page].controls[button.id],button.value}); break;
+  case Action::Save: saveRequested=button.id; break;
+  case Action::Restore: {
+    const auto& layout=pages[page];
+    const auto& section=layout.sections[button.id];
+    const auto& panel=*panels[section.owner];
+    if(section.restoreOne) {
+      for(int i=section.first;i<section.end;++i)
+        pending.push_back({layout.controls[i],int(layout.controls[i]-panel.controls),section.restoreOne});
+    } else pending.push_back({panel.controls+RestoreControl(panel),0});
+    break;
+  }
+  case Action::SectionFold: {
+    auto& section=pages[page].sections[button.id];
+    section.folded=!section.folded;
+    refresh=0;
+    break;
+  }
+  case Action::Fold: {
+    const std::string& category=pages[button.id].category;
+    if (!folded.erase(category)) folded.insert(category);
+    break;
+  }
   case Action::Pause: paused=!paused; break;
   case Action::Errors: failures=!failures; offset=0; paused=false; seen=~0u; break;
   case Action::Copy: CopyLog(); break;
@@ -390,7 +500,7 @@ int HitPoint(POINT point) {
 }
 int Hit(LPARAM pos) { return HitPoint({Logical(short(LOWORD(pos))),Logical(short(HIWORD(pos)))}); }
 void Drag(LPARAM pos) {
-  const auto& c=panels[page]->controls[dragging];
+  const auto& c=*pages[page].controls[dragging];
   const int x=std::clamp(Logical(short(LOWORD(pos))),trackStart,trackEnd);
   const int v=c.minimum+MulDiv(x-trackStart,c.maximum-c.minimum,trackEnd-trackStart);
   if(!pending.empty() && pending.back().control==&c) pending.back().value=v;
@@ -472,6 +582,20 @@ void DiscoverPanels() {
         HMODULE module=GetModuleHandleA((name+".dll").c_str());
         auto get=module?reinterpret_cast<GetPanel>(GetProcAddress(module,kPanelExport)):nullptr;
         const auto* panel=get?get():nullptr;
+        const auto registered=[&](const ExtensionPanel* p) {
+          HMODULE dll=nullptr;
+          return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                    reinterpret_cast<LPCWSTR>(p),&dll) && dll==module;
+        };
+        if (!panel && !get && module && GetProcAddress(module,"GameControl_GetExtensionV2") &&
+            std::none_of(panels.begin(),panels.end(),registered)) {
+          // Data-only providers remain discoverable over MCP, without an empty player page.
+          static std::deque<std::pair<std::wstring,ExtensionPanel>> entries;
+          auto& entry=entries.emplace_back();
+          entry.first.assign(name.begin(),name.end());
+          entry.second={entry.first.c_str(),L"Explore actions and data",nullptr,0,nullptr};
+          panel=&entry.second;
+        }
         if(panel && !GameControl_RegisterPanel(panel)) hostApi->Log("%s: invalid panel from %s",kName,name.c_str());
         else if(panel) owners.back()={name,reinterpret_cast<PanelSettings>(GetProcAddress(module,kSettingsExport))};
       }
@@ -495,12 +619,55 @@ void DiscoverPanels() {
       owner.plugin.assign(file.begin(),file.end());
     }
     owner.category=PluginCategory(owner.plugin);
+    owner.panel=panels[i];
+    owner.bindings=Bind(owner);
+    owner.version=hostApi->PluginVersion(owner.plugin.c_str());
+    if(!owner.version) owner.version="";
+    module=GetModuleHandleA((owner.plugin+".dll").c_str());
+    if(module) {
+      auto get=reinterpret_cast<GetExtensionV2>(GetProcAddress(module,"GameControl_GetExtensionV2"));
+      if(get) owner.api=get();
+      owner.settings=reinterpret_cast<PanelSettings>(GetProcAddress(module,kSettingsExport));
+    }
   }
-  order.resize(panels.size());
-  for(int i=0;i<int(order.size());++i) order[i]=i;
-  std::sort(order.begin(),order.end(),[](int a,int b) {
-    if(owners[a].category!=owners[b].category) return owners[a].category<owners[b].category;
-    return wcscmp(panels[a]->title,panels[b]->title)<0;
+  // Optional page metadata is read once. A registry-backed panel can route individual
+  // controls through the registering DLL and restore just the previews in that section.
+  for(unsigned i=0;i<owners.size();++i) {
+    const auto& owner=owners[i];
+    const auto& panel=*owner.panel;
+    auto module=GetModuleHandleA((owner.plugin+".dll").c_str());
+    using Route=const char* (*)(unsigned);
+    using Reset=void (*)(unsigned);
+    using Title=const wchar_t* (*)();
+    auto route=reinterpret_cast<Route>(GetProcAddress(module,"GameControl_ControlOwnerV1"));
+    auto reset=reinterpret_cast<Reset>(GetProcAddress(module,"GameControl_RestoreControlV1"));
+    const int restore=RestoreControl(panel);
+    for(int j=0;j<int(panel.count);++j) {
+      if(j==restore) continue;
+      auto source=module;
+      if(route && reset) {
+        if(const char* name=route(j)) source=GetModuleHandleA((std::string(name)+".dll").c_str());
+      }
+      auto title=source?reinterpret_cast<Title>(GetProcAddress(source,"GameControl_PageV1")):nullptr;
+      std::wstring name=title?title():panel.title;
+      auto category=owner.category;
+      auto slash=name.find(L'/');
+      if(slash!=name.npos) {
+        category.assign(name.begin(),name.begin()+slash);
+        name.erase(0,slash+1);
+      }
+      auto found=std::find_if(pages.begin(),pages.end(),[&](const Page& p){return p.category==category && p.title==name;});
+      auto& target=found==pages.end()?pages.emplace_back(Page{category,name}):*found;
+      for(auto& binding:owners[i].bindings) if(binding.control==panel.controls+j) binding.page=target.title;
+      const int start=int(target.controls.size());
+      if(target.sections.empty() || target.sections.back().owner!=i)
+        target.sections.push_back({i,start,start,false,{},reset});
+      target.controls.push_back(panel.controls+j);
+      ++target.sections.back().end;
+    }
+  }
+  std::sort(pages.begin(),pages.end(),[](const Page& a,const Page& b) {
+    return a.category!=b.category?a.category<b.category:a.title<b.title;
   });
 }
 void Toggle(HWND owner) {
@@ -553,11 +720,12 @@ void LogAction(const char* tool,bool failed,ULONGLONG elapsed) {
   ReleaseSRWLockExclusive(&logLock);
 }
 extern "C" GAMECONTROL_API bool GameControl_RegisterPanel(const ExtensionPanel* p) {
-  if(!p || !p->title || !p->description || !p->controls || !p->count) return false;
+  if(!p || !p->title || !p->description || (p->count && !p->controls)) return false;
   for(auto existing:panels) if(!wcscmp(existing->title,p->title)) return false;
   for(unsigned i=0;i<p->count;++i) {
     const auto& c=p->controls[i];
     if(!c.label || !c.apply || (c.kind!=ControlKind::Action && !c.read) || c.minimum>c.maximum) return false;
+    if(c.kind==ControlKind::Toggle && c.choices && (!c.choices[0] || !c.choices[1])) return false;
     if(c.kind==ControlKind::Range && c.minimum==c.maximum) return false;
     if(c.kind==ControlKind::Time && (c.minimum!=0 || c.maximum!=1439)) return false;
     if(c.kind==ControlKind::Choice) {
@@ -578,87 +746,25 @@ std::string Save(unsigned index) {
   owner.settings(true);
   return std::to_string(values.size())+(values.size()==1?" setting saved":" settings saved");
 }
-std::string Utf8(const wchar_t* text) {
-  const int size=WideCharToMultiByte(CP_UTF8,0,text,-1,nullptr,0,nullptr,nullptr);
-  std::string result(size>0?size-1:0,'\0');
-  if(size>1) WideCharToMultiByte(CP_UTF8,0,text,-1,result.data(),size,nullptr,nullptr);
-  return result;
 }
-Json Describe(const ExtensionPanel& p,CGameMode& game) {
-  constexpr const char* kinds[]={"choice","toggle","range","action","time"};
-  Json controls(jsoncons::json_array_arg);
-  for(unsigned i=0;i<p.count;++i) {
-    const auto& c=p.controls[i];
-    Json control(jsoncons::json_object_arg,{{"index",i},{"label",Utf8(c.label)},{"kind",kinds[int(c.kind)]}});
-    if(c.kind==ControlKind::Choice) {
-      Json choices(jsoncons::json_array_arg);
-      for(int j=0;j<=c.maximum;++j) choices.push_back(Utf8(c.choices[j]));
-      control.insert_or_assign("choices",std::move(choices));
-    } else if(c.kind!=ControlKind::Action) {
-      control.insert_or_assign("minimum",c.minimum);
-      control.insert_or_assign("maximum",c.maximum);
-    }
-    if(c.read) control.insert_or_assign("value",c.read(game));
-    controls.push_back(std::move(control));
-  }
-  wchar_t text[256]={};
-  if(p.status) p.status(game,text,static_cast<unsigned>(std::size(text)));
-  const auto index=std::find(panels.begin(),panels.end(),&p)-panels.begin();
-  return Json(jsoncons::json_object_arg,{{"title",Utf8(p.title)},{"description",Utf8(p.description)},
-                                         {"status",Utf8(text)},{"saveable",owners[index].settings!=nullptr},
-                                         {"controls",std::move(controls)}});
-}
-}
-Json RunPanels(Tool tool,const Json& args,CGameMode& game) {
+const std::vector<Provider>& Providers() {
   DiscoverPanels();
-  const ExtensionPanel* panel=nullptr;
-  if(args.contains("panel")) {
-    const auto title=args.at("panel").as_string();
-    for(auto p:panels) if(Utf8(p->title)==title) panel=p;
-    if(!panel) throw std::invalid_argument("Unknown panel; see game_panels.");
-  }
-  if(tool==Tool::Panels) {
-    if(panel) return Describe(*panel,game);
-    Json list(jsoncons::json_array_arg);
-    for(auto p:panels) list.push_back(Describe(*p,game));
-    return list;
-  }
-  const auto& selector=args.at("control");
-  const PanelControl* control=nullptr;
-  if(selector.is_uint64()) {
-    if(selector.as<uint64_t>()<panel->count) control=&panel->controls[selector.as<unsigned>()];
-  } else if(selector.is_string()) {
-    for(unsigned i=0;i<panel->count;++i) if(Utf8(panel->controls[i].label)==selector.as_string()) control=&panel->controls[i];
-  }
-  if(!control) throw std::invalid_argument("Unknown control; give its index or exact label from game_panels.");
-  int value=0;
-  if(control->kind!=ControlKind::Action) {
-    if(!args.contains("value")) throw std::invalid_argument("Missing argument: value");
-    const auto& v=args.at("value");
-    if(v.is_bool()) value=v.as<bool>();
-    else if(v.is_int64() && v.as<int64_t>()>=INT_MIN && v.as<int64_t>()<=INT_MAX) value=v.as<int>();
-    else if(v.is_string() && control->kind==ControlKind::Choice) {
-      value=-1;
-      for(int j=0;j<=control->maximum;++j) if(Utf8(control->choices[j])==v.as_string()) value=j;
-    } else throw std::invalid_argument("value must be an integer, a boolean or a choice name.");
-    if(value<control->minimum || value>control->maximum)
-      throw std::invalid_argument("value must be from "+std::to_string(control->minimum)+" to "+std::to_string(control->maximum)+'.');
-  }
-  control->apply(game,value);
-  refresh=0;
-  Json result=Describe(*panel,game);
-  if(args.get_value_or<bool>("save",false))
-    result.insert_or_assign("saved",Save(unsigned(std::find(panels.begin(),panels.end(),panel)-panels.begin())));
-  return result;
+  return owners;
 }
+std::string SaveProvider(const Provider& provider) { return Save(unsigned(&provider-owners.data())); }
 void UpdatePanel(CGameMode* game,ULONGLONG now) {
-  if(!visible && pending.empty()) return;
-  if(game) for(const auto& change:pending) change.control->apply(*game,change.value);
+  UpdateExplorer(game);
+  if(!visible && pending.empty() && saveRequested<0) return;
+  if(game) for(const auto& change:pending) {
+    if(change.restore) change.restore(change.value);
+    else change.control->apply(*game,change.value);
+  }
   if(!pending.empty()) {pending.clear();refresh=0;}
-  if(saveRequested && !game) {saveRequested=false;notice=L"Enter a map to save";noticeUntil=now+2500;Redraw();}
-  if(saveRequested && page>=0) {
-    saveRequested=false;
-    try { const std::string done=Save(unsigned(page)); notice=std::wstring(done.begin(),done.end()); }
+  if(saveRequested>=0 && !game) {saveRequested=-1;notice=L"Enter a map to save";noticeUntil=now+2500;Redraw();}
+  if(saveRequested>=0) {
+    const int id=saveRequested;
+    saveRequested=-1;
+    try { const std::string done=Save(unsigned(id)); notice=std::wstring(done.begin(),done.end()); }
     catch(const std::exception& error) { hostApi->Log("%s: save failed: %s",kName,error.what()); notice=L"Save failed; see RoPluginHost.log"; }
     noticeUntil=now+2500;refresh=0;Redraw();
   }
@@ -668,18 +774,23 @@ void UpdatePanel(CGameMode* game,ULONGLONG now) {
   if(page<0) {CaptureLog();return;}
   bool changed=ready!=(game!=nullptr);
   ready=game!=nullptr;
-  const auto& p=*panels[page];
+  auto& layout=pages[page];
   if(ready) {
-    changed|=values.size()!=p.count;
-    values.resize(p.count);
-    for(unsigned i=0;i<p.count;++i) {
-      const auto& c=p.controls[i];
-      const int v=c.read?c.read(*game):0;
-      changed|=values[i]!=v; values[i]=v;
+    changed|=values.size()!=layout.controls.size();
+    values.resize(layout.controls.size());
+    for(auto& section:layout.sections) {
+      if(section.folded) continue;
+      for(int i=section.first;i<section.end;++i) {
+        const auto& c=*layout.controls[i];
+        const int v=c.read?c.read(*game):0;
+        changed|=values[i]!=v; values[i]=v;
+      }
+      const auto& panel=*panels[section.owner];
+      wchar_t text[256]={};
+      if(section.restoreOne) wcscpy_s(text,L"Session preview. Use /graphics to save changes.");
+      else if(panel.status) panel.status(*game,text,static_cast<unsigned>(std::size(text)));
+      if(section.status!=text) {section.status=text;changed=true;}
     }
-    wchar_t text[256]={};
-    if(p.status) p.status(*game,text,static_cast<unsigned>(std::size(text)));
-    if(status!=text) {status=text;changed=true;}
   }
   if(changed) Redraw();
 }

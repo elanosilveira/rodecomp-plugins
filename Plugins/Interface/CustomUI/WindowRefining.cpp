@@ -37,10 +37,37 @@ namespace {
   std::string Need(int id, int amount) {
     return Name(id) + " x" + to_string(amount) + " (owned: " + to_string(g_session.GetInventoryItemCount(id)) + ")";
   }
+  // The equipment being worked on: icon and name in one row, or where to put it while the slot is empty.
   void Target(Controls& c, const ITEM_INFO& item) {
-    if (item.itemIndex) c.Item(item);
-    else c.Label("Drag equipment here or double-click it in Inventory.");
-    c.Label("Carried: " + to_string(g_session.m_zeny) + " z");
+    c.Raw("<div class='craft-target'>");
+    if (item.itemIndex) {
+      c.Item(item);
+      c.Raw("<div class='craft-target-name'>" + Rml::StringUtilities::EncodeRml(ItemTitle(item)) + "</div>");
+    } else {
+      c.Raw("<div class='craft-target-empty'>Drag equipment here, or double-click it in your inventory</div>");
+    }
+    c.Raw("</div><div class='craft-zeny'>You have <b>" + Grouped(g_session.m_zeny) + " z</b></div>");
+  }
+
+  // The game's own refining stage: its animated background (the anvil, the hammer strike, the success burst or the
+  // failure smoke) for the window's state and frame, as UIRefiningWnd::Paint picks it. The game window keeps running
+  // (OnProcess advances the frame and plays the strike and result sounds), so the stage animates exactly as the
+  // original, and the document's own overlay adds the materials, the item and the rate on top.
+  std::string StageBackground(const UIRefiningWnd& w) {
+    char name[128];
+    const char* base = "\xC0\xAF\xC0\xFA\xC0\xCE\xC5\xCD\xC6\xE4\xC0\xCC\xBD\xBA\\refining_renewal\\";  // 유저인터페이스 (CP949)
+    switch (w.state) {
+    case REFINING_STATE_WAIT: std::snprintf(name, sizeof name, "%sbg_refining_wait_%02d.bmp", base, w.frame); break;
+    case REFINING_STATE_READY:
+      std::snprintf(name, sizeof name, "%sbg_refining%s_ready_%02d.bmp", base, w.catalystCount > 0 ? "A" : "B", w.frame); break;
+    case REFINING_STATE_PROCESS:
+      if (w.frame <= 8) std::snprintf(name, sizeof name, "%sbg_refining%s_process_%02d.bmp", base, w.catalystEnabled == 1 ? "A" : "B", w.frame);
+      else std::snprintf(name, sizeof name, "%sbg_refining_process_%02d.bmp", base, w.frame);
+      break;
+    case REFINING_STATE_SUCCESS: std::snprintf(name, sizeof name, "%sbg_refining_success_%02d.bmp", base, w.frame); break;
+    default: std::snprintf(name, sizeof name, "%sbg_refining_fail_%02d.bmp", base, w.frame); break;
+    }
+    return ResourceSource(name);
   }
 
   class Refining final : public ControlsWindow {
@@ -48,7 +75,7 @@ namespace {
     using ControlsWindow::ControlsWindow;
     std::uint64_t Stamp(UIWindow& window) const override {
       auto& w = static_cast<UIRefiningWnd&>(window);
-      auto h = Inventory(); AddItem(h, w.item); h.Add(w.state); h.Add(w.requestPending); h.Add(w.selectedMaterial);
+      auto h = Inventory(); AddItem(h, w.item); h.Add(w.state); h.Add(w.frame); h.Add(w.requestPending); h.Add(w.selectedMaterial);
       h.Add(w.catalystEnabled); h.Add(w.catalystCount); h.Add(w.catalystItemId); h.Add(w.notice->text);
       h.Add(w.refiningButton->Disabled()); h.Add(w.againButton->Disabled()); h.Add(w.returnButton->Disabled());
       for (const auto& m : w.materials) { h.Add(m.itemId); h.Add(m.cost); h.Add(m.successRate); }
@@ -56,32 +83,80 @@ namespace {
     }
     void Build(Controls& c, UIWindow& window) override {
       auto& w = static_cast<UIRefiningWnd&>(window);
-      Target(c, w.item);
       const bool ready = w.state == REFINING_STATE_READY && !w.requestPending;
+      const bool working = w.requestPending || w.state == REFINING_STATE_PROCESS;
       const bool result = w.state >= REFINING_STATE_SUCCESS;
-      if (w.requestPending || w.state == REFINING_STATE_PROCESS) c.Label("Refining in progress...");
-      else if (result) c.Label(w.state == REFINING_STATE_SUCCESS ? "Refining succeeded" :
-                               w.state == REFINING_STATE_DOWNGRADE ? "Refining failed: downgraded" : "Refining failed");
-      int row = 0;
-      for (const auto& m : w.materials) {
-        c.Check(Need(m.itemId, 1) + " - " + to_string(m.successRate) + "% success, " + to_string(m.cost) + " z",
-                w.selectedMaterial == row, [row](UIWindow& target) { target.OnLBtnUp(11 + row * 49, 55); }, ready);
-        ++row;
+      const bool success = w.state == REFINING_STATE_SUCCESS;
+      const bool chosen = static_cast<size_t>(w.selectedMaterial) < w.materials.size();
+      const int rate = chosen ? w.materials[w.selectedMaterial].successRate : 0;
+      const bool risky = chosen && !w.catalystEnabled && rate < 100;
+      const std::string stateClass = working ? " working" : result ? (success ? " success" : " fail") : w.item.itemIndex ? " ready" : " empty";
+
+      // The stage: the game's animated refining art, the item on the anvil, its name, and the result in big letters.
+      c.Raw("<div class='rf-stage" + stateClass + "'><img class='rf-bg' src=\"" + Rml::StringUtilities::EncodeRml(StageBackground(w)) + "\"/>");
+      if (w.item.itemIndex) {
+        c.Raw("<div class='rf-anvil'><div class='rf-glow'/>");
+        c.Item(w.item);
+        c.Raw("</div><div class='rf-name'>" + Rml::StringUtilities::EncodeRml(ItemTitle(w.item)) + "</div>");
+      } else {
+        c.Raw("<div class='rf-hint'>Drag equipment here<br/>or double-click it in your inventory</div>");
       }
-      if (w.catalystCount > 0 && w.catalystItemId && row <= 4) {
-        c.Check("Protect with " + Need(w.catalystItemId, w.catalystCount), w.catalystEnabled != 0,
-                [](UIWindow& target) { target.OnLBtnUp(207, 55); }, ready);
+      if (working) c.Raw("<div class='rf-banner rf-working'>Refining\xE2\x80\xA6</div>");
+      else if (result) {
+        c.Raw(std::string("<div class='rf-banner ") + (success ? "rf-win'>Success!" : "rf-lose'>") +
+              (success ? "" : w.state == REFINING_STATE_DOWNGRADE ? "Downgraded" : w.state == REFINING_STATE_FAIL ? "Destroyed" : "Failed") + "</div>");
+      } else if (chosen && w.item.itemIndex) {
+        c.Raw("<div class='rf-rate" + std::string(rate >= 100 ? " sure" : rate >= 50 ? " fair" : " low") + "'><span class='rf-rate-num'>" +
+              to_string(rate) + "%</span><span class='rf-rate-text'>success</span></div>");
       }
-      if (!w.catalystEnabled && static_cast<size_t>(w.selectedMaterial) < w.materials.size() &&
-          w.materials[w.selectedMaterial].successRate < 100)
-        c.Label("Unprotected: failure may destroy or downgrade equipment.");
+      c.Raw("</div>");
+
+      // The materials as big slots: icon, what you own, the cost; the chosen one lit. A catalyst slot when one applies.
+      if (!w.materials.empty() && !result) {
+        c.Raw("<div class='rf-mats'>");
+        int row = 0;
+        for (const auto& m : w.materials) {
+          const int owned = g_session.GetInventoryItemCount(m.itemId);
+          ITEM_INFO icon;
+          icon.SetItemId(m.itemId); icon.identified = 1; icon.quantity = 1;
+          c.Raw("<div class='rf-mat" + std::string(w.selectedMaterial == row ? " chosen" : "") + (owned < 1 ? " missing" : "") +
+                (ready ? "'" + c.On("click", [row](UIWindow& target) { target.OnLBtnUp(11 + row * 49, 55); }) : "'") + ">");
+          c.Raw("<img class='rf-mat-icon' src=\"" + Rml::StringUtilities::EncodeRml(ItemIcon(icon)) + "\"/>");
+          c.Raw("<div class='rf-mat-name'>" + Rml::StringUtilities::EncodeRml(Name(m.itemId)) + "</div>");
+          c.Raw("<div class='rf-mat-own'>" + to_string(owned) + " owned</div>");
+          c.Raw("<div class='rf-mat-cost'>" + Grouped(m.cost) + " z</div></div>");
+          ++row;
+        }
+        if (w.catalystCount > 0 && w.catalystItemId && row <= 4) {
+          const int owned = g_session.GetInventoryItemCount(w.catalystItemId);
+          ITEM_INFO icon;
+          icon.SetItemId(w.catalystItemId); icon.identified = 1; icon.quantity = 1;
+          c.Raw("<div class='rf-mat rf-catalyst" + std::string(w.catalystEnabled ? " chosen" : "") + (owned < w.catalystCount ? " missing" : "") +
+                (ready ? "'" + c.On("click", [](UIWindow& target) { target.OnLBtnUp(207, 55); }) : "'") + ">");
+          c.Raw("<img class='rf-mat-icon' src=\"" + Rml::StringUtilities::EncodeRml(ItemIcon(icon)) + "\"/>");
+          c.Raw("<div class='rf-mat-name'>Protect</div><div class='rf-mat-own'>" + to_string(owned) + " / " + to_string(w.catalystCount) +
+                "</div><div class='rf-mat-cost'>No loss</div></div>");
+        }
+        c.Raw("</div>");
+      }
+      if (risky && ready) c.Raw("<div class='craft-warn'>Unprotected: a failure may destroy or downgrade this equipment.</div>");
       if (!w.notice->text.empty()) c.Rich(RichText(w.notice->text.c_str()));
+      c.Raw("<div class='craft-zeny'>You have <b>" + Grouped(g_session.m_zeny) + " z</b></div>");
+
+      c.BeginActions();
+      c.Button("Odds", Command(REFINING_BUTTON_PROBABILITY));
+      c.Gap();
+      c.Button("Close", Command(ID_CANCEL), !working);
       if (result) {
-        c.Button("Refine again", Command(REFINING_BUTTON_AGAIN), !w.requestPending && !w.againButton->Disabled());
         c.Button("Back", Command(REFINING_BUTTON_RETURN), !w.requestPending && !w.returnButton->Disabled());
-      } else c.Button("Refine", Command(ID_OK), ready && !w.refiningButton->Disabled());
-      c.Button("Probability guide", Command(REFINING_BUTTON_PROBABILITY));
-      c.Button("Close", Command(ID_CANCEL), !w.requestPending && w.state != REFINING_STATE_PROCESS);
+        c.Primary("Refine again", Command(REFINING_BUTTON_AGAIN), !w.requestPending && !w.againButton->Disabled());
+      } else {
+        // Refine only lights up once an item and a material are in (it did look clickable with an empty slot).
+        const bool can = ready && w.item.itemIndex && chosen && !w.refiningButton->Disabled();
+        if (risky) c.Danger("Refine", Command(ID_OK), can);
+        else c.Primary("Refine", Command(ID_OK), can);
+      }
+      c.EndActions();
     }
   };
 
@@ -128,9 +203,14 @@ namespace {
         c.Label("Success: " + to_string(w.SuccessRate()) + "% (base " + to_string(w.baseSuccessRate) + "%)");
       }
       for (auto id : w.messageIds) c.Rich(RichText(LookupMessage(id)));
-      c.Button("Improve grade", Command(ID_OK), ready && w.info.blessingStepAmount > 0 && !w.startButton->Disabled());
-      c.Button("Probability guide", Command(GRADEENCHANT_BUTTON_PROBABILITY));
+      c.BeginActions();
+      c.Button("Odds", Command(GRADEENCHANT_BUTTON_PROBABILITY));
+      c.Gap();
       c.Button("Close", Command(ID_CANCEL), !w.requestPending);
+      // Dimmed until equipment and a material are in, like Refine.
+      c.Primary("Improve grade", Command(ID_OK), ready && w.item.itemIndex && static_cast<size_t>(w.selectedMaterial) < w.materials.size() &&
+                w.info.blessingStepAmount > 0 && !w.startButton->Disabled());
+      c.EndActions();
     }
   };
 
@@ -163,8 +243,10 @@ namespace {
           }
         }, !box->m_disabled);
       }
-      c.Button("Merge " + to_string(count) + " stacks", Command(ID_OK), static_cast<long long>(count) >= static_cast<long long>(w.m_minSelection));
+      c.BeginActions();
       c.Button("Cancel", Command(ID_CANCEL));
+      c.Primary("Merge " + to_string(count) + " stacks", Command(ID_OK), static_cast<long long>(count) >= static_cast<long long>(w.m_minSelection));
+      c.EndActions();
     }
   };
 
@@ -206,8 +288,10 @@ namespace {
         for (const auto& p : recipe.results) c.Label(Name(p.itemId) + " x" + to_string(p.count) + " - " + to_string(p.rate / 10) + "." + to_string(p.rate % 10) + "%");
         c.Rich(RichText(w.m_resultText.c_str()));
       }
-      c.Button("Change materials", Command(ID_OK), selected && !w.m_button->Disabled());
+      c.BeginActions();
       c.Button("Close", Command(ID_CLOSE));
+      c.Primary("Change materials", Command(ID_OK), selected && !w.m_button->Disabled());
+      c.EndActions();
     }
   };
 
@@ -300,6 +384,68 @@ namespace {
 }
 
 namespace cui {
+  std::string RefiningSheet() {
+    return R"RCSS(
+/* The stage: the game's refining art fills it; the item, its name and the rate or result sit on top. */
+.cui-refining .rf-stage { display: block; position: relative; height: 262dp; margin: 0 0 8dp; overflow: hidden;
+  border-radius: 8dp; border: 1dp #BORDER; background-color: #1a120c; }
+.cui-refining .rf-bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; decorator: none; }
+.cui-refining .rf-anvil { position: absolute; left: 50%; top: 108dp; width: 64dp; height: 64dp; margin-left: -32dp; }
+.cui-refining .rf-anvil .cui-slot { position: absolute; left: 14dp; top: 14dp; transform: scale(1.5); }
+.cui-refining .rf-glow { position: absolute; left: 0; top: 0; width: 64dp; height: 64dp; border-radius: 32dp;
+  background-color: #ffd27a00; }
+.cui-refining .ready .rf-glow { animation: 1.6s sine-in-out infinite alternate rf-breathe; }
+.cui-refining .working .rf-glow { animation: 0.18s linear infinite alternate rf-strike; }
+.cui-refining .success .rf-glow { animation: 0.9s cubic-out 1 rf-burst; background-color: #ffe9a066; }
+.cui-refining .fail .rf-glow { background-color: #00000066; }
+.cui-refining .working .rf-anvil .cui-slot { animation: 0.12s linear infinite alternate rf-shake; }
+.cui-refining .rf-name { position: absolute; left: 8dp; right: 8dp; top: 186dp; text-align: center; font-weight: bold;
+  font-size: 15dp; color: #fff4dc; font-effect: outline(2dp #2a1608); }
+.cui-refining .success .rf-name { color: #ffe37a; }
+.cui-refining .rf-hint { position: absolute; left: 20dp; right: 20dp; top: 112dp; text-align: center; color: #fff4dccc;
+  font-effect: outline(2dp #2a1608); animation: 1.4s sine-in-out infinite alternate rf-fade; }
+
+/* The rate: a big number, coloured by how safe it is. */
+.cui-refining .rf-rate { position: absolute; left: 0; right: 0; top: 14dp; text-align: center; }
+.cui-refining .rf-rate-num { display: block; font-size: 34dp; font-weight: bold; line-height: 38dp;
+  font-effect: outline(3dp #2a1608); }
+.cui-refining .rf-rate-text { display: block; font-size: 12dp; letter-spacing: 2dp; color: #fff4dccc;
+  font-effect: outline(2dp #2a1608); }
+.cui-refining .rf-rate.sure .rf-rate-num { color: #7ee07e; }
+.cui-refining .rf-rate.fair .rf-rate-num { color: #ffd166; }
+.cui-refining .rf-rate.low .rf-rate-num { color: #ff6b5b; animation: 0.8s sine-in-out infinite alternate rf-warn; }
+
+/* The result: drops in and settles. */
+.cui-refining .rf-banner { position: absolute; left: 0; right: 0; top: 18dp; text-align: center; font-size: 32dp;
+  font-weight: bold; letter-spacing: 1dp; font-effect: outline(3dp #2a1608); }
+.cui-refining .rf-win { color: #ffe37a; animation: 0.5s back-out 1 rf-drop; }
+.cui-refining .rf-lose { color: #ff6b5b; animation: 0.45s cubic-out 1 rf-drop; }
+.cui-refining .rf-working { font-size: 22dp; color: #fff4dc; animation: 0.6s sine-in-out infinite alternate rf-fade; }
+
+/* The materials: big slots, the chosen one lit, the missing ones dimmed. */
+.cui-refining .rf-mats { display: flex; flex-direction: row; margin: 0 -3dp 4dp; }
+.cui-refining .rf-mat { display: block; flex: 1 1 0dp; min-width: 0; margin: 0 3dp; padding: 8dp 4dp 6dp; text-align: center;
+  border-radius: 8dp; background-color: #TRACK; border: 2dp #BORDER; cursor: pointer;
+  transition: border-color background-color transform 0.15s cubic-out; }
+.cui-refining .rf-mat:hover { border-color: #ACCENT; transform: translateY(-2dp); }
+.cui-refining .rf-mat.chosen { border-color: #ffd166; background-color: #ffd16622; }
+.cui-refining .rf-mat.missing { opacity: 0.5; }
+.cui-refining .rf-catalyst.chosen { border-color: #7ee07e; background-color: #7ee07e22; }
+.cui-refining .rf-mat-icon { display: block; width: 32dp; height: 32dp; margin: 0 auto 4dp; }
+.cui-refining .rf-mat-name { display: block; font-size: 12dp; font-weight: bold; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+.cui-refining .rf-mat-own { display: block; font-size: 11dp; color: #MUTED; }
+.cui-refining .rf-mat-cost { display: block; font-size: 12dp; color: #f2c94c; }
+
+@keyframes rf-breathe { from { background-color: #ffd27a10; transform: scale(0.9); } to { background-color: #ffd27a40; transform: scale(1.15); } }
+@keyframes rf-strike { from { background-color: #fff2c000; } to { background-color: #fff2c070; } }
+@keyframes rf-burst { 0% { transform: scale(0.4); background-color: #ffffffcc; } 100% { transform: scale(2.2); background-color: #ffe9a000; } }
+@keyframes rf-shake { from { transform: scale(1.5) translateX(-1.5dp) rotate(-3deg); } to { transform: scale(1.5) translateX(1.5dp) rotate(3deg); } }
+@keyframes rf-fade { from { opacity: 0.55; } to { opacity: 1; } }
+@keyframes rf-warn { from { transform: scale(1); } to { transform: scale(1.08); } }
+@keyframes rf-drop { 0% { transform: translateY(-24dp) scale(1.6); opacity: 0; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+)RCSS";
+  }
   std::unique_ptr<Window> MakeRefining() { return std::make_unique<Refining>(WID_REFININGWND, "refining", "Refine equipment", 420); }
   std::unique_ptr<Window> MakeGradeEnchant() { return std::make_unique<GradeEnchant>(WID_GRADEENCHANTWND, "gradeenchant", "Improve grade", 440); }
   std::unique_ptr<Window> MakeMergeItems() { return std::make_unique<MergeItems>(WID_MERGEITEMWND, "mergeitems", "Merge stacks"); }

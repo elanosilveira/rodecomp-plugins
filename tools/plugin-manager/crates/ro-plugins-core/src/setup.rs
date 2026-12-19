@@ -25,8 +25,8 @@ pub const ESSENTIAL: &[&str] = &[
     "EffectParticlePool", "FastObsoleteCheck", "FixCameraShakeFps", "FixMinimapWindowFps", "FixNameBalloonFps",
     "FixShortcutWindowFps",
     "FixSkillWindowFps", "Fonts", "GrfsEmbedded", "HideFeatures", "KoreanNotices", "OptimizeSwitch", "PacketPacing",
-    "ProcessPriority", "ReadDataFolderFirst", "ServiceFixes", "SleepDelays", "SystemTweaks", "TerrainPickCache",
-    "TextWidthCache", "UiTweaks", "VSync", "WindowFrame", "WindowIcon",
+    "ProcessPriority", "ReadDataFolderFirst", "ServiceFixes", "SleepDelays", "StableModelDepth", "SystemTweaks",
+    "TerrainPickCache", "TextWidthCache", "UiTweaks", "VSync", "WindowFrame", "WindowIcon",
 ];
 
 /// Setting values a plugin gets when setup or update installs it into a client for the first time, where they differ
@@ -38,6 +38,7 @@ pub const RECOMMENDED_SETTINGS: &[(&str, &str, RecommendedValue)] = &[
     ("ServiceFixes", "KoreanExternalSettings", RecommendedValue::Bool(true)),
     ("ServiceFixes", "NoMessageRot", RecommendedValue::Bool(false)),
     ("ServiceFixes", "ServiceFlags", RecommendedValue::Bool(false)),
+    ("StableModelDepth", "SeparateModels", RecommendedValue::Bool(true)),
     ("SystemTweaks", "HKLMtoHKCU", RecommendedValue::Bool(true)),
 ];
 

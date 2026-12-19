@@ -2,6 +2,7 @@
 // DeviceStateDX9 calls, recorded by DeviceStateDX12.
 #include "Renderer.h"
 #include "FrameStats.h"
+#include "OptimizeSwitchApi.h"
 #include "QueueBatch.h"
 
 #include "Contents/Configuration/ServiceOptions.h"
@@ -402,8 +403,6 @@ void PluginRenderer::DrawQueues(PluginFrameQueues& queues) {
   this->device->state.SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
   this->device->state.SetRenderState(D3DRS_ZWRITEENABLE, 1);
 
-  g_stages.groundMeshes += static_cast<unsigned>(queues.world.ground.size());
-  g_stages.modelMeshes += static_cast<unsigned>(queues.world.opaque.size() + queues.world.wrap.size());
   timing.Restart();
   {
     const StageScope stage(RendererStageOpaque);
@@ -415,7 +414,6 @@ void PluginRenderer::DrawQueues(PluginFrameQueues& queues) {
     const StageScope stage(RendererStageGround);
     this->DrawGroundQueues();
     timing.Sample(g_stages.ground);
-    queues.world.Finish(*device);
   }
   this->device->Mark("ground");
 
@@ -436,6 +434,12 @@ void PluginRenderer::DrawQueues(PluginFrameQueues& queues) {
   // similar effects queue thousands of triangles, strips and fans here one after another with the same state: a run
   // of those is one indexed list, in the same order (the GPU blends the triangles of a draw in order, so the picture
   // is the one separate draws give). A command a draw callback wants still goes alone, through DrawPrimitive.
+  //
+  // A command that cannot change a pixel is not drawn: source factor SRCALPHA, destination ONE or INVSRCALPHA, texture
+  // mode 0 (alpha = texture alpha x vertex alpha, SetTextureMode) and alpha 0 at every vertex give src x 0 + dst x 1,
+  // with depth writes off and no stencil (this renderer never enables it), and a zero alpha is also what alpha testing
+  // rejects. A faded-out effect keeps submitting such quads until it ends: a teleport's rings, 1000 of them for 100
+  // monsters taken away at once. A command a draw callback wants is still handed to it. /optimize off draws them all.
   const auto drawCommands = [&](std::vector<RenderCommand*>& queue) {
     const auto apply = [&](const RenderCommand& command) {
       this->device->state.SetTexture(0, this->Texture(command.texture));
@@ -443,8 +447,18 @@ void PluginRenderer::DrawQueues(PluginFrameQueues& queues) {
       this->device->state.SetRenderState(D3DRS_SRCBLEND, command.sourceBlend);
       this->device->state.SetRenderState(D3DRS_DESTBLEND, command.destinationBlend);
     };
+    const bool skipInvisible = this->device->state.render[D3DRS_ZWRITEENABLE] == 0 && OptimizeSwitch_Enabled();
+    const auto invisible = [&](const RenderCommand& command) {
+      if (!skipInvisible || command.sourceBlend != D3DBLEND_SRCALPHA || command.textureMode != 0 ||
+          (command.destinationBlend != D3DBLEND_ONE && command.destinationBlend != D3DBLEND_INVSRCALPHA) ||
+          command.vertexCount <= 0 || !command.vertices || wanted(command))
+        return false;
+      for (int i = 0; i < command.vertexCount; ++i)
+        if (command.vertices[i].diffuse >> 24) return false;
+      return true;
+    };
     QueueBatch::DrawRuns<RenderVertex>(
-      queue.size(), [&](std::size_t k) { return queue[k]; },
+      queue.size(), [&](std::size_t k) { return invisible(*queue[k]) ? nullptr : queue[k]; },
       [&](std::size_t first, std::size_t k) {
         const RenderCommand& a = *queue[first];
         const RenderCommand& b = *queue[k];
@@ -657,13 +671,11 @@ void PluginRenderer::DrawOpaqueQueues() {
   ScopedDeviceStateDX12 restore(this->device->state);
   this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
   this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
-  DrawMeshes(m_queues->world.opaque);
   SortByTexture(this->m_queues->opaque);
   DrawTextureRuns(*this, this->m_queues->opaque);
 
   this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
   this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
-  DrawMeshes(m_queues->world.wrap);
   SortByTexture(this->m_queues->secondaryOpaque);
   DrawTextureRuns(*this, this->m_queues->secondaryOpaque);
 }
@@ -683,7 +695,6 @@ void PluginRenderer::DrawGroundQueues() {
     if (this->m_queues->multitexture == 1) {
       ScopedDeviceStateDX12 restoreDual(this->device->state);
       this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_MODULATEALPHA_ADDCOLOR);
-      DrawMeshes(m_queues->world.ground);
       auto& queue = this->m_queues->lightmapped;
       SortByTexture(queue);
       DrawLightmappedRuns(*this, queue);

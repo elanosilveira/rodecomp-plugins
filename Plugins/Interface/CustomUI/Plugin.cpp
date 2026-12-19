@@ -18,9 +18,14 @@
 //   before (hotkeys keep opening windows, which then show as their replacement).
 // The game windows themselves keep existing and running: their logic, their SendMsg and every plugin or tool driving
 // them work as without CustomUI.
+// GameControl panel "Custom interface": a switch (cui::SetEnabled) under which every detour above, the minimap's and
+// the world labels' only call the original, so the game draws and drives its own windows again; and the theme, size
+// and opacity, applied in game (cui::Restyle) and saved with the panel's Save.
 #include "RoPlugin.h"
 
 #include "CustomUI.h"
+#include "../../System/GameControl/ExtensionApi.h"
+#include <jsoncons/json.hpp>
 
 #include "Client/Application/ApplicationWindow.h"
 #include "Client/Input/Mouse.h"
@@ -28,13 +33,18 @@
 #include "Client/Mode/ModeDragState.h"
 #include "Client/Mode/ModeMessage.h"
 #include "Client/Mode/ModeMgr.h"
+#include "UI/Dialogs/UIRPImageWnd.h"
+#include "UI/Window/WindowId.h"
 #include "UI/Window/UIWindow.h"
 #include "UI/Window/UIWindowMgr.h"
 
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <typeinfo>
 #include <vector>
 
@@ -49,6 +59,7 @@ namespace {
   void (UIWindowMgr::*g_drawWindows)();
   int (UIWindowMgr::*g_processMouse)();
   decltype(&WindowProc) g_windowProc;
+  bool g_installed;
 
   // The replaced windows hidden for the duration of one original call.
   class Hidden {
@@ -60,10 +71,23 @@ namespace {
         if (window && window->geometry.visible && hidden.m_count < kMax) {
           hidden.m_entries[hidden.m_count++] = {id, window};
           window->geometry.visible = 0;
+          // The creator adds a separate, unregistered bitmap of an empty native roster.
+          if (id == WID_NEWMAKECHARWND) {
+            for (auto* layer : g_windowMgr.rendered) {
+              auto* image = dynamic_cast<UIRPImageWnd*>(layer);
+              if (image && image->geometry.visible && image->m_imageName.find("\\make_character_ver2\\bg_back2.tga") != std::string::npos) {
+                hidden.m_backdrop = image;
+                image->geometry.visible = 0;
+                break;
+              }
+            }
+          }
         }
       });
     }
     ~Hidden() {
+      const auto& layers = g_windowMgr.rendered;
+      if (m_backdrop && std::find(layers.begin(), layers.end(), m_backdrop) != layers.end()) m_backdrop->geometry.visible = 1;
       // A window the original destroyed is no longer in the map: only those still there are shown again.
       for (int i = 0; i < m_count; ++i) {
         if (cui::Lookup(m_entries[i].id) == m_entries[i].window) {
@@ -79,6 +103,7 @@ namespace {
       UIWindow* window;
     };
 
+    UIWindow* m_backdrop = nullptr;
     Entry m_entries[kMax];
     int m_count = 0;
   };
@@ -98,6 +123,10 @@ namespace {
 
   struct WindowMgrHook : UIWindowMgr {
     void DrawWindowsDetour() {
+      if (!cui::Enabled()) {
+        (this->*g_drawWindows)();
+        return;
+      }
       {
         Hidden hidden;
         ReportNative();
@@ -107,6 +136,9 @@ namespace {
     }
 
     int ProcessMouseDetour() {
+      if (!cui::Enabled()) {
+        return (this->*g_processMouse)();
+      }
       if (!cui::Mouse()) {
         int result;
         {
@@ -141,11 +173,105 @@ namespace {
   };
 
   LRESULT CALLBACK WindowProcDetour(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
-    if (cui::Key(message, wParam, lParam)) {
+    if (cui::Enabled() && cui::Key(message, wParam, lParam)) {
       return 0;
     }
     return g_windowProc(window, message, wParam, lParam);
   }
+
+  // The panel: plugin.toml's Theme values in order, Scale and Opacity in percent (their min and max).
+  constexpr const char* kThemes[] = {"Dark", "Light", "Classic"};
+  constexpr const wchar_t* kThemeLabels[] = {L"Dark", L"Light", L"Classic"};
+  struct Look {
+    std::string theme;
+    float scale, opacity;
+  };
+  Look g_saved;  // plugin.toml's values, then the last saved ones: Restore goes back to them
+
+  int ThemeIndex() {
+    const auto found = std::find(std::begin(kThemes), std::end(kThemes), cui::g_settings.theme);
+    return found == std::end(kThemes) ? 0 : static_cast<int>(found - std::begin(kThemes));
+  }
+
+  const char* InterfaceStatus(CGameMode&) {
+    static std::string reply;
+    const auto usage = cui::CurrentUsage();
+    const auto& settings = cui::g_settings;
+    reply.clear();
+    jsoncons::ojson(jsoncons::json_object_arg, {{"enabled", cui::Enabled()}, {"started", usage.started},
+      {"failed", usage.failed}, {"replaced", usage.replaced}, {"shown", usage.shown},
+      {"theme", settings.theme}, {"scale", settings.scale}, {"opacity", settings.opacity}}).dump(reply);
+    return reply.c_str();
+  }
+
+  const gamecontrol::Operation kDatasets[] = {
+    {"windows", "CustomUI windows with current game IDs, visibility, shown bounds in pixels and saved or dragged positions.",
+     {}, [](CGameMode&, const char*, const char*, bool* success) {
+       *success = true;
+       return cui::WindowsJson();
+     }, "key,id,replaced,shown,placed,follows_game,x,y,width,height"},
+  };
+  const gamecontrol::ExtensionV2 kExtension = {nullptr, 0, kDatasets, unsigned(std::size(kDatasets)), InterfaceStatus};
+
+  using gamecontrol::ControlKind;
+  const gamecontrol::PanelControl kControls[] = {
+    {L"Custom interface", ControlKind::Toggle, nullptr, 0, 1, [](CGameMode&) { return int(cui::Enabled()); },
+     [](CGameMode&, int v) { cui::SetEnabled(v != 0); }},
+    {L"Theme", ControlKind::Choice, kThemeLabels, 0, int(std::size(kThemes)) - 1, [](CGameMode&) { return ThemeIndex(); },
+     [](CGameMode&, int v) {
+       cui::g_settings.theme = kThemes[v];
+       cui::Restyle();
+     }},
+    {L"Size (%)", ControlKind::Range, nullptr, 50, 200,
+     [](CGameMode&) { return int(std::lround(cui::g_settings.scale * 100)); },
+     [](CGameMode&, int v) {
+       cui::g_settings.scale = v / 100.0f;
+       cui::Restyle();
+     }},
+    {L"Opacity (%)", ControlKind::Range, nullptr, 30, 100,
+     [](CGameMode&) { return int(std::lround(cui::g_settings.opacity * 100)); },
+     [](CGameMode&, int v) {
+       cui::g_settings.opacity = v / 100.0f;
+       cui::Restyle();
+     }},
+    {L"Restore saved look", ControlKind::Action, nullptr, 0, 0, nullptr,
+     [](CGameMode&, int) {
+       cui::g_settings.theme = g_saved.theme;
+       cui::g_settings.scale = g_saved.scale;
+       cui::g_settings.opacity = g_saved.opacity;
+       cui::Restyle();
+     }},
+  };
+  const gamecontrol::ExtensionPanel kPanel = {
+    L"Custom interface", L"Off shows the game's own windows. Look changes apply at once; Save keeps them.", kControls,
+    unsigned(std::size(kControls)), [](CGameMode&, wchar_t* text, unsigned size) {
+      const cui::Usage usage = cui::CurrentUsage();
+      if (usage.failed) {
+        swprintf_s(text, size, L"The interface engine failed to start; see RoPluginHost.log");
+      } else if (!cui::Enabled()) {
+        swprintf_s(text, size, L"Off: the game draws its own windows");
+      } else if (!usage.started) {
+        swprintf_s(text, size, L"Starting");
+      } else {
+        swprintf_s(text, size, L"%u windows replaced, %u open", usage.replaced, usage.shown);
+      }
+    }};
+}
+
+RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_installed ? &kPanel : nullptr; }
+RO_PLUGIN_EXPORT const gamecontrol::ExtensionV2* GameControl_GetExtensionV2() { return g_installed ? &kExtension : nullptr; }
+
+// The switch is for this session only: whether CustomUI runs is the plugin's own enabled state.
+RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {
+  static char text[96];
+  const cui::Settings& s = cui::g_settings;
+  if (written) {
+    g_saved = {s.theme, s.scale, s.opacity};
+    return text;
+  }
+  std::snprintf(text, sizeof(text), "{\"Theme\":\"%s\",\"Scale\":%.2f,\"Opacity\":%.2f}", kThemes[ThemeIndex()], s.scale,
+                s.opacity);
+  return text;
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
@@ -169,12 +295,14 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   cui::g_settings.theme = host->SettingString(kName, "Theme");
   cui::g_settings.scale = static_cast<float>(host->SettingFloat(kName, "Scale"));
   cui::g_settings.opacity = static_cast<float>(host->SettingFloat(kName, "Opacity"));
+  g_saved = {cui::g_settings.theme, cui::g_settings.scale, cui::g_settings.opacity};
   if (cui::g_settings.windows.empty()) {
     host->Log("%s: Windows is empty, nothing to do", kName);
     return true;
   }
-  return cui::InstallMinimap(host) && cui::InstallWorldLabels(host) &&
-         ro::Hook(host, &UIWindowMgr::DrawWindows, &WindowMgrHook::DrawWindowsDetour, g_drawWindows, kName) &&
-         ro::Hook(host, &UIWindowMgr::ProcessMouse, &WindowMgrHook::ProcessMouseDetour, g_processMouse, kName) &&
-         ro::Hook(host, &WindowProc, &WindowProcDetour, g_windowProc, kName);
+  g_installed = cui::InstallMinimap(host) && cui::InstallWorldLabels(host) &&
+                ro::Hook(host, &UIWindowMgr::DrawWindows, &WindowMgrHook::DrawWindowsDetour, g_drawWindows, kName) &&
+                ro::Hook(host, &UIWindowMgr::ProcessMouse, &WindowMgrHook::ProcessMouseDetour, g_processMouse, kName) &&
+                ro::Hook(host, &WindowProc, &WindowProcDetour, g_windowProc, kName);
+  return g_installed;
 }

@@ -39,9 +39,14 @@
 // Triggers (Trigger.h) need none either: the monitor thread checks their conditions on the frames already recorded and
 // keeps the frames and stack samples around the ones that match.
 // Other plugins can ask for the server's port through PerfMonitor_Port (PerfMonitorApi.h).
+//
+// GameControl panel "Performance monitor" (no hook): the flame graph's sampling rate, applied at once and saved as
+// SampleRate; the fine zones above (perf_set_zones), for this session; and two buttons that open the dashboard, or
+// its flame graph (#flame), in the default browser.
 #include "RoPlugin.h"
 
 #include "Monitor.h"
+#include "PerfMonitorApi.h"
 #include "Recorder.h"
 #include "Server.h"
 #include "WindowStats.h"
@@ -78,7 +83,12 @@
 #include "UI/Window/UIWindow.h"
 #include "UI/Window/UIWindowMgr.h"
 
+#include "../../System/GameControl/GameControlApi.h"
+
+#include <cstdio>
 #include <cstring>
+#include <cwchar>
+#include <iterator>
 #include <string>
 #include <utility>
 
@@ -87,7 +97,7 @@ namespace {
 
   constexpr const char* kName = "PerfMonitor";
   // What the MCP server reports; the host only knows a plugin's version once its RoPlugin_Init has returned.
-  constexpr const char* kVersion = "1.5.0";
+  constexpr const char* kVersion = "1.9.0";
 
   // A detour that times `Member`, any member function of the exe, as zone Z and changes nothing else.
   template <auto Member, Zone Z>
@@ -407,6 +417,74 @@ namespace {
       WindowUpload(this, __rdtsc() - start, this->m_bitmap.width * this->m_bitmap.height, created);
     }
   };
+
+  // The panel's sampling rates; a SampleRate setting that is none of them is offered last, as it is.
+  int g_rateChoices[] = {0, 100, 250, 1000, MaxSampleRate, 0};
+  wchar_t g_customRateLabel[24];
+  const wchar_t* g_rateLabels[] = {L"Off", L"100 Hz", L"250 Hz", L"1000 Hz", L"Max (4000 Hz)", g_customRateLabel};
+
+  // Opens the dashboard at `view` (a #route of dashboard.html, or empty) in the default browser.
+  void OpenDashboard(const wchar_t* view) {
+    const int port = PerfMonitor_Port();
+    if (port == 0) {
+      return;
+    }
+    wchar_t url[64];
+    swprintf_s(url, std::size(url), L"http://127.0.0.1:%d/%ls", port, view);
+    ShellExecuteW(nullptr, L"open", url, nullptr, nullptr, SW_SHOWNORMAL);
+  }
+
+  gamecontrol::PanelControl g_controls[] = {
+    {L"Flame graph sampling", gamecontrol::ControlKind::Choice, g_rateLabels, 0, 4,
+     [](CGameMode&) {
+       const int rate = ConfiguredSampleRate();
+       for (int index = 0; index < static_cast<int>(std::size(g_rateChoices)); ++index) {
+         if (g_rateChoices[index] == rate) {
+           return index;
+         }
+       }
+       return 0;
+     },
+     [](CGameMode&, int index) { SetConfiguredSampleRate(g_rateChoices[index]); }},
+    {L"Detailed timing of actors, effects and models (slower)", gamecontrol::ControlKind::Toggle, nullptr, 0, 1,
+     [](CGameMode&) { return g_fineZones.load(std::memory_order_relaxed) ? 1 : 0; },
+     [](CGameMode&, int value) { g_fineZones.store(value != 0, std::memory_order_relaxed); }},
+    {L"Open dashboard", gamecontrol::ControlKind::Action, nullptr, 0, 0, nullptr, [](CGameMode&, int) { OpenDashboard(L""); }},
+    {L"Open flame graph", gamecontrol::ControlKind::Action, nullptr, 0, 0, nullptr, [](CGameMode&, int) { OpenDashboard(L"#flame"); }},
+  };
+
+  void PanelStatus(CGameMode&, wchar_t* text, unsigned size) {
+    wchar_t fps[16] = L"-";
+    SecondRecord second;
+    const std::uint32_t head = g_seconds.Head();
+    if (head != 0 && g_seconds.Get(head - 1, second)) {
+      swprintf_s(fps, std::size(fps), L"%.0f", second.fps);
+    }
+    wchar_t sampling[48] = L"flame graph off";
+    if (const int rate = SampleRate(); rate > 0) {
+      swprintf_s(sampling, std::size(sampling), L"sampling %d of %d/s", AchievedSampleRate(), rate);
+    }
+    wchar_t port[32] = L"no port, dashboard off";
+    if (const int bound = PerfMonitor_Port(); bound != 0) {
+      swprintf_s(port, std::size(port), L"port %d", bound);
+    }
+    swprintf_s(text, size, L"%ls fps   |   %ls   |   %ls", fps, sampling, port);
+  }
+
+  const gamecontrol::ExtensionPanel g_panel = {
+    L"Performance monitor", L"Sampling applies at once; Save keeps it. The dashboard opens in your browser.", g_controls,
+    static_cast<unsigned>(std::size(g_controls)), &PanelStatus};
+}
+
+RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
+  return &g_panel;
+}
+
+// Only the sampling rate is a setting; the zone detail is for this session.
+RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool) {
+  static char text[32];
+  std::snprintf(text, sizeof(text), "{\"SampleRate\":%d}", ConfiguredSampleRate());
+  return text;
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
@@ -416,6 +494,11 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   }
   const int port = static_cast<int>(host->SettingInt(kName, "Port"));
   const int sampleRate = static_cast<int>(host->SettingInt(kName, "SampleRate"));
+  if (std::find(std::begin(g_rateChoices), std::end(g_rateChoices) - 1, sampleRate) == std::end(g_rateChoices) - 1) {
+    g_rateChoices[5] = sampleRate;
+    swprintf_s(g_customRateLabel, std::size(g_customRateLabel), L"%d Hz", sampleRate);
+    g_controls[0].maximum = 5;
+  }
   InitRecorder();
 
   const bool hooked =

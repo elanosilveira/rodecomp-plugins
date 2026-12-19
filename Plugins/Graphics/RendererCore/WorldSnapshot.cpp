@@ -41,9 +41,6 @@ namespace {
     fn(game.topmostAlphaQueue, q.topmostAlpha);
     fn(game.highAlphaRefQueue, q.highAlphaRef);
     fn(game.noDepthCustomBlendQueue, q.noDepthCustomBlend);
-    fn(game.world.current.opaque, q.world.opaque);
-    fn(game.world.current.wrap, q.world.wrap);
-    fn(game.world.current.ground, q.world.ground);
   }
 
   bool Available() {

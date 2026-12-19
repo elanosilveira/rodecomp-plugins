@@ -423,6 +423,11 @@ SkipLoading.ViewPointTable.description=ViewPointTable.txt nunca é lido, então 
 SkipLoading.MapInfo.label=Pular as placas de mapa
 SkipLoading.MapInfo.description=system\\mapInfo_true.lub nunca é executado, então nenhuma placa com o nome do mapa aparece ao entrar em um mapa.
 
+# Antialiasing
+Antialiasing.description=Suaviza as bordas serrilhadas de todos os modelos 3D (construções, árvores, grama, barcos, terreno), nos renderizadores que suportam efeitos gráficos. A interface e o texto continuam nítidos. Ativado por padrão quando habilitado.
+Antialiasing.Antialiasing.label=Antisserrilhamento (%)
+Antialiasing.Antialiasing.description=Intensidade com que as bordas dos modelos 3D são suavizadas; 100 é a suavização total, 0 mantém as bordas nítidas do jogo.
+
 # Auras
 Auras.description=Texturas da aura de nível máximo, as faixas de classe / nível que mostram cada aura e os efeitos de aura de traje 1325-1346.
 Auras.AuraSprites.label=Texturas de aura dedicadas
@@ -632,6 +637,36 @@ DisableEffects.RestoreSongs.description=Mostra os antigos efeitos no chão das h
 DisableEffects.Hallucination.label=Sem tela de alucinação
 DisableEffects.Hallucination.description=A alucinação não faz mais a sua tela ondular e virar de cabeça para baixo. Os números de dano continuam mostrando valores embaralhados.
 
+# DX12Diagnostics
+DX12Diagnostics.description=Guarda sessões de diagnóstico em DX12Diagnostics junto ao jogo ou na pasta temporária. Ative apenas ao diagnosticar problemas.
+DX12Diagnostics.EnableDred.label=Registrar rastros da GPU (DRED)
+DX12Diagnostics.EnableDred.description=Ativado por padrão enquanto este plugin estiver ativo. Registra os últimos comandos da GPU e falhas de página antes de um travamento ou reinício do driver. Deixa a renderização mais lenta.
+DX12Diagnostics.DebugLayer.label=Ativar camada de depuração do Direct3D 12
+DX12Diagnostics.DebugLayer.description=Valida as chamadas do DirectX 12 e salva avisos e erros no relatório. Requer as Ferramentas Gráficas do Windows instaladas e reduz bastante o desempenho.
+DX12Diagnostics.WriteMiniDump.label=Salvar despejo de falha (.dmp)
+DX12Diagnostics.WriteMiniDump.description=Ativado por padrão. Despejos de falhas e bloqueios podem conter dados privados da memória do jogo. Compartilhe apenas com pessoas de confiança.
+DX12Diagnostics.DisablePsoCache.label=Desativar cache de pipelines
+DX12Diagnostics.DisablePsoCache.description=Ignora carregar e salvar pipelines em cache para testar se um cache antigo ou incompatível com o driver causa o travamento.
+DX12Diagnostics.DisableFastDrawing.label=Desativar desenho rápido de sprites
+DX12Diagnostics.DisableFastDrawing.description=Desativa o desenho instanciado de sprites bindless para testar se recursos do shader model 5.1 causam falha no driver.
+DX12Diagnostics.DisableDirectSwapChain.label=Desativar renderização direta no swap chain
+DX12Diagnostics.DisableDirectSwapChain.description=Renderiza sempre em uma textura de cena intermediária em vez de desenhar diretamente no swap chain.
+DX12Diagnostics.DisableTableReuse.label=Desativar reutilização de tabelas de descritores
+DX12Diagnostics.DisableTableReuse.description=Para de reutilizar tabelas de descritores dentro de cada quadro.
+DX12Diagnostics.GpuBasedValidation.label=Validar na GPU (ativa a depuração; muito lento)
+DX12Diagnostics.SynchronizedQueueValidation.label=Validar sincronização das filas (ativa a depuração)
+DX12Diagnostics.EnableDredContexts.label=Incluir etiquetas de comandos da GPU com DRED (ativo por padrão)
+DX12Diagnostics.ReportLiveObjects.label=Relatar objetos da GPU restantes ao sair (ativa a depuração)
+DX12Diagnostics.TrackResourceLifetime.label=Registrar uso, memória e liberação de texturas
+DX12Diagnostics.HangWatchdog.label=Guardar um relatório se a renderização bloquear
+DX12Diagnostics.HangTimeoutSeconds.label=Tempo de bloqueio da renderização (segundos)
+DX12Diagnostics.KeepSessions.label=Sessões a manter (0 mantém todas; relatórios antigos são apagados)
+DX12Diagnostics.DisableEarlySubmit.label=Desativar envio antecipado à GPU
+DX12Diagnostics.EnableGpuTiming.label=Medir tempo de renderização da GPU
+DX12Diagnostics.EnableRendererStats.label=Registrar estatísticas de renderização
+DX12Diagnostics.Offscreen.label=Testar sem apresentar imagens (a imagem não é atualizada)
+DX12Diagnostics.SubmissionGroup.label=Imagens por envio ao limitar a apresentação ou testar sem imagem (0 = automático)
+
 # EnhancedWater
 EnhancedWater.description=Adiciona ondas, reflexos, profundidade, espuma na praia, rastros, barcos flutuantes e plantas marinhas que balançam à água. Ativado por padrão.
 EnhancedWater.Water.label=Água
@@ -674,10 +709,8 @@ Grass.GrassAmount.label=Quantidade de grama
 Grass.GrassAmount.description=O quanto a grama cresce densa. 0 não desenha nenhuma.
 Grass.Flowers.label=Flores
 Grass.Flowers.description=Pequenas flores crescem em grupos no meio da grama, com cores próprias da região. Ativado por padrão.
-Grass.Dew.label=Orvalho da manhã
-Grass.Dew.description=Gotas de orvalho nas pontas da grama brilham de vez em quando, ao amanhecer e de manhã pelo relógio do seu computador. Ativado por padrão.
 Grass.Thin.label=Grama mais rápida
-Grass.Thin.description=Reduz a grama distante ou, no modo de tela, verifica linhas alternadas. É mais rápido, mas menos estável.
+Grass.Thin.description=Desenha metade dos tufos de grama a qualquer distância. No modo de tela, verifica linhas alternadas de pixels.
 Grass.Mode.label=Desenho da grama
 Grass.Mode.World.label=Grama no chão
 Grass.Mode.World.description=Mantém a grama do terreno próximo pronta para desenhar. Mais rápido e padrão.
@@ -793,8 +826,8 @@ RenderDocCapture.Frames.description=Quadros consecutivos por acionamento do atal
 
 # RendererCore
 RendererCore.description=Adiciona os renderizadores ativados a Configurações > Gráficos > API gráfica. Se o renderizador selecionado não iniciar, o jogo usa DirectX 9.
-RendererCore.FastGeometry.label=Acelerar a renderização do cenário e dos sprites
-RendererCore.FastGeometry.description=Armazena a geometria estática na placa de vídeo e desenha os sprites em grupos. Desative se os objetos ou efeitos aparecerem incorretamente.
+RendererCore.FastGeometry.label=Acelerar a renderização de sprites
+RendererCore.FastGeometry.description=Desenha personagens, monstros e efeitos em grupos e reaproveita a área visível do mapa enquanto a câmera fica parada. A imagem não muda. Desative se os personagens ou efeitos aparecerem incorretamente.
 
 # RendererDX12
 RendererDX12.description=Adiciona DirectX 12 a Configurações > Gráficos > API gráfica. Se DirectX 12 não iniciar, o jogo usa DirectX 9.
@@ -816,8 +849,6 @@ RendererVulkan.PresentationRate.label=Taxa máxima de apresentação
 RendererVulkan.PresentationRate.description=0 mostra todos os quadros como de costume. Sem sincronização vertical, um valor positivo limita apenas a apresentação, não a renderização ou os controles. Tente a taxa do monitor. Renderizar quadros extras consome mais energia.
 RendererVulkan.DirectPresent.label=Desenhar diretamente na janela
 RendererVulkan.DirectPresent.description=Evita uma cópia quando o quadro começa com a limpeza da tela. Desative se houver cintilação ou imagens antigas.
-RendererVulkan.GpuCulling.label=Descartar objetos fora da vista na GPU
-RendererVulkan.GpuCulling.description=A placa de vídeo verifica a visibilidade de grandes grupos. Requer aceleração do cenário e dos sprites. Desative se objetos desaparecerem.
 RendererVulkan.PipelineCache.label=Manter shaders compilados
 RendererVulkan.PipelineCache.description=Salva os estados de renderização em RendererVulkan.pipelines para reduzir interrupções nas próximas sessões.
 
@@ -849,20 +880,27 @@ SmoothSprites.SmoothSprites.description=Monstros, NPCs e personagens dos jogador
 # SmoothTerrain
 SmoothTerrain.description=Suaviza as encostas naturais e as margens sem mudar por onde você pode andar. Desative para usar o terreno original.
 
+# StableModelDepth
+StableModelDepth.description=Impede que paredes e construções pisquem onde dois modelos do mapa se sobrepõem, como cantos de muros e acabamentos, ao mover a câmera.
+StableModelDepth.SeparateModels.label=Impedir que modelos sobrepostos pisquem
+StableModelDepth.SeparateModels.description=Modelos do mapa que se sobrepõem, como as peças repetidas de um muro, são desenhados a profundidades fixas um pouco diferentes, então onde se encontram o mesmo fica sempre na frente. Desativado no jogo.
+StableModelDepth.Spacing.label=Espaçamento de profundidade
+StableModelDepth.Spacing.description=Quanto os modelos são afastados em profundidade. Diminua se um modelo aparecer através de outro logo à frente; aumente se algumas sobreposições ainda piscarem.
+
 # TorchFire
-TorchFire.description=Redesenha as tochas dos mapas nos renderizadores compatíveis com efeitos gráficos: uma chama viva em vez da mancha vermelha borrada do jogo, um brilho suave no ar ao redor e uma luz quente e tremeluzente no chão e nas paredes. Ativado por padrão.
+TorchFire.description=Redesenha as tochas dos mapas nos renderizadores que suportam efeitos gráficos: uma chama viva em vez da mancha vermelha borrada do jogo, um brilho suave no ar ao redor e uma luz quente e tremeluzente no chão e nas paredes. Ativado por padrão.
 TorchFire.Torches.label=Tochas novas
-TorchFire.Torches.description=As tochas dos mapas redesenhadas: uma chama que arde e balança em vez da gota borrada do jogo, um brilho suave no ar ao redor em vez da mancha vermelha, e uma luz quente e tremeluzente no chão e nas paredes. Ativado por padrão.
+TorchFire.Torches.description=As tochas dos mapas desenhadas de novo: uma chama que queima e balança no lugar da gota borrada do jogo, um brilho suave no ar ao redor no lugar da mancha vermelha, e uma luz quente e tremeluzente no chão e nas paredes. Ativado por padrão.
 TorchFire.Flame.label=Chama nova
-TorchFire.Flame.description=Uma chama viva em vez da imagem borrada do jogo: línguas de fogo sobem e soltam faíscas, cada tocha queimando do seu jeito. Desativado: a chama original do jogo, com o novo brilho e a nova luz ao redor.
+TorchFire.Flame.description=Uma chama viva no lugar da imagem borrada do jogo: línguas de fogo sobem e soltam faíscas, cada tocha queimando do seu jeito. Desativado: a chama do próprio jogo, com o novo brilho e a nova luz ao redor.
 TorchFire.FlameBrightness.label=Brilho da chama (%)
-TorchFire.FlameBrightness.description=Quão brilhante e densa a nova chama queima: menos é mais suave e translúcida, mais é mais intensa.
+TorchFire.FlameBrightness.description=O quanto a chama nova queima forte e densa: menos é mais suave e transparente, mais é mais quente.
 TorchFire.Glow.label=Brilho ao redor do fogo (%)
-TorchFire.Glow.description=Quão brilhante é o brilho suave no ar ao redor da chama; 0% nenhum.
+TorchFire.Glow.description=O quanto é forte o brilho suave no ar ao redor da chama; 0% nenhum.
 TorchFire.Light.label=Luz ao redor (%)
 TorchFire.Light.description=Quanta luz quente a tocha lança no chão, nas paredes e em quem estiver perto; 0% nenhuma.
 TorchFire.Flicker.label=Tremulação (%)
-TorchFire.Flicker.description=Quanto o fogo e sua luz tremulam: 0% queima de forma constante, 50% com calma, 100% um fogo vivo que espalha sua luz pelas paredes.
+TorchFire.Flicker.description=O quanto o fogo e sua luz tremulam: 0% queima por igual, 50% com calma, 100% um fogo vivo que espalha sua luz pelas paredes.
 
 # Trees
 Trees.description=As folhas das árvores e arbustos do mapa balançam ao vento, e suas copas ganham uma luz mais arredondada, luz do sol pelas bordas, uma sombra própria e as cores da estação. Requer um renderizador que suporte efeitos gráficos. Ativado por padrão ao habilitar o plugin.
@@ -882,6 +920,41 @@ Trees.Seasons.label=Estações por região
 Trees.Seasons.description=As copas seguem o clima de cada região pelo calendário do seu computador: geada e neve nas pontas no inverno, a maioria das copas totalmente mudada no outono. Desativado por padrão.
 Trees.Blossom.label=Floração na primavera
 Trees.Blossom.description=Na primavera algumas copas florescem por inteiro, do branco ao rosa, conforme a região: Payon, Alberta e Amatsu em março e abril, Prontera, Geffen e Juno em abril e maio, Rachel em maio. Requer Estações por região.
+
+# VideoRecorder
+VideoRecorder.description=Grava a janela do jogo, com a interface, em vídeos MP4. Inicie e pare pelo painel de controle do jogo ou com uma tecla à sua escolha. Nada é gravado até você iniciar. Com o renderizador DirectX 12, Vulkan ou OpenGL o jogo fica mais lento durante a gravação.
+VideoRecorder.Area.label=Área de gravação
+VideoRecorder.Area.description=Deixe em branco para gravar a janela inteira do jogo ou insira x,y,largura,altura em pixels a partir do canto superior esquerdo. A largura e a altura devem ser números pares de pelo menos 64 pixels cada.
+VideoRecorder.Codec.label=Formato de vídeo
+VideoRecorder.Codec.H264.label=H.264
+VideoRecorder.Codec.H264.description=Reproduz em qualquer lugar: celulares, navegadores, sites de vídeo e editores.
+VideoRecorder.Codec.HEVC.label=HEVC (H.265)
+VideoRecorder.Codec.HEVC.description=Arquivos com cerca de metade do tamanho na mesma qualidade. Precisa de uma placa de vídeo ou extensão do Windows que codifique HEVC; sem isso, usa H.264.
+VideoRecorder.Quality.label=Qualidade
+VideoRecorder.Quality.Best.label=Máxima
+VideoRecorder.Quality.Best.description=Idêntica ao jogo mesmo em imagens paradas; os maiores arquivos.
+VideoRecorder.Quality.High.label=Alta
+VideoRecorder.Quality.High.description=Sem diferença visível durante o jogo, arquivos bem menores.
+VideoRecorder.Quality.Compact.label=Compacta
+VideoRecorder.Quality.Compact.description=Arquivos pequenos; textos finos e cenas agitadas podem ficar um pouco suaves.
+VideoRecorder.Encoder.label=Codificador
+VideoRecorder.Encoder.Auto.label=Automático
+VideoRecorder.Encoder.Auto.description=O codificador de vídeo da placa de vídeo quando ela tem um; senão, o processador.
+VideoRecorder.Encoder.Hardware.label=Placa de vídeo
+VideoRecorder.Encoder.Hardware.description=Só o codificador de vídeo da placa de vídeo; sem ele a gravação falha.
+VideoRecorder.Encoder.Software.label=Processador
+VideoRecorder.Encoder.Software.description=Codifica no processador: arquivos menores na mesma qualidade, mas pode deixar o jogo mais lento.
+VideoRecorder.MaxFps.label=Máximo de quadros por segundo
+VideoRecorder.MaxFps.description=Quadros acima dessa taxa não são gravados. O vídeo toca na velocidade real do jogo, qualquer que seja a taxa de quadros.
+VideoRecorder.Folder.label=Pasta de vídeos
+VideoRecorder.Folder.description=Onde os vídeos são salvos, como RO_<data>_<hora>.mp4; relativa à pasta do cliente.
+VideoRecorder.Hotkey.label=Tecla de iniciar/parar
+VideoRecorder.Hotkey.None.label=Nenhuma
+VideoRecorder.Hotkey.None.description=Inicie e pare a gravação só pelo painel de controle.
+VideoRecorder.Hotkey.ScrollLock.label=Scroll Lock
+VideoRecorder.Hotkey.ScrollLock.description=Scroll Lock inicia e para a gravação.
+VideoRecorder.Hotkey.CtrlShiftF9.label=Ctrl+Shift+F9
+VideoRecorder.Hotkey.CtrlShiftF9.description=Ctrl+Shift+F9 inicia e para a gravação.
 
 # WeatherEffects
 WeatherEffects.description=Escolha o clima, incluindo chuva e neve que param nos telhados, nas árvores e na água. Desativado por padrão.
@@ -1594,7 +1667,7 @@ ParticleRenderer.ParticleDensity.label=Densidade de partículas (%)
 ParticleRenderer.ParticleDensity.description=Reduz a quantidade de faíscas, fumaça e pétalas sem alterar a duração. 100 desenha todas as partículas.
 
 # PerfMonitor
-PerfMonitor.description=Mede o desempenho do jogo enquanto você joga: quadros por segundo, em que cada quadro gasta o tempo, um gráfico de chamas do código do jogo, suas threads e a latência da conexão. Abra a página que ele oferece em um navegador neste computador, ou conecte uma ferramenta de IA. Nada é enviado para nenhum outro lugar.
+PerfMonitor.description=Mede tempos de quadro, gráficos de chamas, threads e latência da rede enquanto você joga. Consulte perfis e controle a amostragem pelo GameControl, pelo painel local ou pelo servidor MCP do monitor. Nada é enviado para fora do computador.
 PerfMonitor.Port.label=Porta local
 PerfMonitor.Port.description=A página fica em http://127.0.0.1:<port>/ e as ferramentas de IA se conectam a http://127.0.0.1:<port>/mcp. Só programas neste computador conseguem acessar. Se a porta estiver ocupada, é usada a primeira livre das nove seguintes.
 PerfMonitor.SampleRate.label=Amostras por segundo do gráfico de chamas
@@ -1633,6 +1706,9 @@ ProcessPriority.TimerResolution.Default.label=Padrão
 ProcessPriority.TimerResolution.Default.description=Usa a configuração do jogo e do Windows.
 ProcessPriority.TimerResolution.1ms.label=1 ms
 ProcessPriority.TimerResolution.1ms.description=Solicita resolução de 1 ms enquanto o jogo estiver aberto.
+
+# ResourceNameCache
+ResourceNameCache.description=Encontra mais rápido os arquivos do jogo já carregados: o nome de arquivo que o jogo pede é lembrado junto com o arquivo encontrado, em vez de calcular o nome de novo a cada pedido. A sombra sob cada monstro e item no chão pede sua imagem a cada quadro, então multidões e pilhas de saque pedem milhares de vezes por segundo. Os mesmos arquivos são usados.
 
 # ResourcePrefetch
 ResourcePrefetch.description=Lê e descompacta o próximo mapa e os recursos recentes em segundo plano. Se um arquivo não estiver pronto a tempo, o jogo faz a leitura normal.
@@ -1730,7 +1806,7 @@ LuaOverrides.LoadAfter.label=Arquivos carregados depois
 LuaOverrides.LoadAfter.description=Original=Extra, ambos dentro de Lua Files\\ sem extensão: o arquivo extra é carregado logo depois do original. Um nome que começa com \\ vem da pasta data, ex.: \\system\\OngoingQuestInfoList_True=\\system\\MyQuests para missões personalizadas.
 
 # MapDebug
-MapDebug.description=Inspecione o terreno, as texturas, a água, a iluminação e os objetos com o GameControl. Pressione Ctrl+Shift+F8 para alternar as camadas do mapa. Elas começam ocultas.
+MapDebug.description=Inspecione o terreno, as texturas, a água, a iluminação e os objetos com o GameControl. Pressione Ctrl+Shift+F8 para alternar as camadas do mapa. Pressione Pause/Break e escolha MapDebug > Scene Inspector. Role a hierarquia ou faça Alt+clique em um modelo no jogo para inspecionar seus limites, transformação e nós. Clique em uma textura para pré-visualizá-la, ou ative/desative os vértices e as faces em aramado. Tanto as camadas quanto o inspetor começam ocultos.
 
 # RelaunchOnRestart
 RelaunchOnRestart.description=Quando uma mudança nas configurações do jogo precisa reiniciar (resolução, modo janela) e você aperta OK, o cliente se inicia de novo com os mesmos argumentos em vez de abrir o endereço web de reinício.

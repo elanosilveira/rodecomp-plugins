@@ -485,7 +485,6 @@ Json MailSend(CGameMode&, const Json& args) {
   const auto amount = wnd.GetZeny();
   const auto fee = Fee(amount);
   if (amount < 0 || amount + fee > g_session.m_zeny) throw runtime_error("Insufficient zeny for attachments and postage.");
-  if (wnd.m_tax != fee) throw runtime_error("Wait for the draft postage to update.");
   const char* title = wnd.m_titleEdit->Text();
   const char* text = wnd.m_contents->Text();
   if (wnd.m_titleEdit->Length() < 4 || wnd.m_titleEdit->Length() > 50 || wnd.m_contents->Length() > 1000 ||
@@ -500,6 +499,8 @@ Json MailSend(CGameMode&, const Json& args) {
   }
   if (std::strlen(text) > 1000 || g_forbiddenWords.Contains(title) || g_forbiddenWords.Contains(text))
     throw runtime_error("Mail exceeds the body limit or contains forbidden words.");
+  // ID_SEND reads the Paint cache. Replaced windows and background clients may never paint.
+  wnd.m_tax = fee;
   wnd.SendMsg(nullptr, UM_COMMAND, ID_SEND, 0, 0, 0);
   if (g_windowMgr.rodexComposeWnd) throw runtime_error("The client did not submit the draft.");
   return Ok();

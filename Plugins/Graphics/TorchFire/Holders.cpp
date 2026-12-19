@@ -1,6 +1,7 @@
 #include "RoPlugin.h"
 
 #include "Holders.h"
+#include "TorchFireApi.h"
 
 #include "TorchCore.h"
 #include "TorchPass.h"
@@ -19,8 +20,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <mutex>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 namespace torchfire {
   namespace {
@@ -41,6 +44,19 @@ namespace torchfire {
       std::unordered_map<uint32_t, Holder> holders;  // by the torch's seed; absent: kept where the map puts it
     } g_map;
 
+    // Every flame's base, for TorchFire_Flames.
+    struct Published {
+      std::mutex lock;
+      std::vector<float> places;  // x, y, z per flame
+      unsigned serial = 0;
+    } g_published;
+
+    void Publish(std::vector<float> places) {
+      std::lock_guard<std::mutex> hold(g_published.lock);
+      g_published.places = std::move(places);
+      ++g_published.serial;
+    }
+
     // Every model is in CWorld::models once the loading thread (started in CWorld::InitWorld) is done.
     bool ModelsLoaded() {
       return !hObject || WaitForSingleObject(hObject, 0) == WAIT_OBJECT_0;
@@ -55,6 +71,7 @@ namespace torchfire {
       const auto* resource = static_cast<C3dWorldRes*>(resources.Load(rsw));
       if (!resource) return;
       int snapped = 0, kept = 0;
+      std::vector<float> places;
       float farthest = 0.0f;
       std::unordered_set<uint32_t> seen;  // a torch the map lists twice (the game's merged pair) counted once
       for (const WorldEffectRecord* record : resource->effects) {
@@ -75,14 +92,17 @@ namespace torchfire {
         }
         if (!best) {
           ++kept;
+          places.insert(places.end(), {p.x, p.y, p.z});
           continue;
         }
         Holder h{(best->minimum[0] + best->maximum[0]) * 0.5f, best->minimum[1], (best->minimum[2] + best->maximum[2]) * 0.5f};
         if (!(std::fabs(h.y - p.y) <= kMostRise)) h.y = p.y;  // up is -y: the top is the box's least y
         g_map.holders.emplace(seed, h);
+        places.insert(places.end(), {h.x, h.y, h.z});
         ++snapped;
         farthest = std::max(farthest, bestDistance);
       }
+      Publish(std::move(places));
       g_host->Log("%s: %s: %d torches set on their holders (farthest moved %.1f), %d kept where the map puts them", kName, rsw,
                   snapped, farthest, kept);
     }
@@ -103,5 +123,15 @@ namespace torchfire {
 
   void ForgetHolders() {
     g_map = Map{};
+    Publish({});
   }
+}
+
+unsigned TorchFire_Flames(float* out, unsigned capacity, unsigned* serial) {
+  auto& p = torchfire::g_published;
+  std::lock_guard<std::mutex> hold(p.lock);
+  const unsigned count = static_cast<unsigned>(p.places.size() / 3);
+  std::copy_n(p.places.begin(), std::min(count, capacity) * 3, out);
+  if (serial) *serial = p.serial;
+  return count;
 }

@@ -1,4 +1,6 @@
-// Disables five effects and restores one, one bool setting each; a hook is installed only when a switch on needs it.
+// Disables five effects and restores one, one bool setting each. Every hook is installed and each detour checks its
+// switch first (calling the original straight through when off), so the GameControl "Effects" panel can flip any switch
+// at runtime; the detours stay alive even with every switch off because the panel can turn them on.
 // - RestoreSongs: CSkill::OnProcess has no case for the Bard/Dancer song units 158-175, so their ground effect is
 //   never launched. After the original, a song unit without an effect launches its EF_BOTTOM_* effect and keeps it
 //   alive exactly as the Land Protector case does (WARP's patch routes those units into that case with the song's id).
@@ -29,7 +31,7 @@
 // - ReceiveSkillUse (FrostJoke or Scream): marks BA_FROSTJOKE only when FrostJoke is on, DC_SCREAM only when Scream is on.
 // - SetFrameSequence (FrostJoke or Scream) / SetSequenceInterval (FrostJoke): skip by the marked skill's exact arguments.
 // - EffectActor::LaunchEffect (FrostJoke, Scream or Blindness): skips the marked skill's talk effect for its caster, and
-//   EF_BLIND while ReapplySkillEffects runs (hooked only when Blindness is on).
+//   EF_BLIND while ReapplySkillEffects runs with Blindness on.
 #include "RoPlugin.h"
 
 #include "Client/Mode/CGameMode.h"
@@ -46,16 +48,23 @@
 #include "Contents/Skills/SkillId.h"
 #include "Contents/Actors/Skill.h"
 #include "Utility/Math/Vector3d.h"
+#include "../../System/GameControl/GameControlApi.h"
 
 #include <cstdint>
+#include <cstdio>
+#include <cwchar>
+#include <iterator>
 
 namespace {
-  bool g_blindness;
-  bool g_hallucination;
   constexpr const char* kName = "DisableEffects";
 
+  // Switches, read at init and changed by the GameControl panel (game thread).
   bool g_frostJoke;
   bool g_scream;
+  bool g_earthquake;
+  bool g_blindness;
+  bool g_hallucination;
+  bool g_restoreSongs;
 
   // Skill whose ReceiveSkillUse is running (0 if none) and its caster.
   std::uint16_t g_skillId;
@@ -126,7 +135,7 @@ namespace {
           ((g_skillId == BA_FROSTJOKE && effectId == EF_TALK_FROSTJOKE) || (g_skillId == DC_SCREAM && effectId == EF_TALK_SCREAM))) {
         return nullptr;
       }
-      // g_reapplying is set only by the ReapplySkillEffects detour, installed when Blindness is on.
+      // g_reapplying is set only by the ReapplySkillEffects detour while Blindness is on.
       if (g_reapplying && effectId == EF_BLIND) {
         g_blindSkipped = true;
         return nullptr;
@@ -138,8 +147,7 @@ namespace {
   bool HookSkillTalk(const RoHostApi* host) {
     return ro::Hook(host, &CRagEffect::NotifyGameMode, &RagEffectHook::NotifyGameMode, g_originalNotifyGameMode, kName) &&
            ro::Hook(host, &CGameMode::ReceiveSkillUse, &GameModeHook::ReceiveSkillUse, g_originalReceiveSkillUse, kName) &&
-           (!g_frostJoke ||
-            ro::Hook(host, &CRenderObject::SetSequenceInterval, &RenderObjectHook::SetSequenceInterval, g_originalSetSequenceInterval, kName)) &&
+           ro::Hook(host, &CRenderObject::SetSequenceInterval, &RenderObjectHook::SetSequenceInterval, g_originalSetSequenceInterval, kName) &&
            ro::Hook(host, &CRenderObject::SetFrameSequence, &RenderObjectHook::SetFrameSequence, g_originalSetFrameSequence, kName);
   }
 
@@ -154,8 +162,16 @@ namespace {
   void (CView::*g_originalSetAmplitudes)(float, float, float);
 
   struct ViewHook : CView {
-    void Start(int, unsigned, float, float, float) {}
-    void SetAmplitudes(float, float, float) {}
+    void Start(int mode, unsigned duration, float a, float b, float c) {
+      if (!g_earthquake) {
+        (this->*g_originalStart)(mode, duration, a, b, c);
+      }
+    }
+    void SetAmplitudes(float a, float b, float c) {
+      if (!g_earthquake) {
+        (this->*g_originalSetAmplitudes)(a, b, c);
+      }
+    }
   };
 
   bool HookEarthquake(const RoHostApi* host) {
@@ -189,7 +205,7 @@ namespace {
     }
 
     void SetStatusStatesDetour(int bodyState, std::uint32_t stateFlags, int effectState, bool notify) {
-      if (this->render.accountId == g_session.m_aid) {
+      if (g_blindness && this->render.accountId == g_session.m_aid) {
         effectState &= ~OPT2_BLIND;
       }
       (this->*g_originalSetStatusStates)(bodyState, stateFlags, effectState, notify);
@@ -198,6 +214,10 @@ namespace {
 
   struct PlayerHook : CPlayer {
     void ReapplySkillEffects() {
+      if (!g_blindness) {
+        (this->*g_originalReapplySkillEffects)();
+        return;
+      }
       g_reapplying = true;
       g_blindSkipped = false;
       (this->*g_originalReapplySkillEffects)();
@@ -229,6 +249,9 @@ namespace {
   struct SkillHook : CSkill {
     bool OnProcessHook() {
       const bool result = (this->*g_originalOnProcess)();
+      if (!g_restoreSongs) {
+        return result;
+      }
       const unsigned index = static_cast<unsigned>(this->GetEffectiveJob(-1) - kFirstSongUnit);
       if (index >= sizeof(kSongEffects) / sizeof(kSongEffects[0])) {
         return result;
@@ -249,25 +272,85 @@ namespace {
   }
 }
 
+namespace {
+  struct Switch {
+    bool* value;
+    const char* key;
+    bool initial;
+  };
+  // Same order as the panel's toggles.
+  Switch g_switches[] = {
+    {&g_frostJoke, "FrostJoke", false},   {&g_scream, "Scream", false},
+    {&g_blindness, "Blindness", false},   {&g_hallucination, "Hallucination", false},
+    {&g_earthquake, "Earthquake", false}, {&g_restoreSongs, "RestoreSongs", false},
+  };
+
+  template <bool* Value>
+  int ReadSwitch(CGameMode&) {
+    return *Value ? 1 : 0;
+  }
+  template <bool* Value>
+  void ApplySwitch(CGameMode&, int v) {
+    *Value = v != 0;
+  }
+
+  using gamecontrol::ControlKind;
+  const gamecontrol::PanelControl controls[] = {
+    {L"No Frost Joke", ControlKind::Toggle, nullptr, 0, 1, ReadSwitch<&g_frostJoke>, ApplySwitch<&g_frostJoke>},
+    {L"No Scream", ControlKind::Toggle, nullptr, 0, 1, ReadSwitch<&g_scream>, ApplySwitch<&g_scream>},
+    {L"No blindness", ControlKind::Toggle, nullptr, 0, 1, ReadSwitch<&g_blindness>, ApplySwitch<&g_blindness>},
+    {L"No hallucination screen", ControlKind::Toggle, nullptr, 0, 1, ReadSwitch<&g_hallucination>, ApplySwitch<&g_hallucination>},
+    {L"No earthquake", ControlKind::Toggle, nullptr, 0, 1, ReadSwitch<&g_earthquake>, ApplySwitch<&g_earthquake>},
+    {L"Restore song effects", ControlKind::Toggle, nullptr, 0, 1, ReadSwitch<&g_restoreSongs>, ApplySwitch<&g_restoreSongs>},
+    {L"Restore saved values", ControlKind::Action, nullptr, 0, 0, nullptr,
+     [](CGameMode&, int) {
+       for (const Switch& s : g_switches) {
+         *s.value = s.initial;
+       }
+     }},
+  };
+  const gamecontrol::ExtensionPanel panel = {
+    L"Effects", L"Each switch applies from the next effect; Save keeps them.", controls, unsigned(std::size(controls)),
+    [](CGameMode&, wchar_t* text, unsigned size) {
+      unsigned on = 0;
+      for (const Switch& s : g_switches) {
+        on += *s.value ? 1 : 0;
+      }
+      swprintf_s(text, size, L"%u of %u switches on", on, unsigned(std::size(g_switches)));
+    }};
+  bool g_hooked;
+}
+
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Graphics/Effects"; }
+
+RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_hooked ? &panel : nullptr; }
+
+RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool saved) {
+  static char text[192];
+  if (saved) {
+    for (Switch& s : g_switches) {
+      s.initial = *s.value;
+    }
+    return text;
+  }
+  int length = std::snprintf(text, sizeof(text), "{");
+  for (const Switch& s : g_switches) {
+    length += std::snprintf(text + length, sizeof(text) - length, "%s\"%s\":%s", length > 1 ? "," : "", s.key, *s.value ? "true" : "false");
+  }
+  std::snprintf(text + length, sizeof(text) - length, "}");
+  return text;
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
-  g_frostJoke = host->SettingBool(kName, "FrostJoke");
-  g_scream = host->SettingBool(kName, "Scream");
-  const bool earthquake = host->SettingBool(kName, "Earthquake");
-  const bool blindness = g_blindness = host->SettingBool(kName, "Blindness");
-  g_hallucination = host->SettingBool(kName, "Hallucination");
-  const bool restoreSongs = host->SettingBool(kName, "RestoreSongs");
-  if (!g_frostJoke && !g_scream && !earthquake && !blindness && !g_hallucination && !restoreSongs) {
-    host->Log("%s: every setting is off, nothing to do", kName);
-    return true;
+  for (Switch& s : g_switches) {
+    s.initial = *s.value = host->SettingBool(kName, s.key);
   }
-  const bool skillTalk = g_frostJoke || g_scream;
-  return (!skillTalk || HookSkillTalk(host)) && (!(skillTalk || blindness) || HookLaunchEffect(host)) &&
-         (!earthquake || HookEarthquake(host)) && (!blindness || HookBlindness(host)) &&
-         (!restoreSongs || HookRestoreSongs(host)) &&
-         (!(blindness || g_hallucination) ||
-          ro::HookVirtual<&CGameActor::SendMsg>(host, &GameActorHook::SendMsgHook, g_originalSendMsg, kName));
+  g_hooked = HookSkillTalk(host) && HookLaunchEffect(host) && HookEarthquake(host) && HookBlindness(host) &&
+             HookRestoreSongs(host) &&
+             ro::HookVirtual<&CGameActor::SendMsg>(host, &GameActorHook::SendMsgHook, g_originalSendMsg, kName);
+  return g_hooked;
 }

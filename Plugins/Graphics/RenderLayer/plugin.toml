@@ -1,8 +1,8 @@
 name = "RenderLayer"
 category = "Graphics"
-version = "0.7.4"
+version = "0.8.4"
 description = "Base plugin: lets graphics effect plugins work the same way on every renderer. It draws nothing itself. Renderers it does not support show the game without effects."
-libs = ["d3d9.lib", "d3d12.lib", "dxgi.lib", "d3dcompiler.lib", "dxguid.lib"]
+libs = ["d3d9.lib", "d3d12.lib", "dxgi.lib", "d3dcompiler.lib", "dxguid.lib", "opengl32.lib", "gdi32.lib", "user32.lib"]
 
 [vendor]
 sources = [
@@ -16,6 +16,17 @@ sources = [
   "ThirdParty/reshade/source/d3d12/d3d12_impl_command_queue.cpp",
   "ThirdParty/reshade/source/d3d12/d3d12_impl_device.cpp",
   "ThirdParty/reshade/source/d3d12/d3d12_impl_type_convert.cpp",
+  "ThirdParty/reshade/source/vulkan/vulkan_impl_command_list.cpp",
+  "ThirdParty/reshade/source/vulkan/vulkan_impl_command_list_immediate.cpp",
+  "ThirdParty/reshade/source/vulkan/vulkan_impl_command_queue.cpp",
+  "ThirdParty/reshade/source/vulkan/vulkan_impl_type_convert.cpp",
+  "Plugins/Graphics/RenderLayer/glad/VulkanLoader.cpp",
+  "Plugins/Graphics/RenderLayer/glad/VmaImplementation.cpp",
+  "ThirdParty/reshade/source/opengl/opengl_impl_command_list.cpp",
+  "ThirdParty/reshade/source/opengl/opengl_impl_command_queue.cpp",
+  "ThirdParty/reshade/source/opengl/opengl_impl_device.cpp",
+  "ThirdParty/reshade/source/opengl/opengl_impl_type_convert.cpp",
+  "Plugins/Graphics/RenderLayer/glad/OpenGLLoader.cpp",
   "ThirdParty/reshade/source/effect_codegen_dxbc.cpp",
   "ThirdParty/reshade/source/effect_codegen_glsl.cpp",
   "ThirdParty/reshade/source/effect_codegen_spirv.cpp",
@@ -34,6 +45,9 @@ includes = [
   "ThirdParty/reshade/source",
   "ThirdParty/reshade/deps/utfcpp/source",
   "ThirdParty/reshade/deps/spirv/include/spirv/unified1",
+  "Plugins/Graphics/RenderLayer/glad/include",
+  "ThirdParty/reshade/deps/vma/include",
 ]
-defines = ["RESHADE_ADDON=0", "RESHADE_GUI=0", "RESHADE_FX=0", "UNICODE"]
+defines = ["RESHADE_ADDON=0", "RESHADE_GUI=0", "RESHADE_FX=0", "UNICODE", "VK_USE_PLATFORM_WIN32_KHR", "VMA_STATIC_VULKAN_FUNCTIONS=0",
+           "VMA_DYNAMIC_VULKAN_FUNCTIONS=0", "VMA_STATS_STRING_ENABLED=0"]
 std = "c++17"

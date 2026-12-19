@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <cmath>
 #include <ctime>
+#include <iterator>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -41,44 +42,41 @@ namespace critters {
     constexpr int kTorchEffect = 47;  // EF_TORCH: the map's torches
     constexpr float kStride = 4.5f;   // world units a step
 
+    // A foot: the actor it belongs to (its walker's key - an actor's address while it lives) and where it stands.
+    struct Foot {
+      const void* who;
+      vector3d at;
+    };
+
     // The characters' feet followed from frame to frame: one gone a stride since its last step leaves another.
     class Steps {
     public:
-      void Update(const std::vector<vector3d>& feet, std::vector<Point>& out) {
-        std::vector<bool> taken(walkers_.size(), false);
-        std::vector<Walker> next;
-        for (const vector3d& f : feet) {
-          int best = -1;
-          float bestD2 = 8.0f * 8.0f;
-          for (size_t i = 0; i < walkers_.size(); ++i) {
-            if (taken[i]) continue;
-            const float dx = walkers_[i].x - f.x, dz = walkers_[i].z - f.z, d2 = dx * dx + dz * dz;
-            if (d2 < bestD2) bestD2 = d2, best = static_cast<int>(i);
-          }
-          if (best < 0) {
-            next.push_back({f.x, f.z});
-            continue;
-          }
-          taken[best] = true;
-          Walker w = walkers_[best];
-          const float d = std::hypot(f.x - w.x, f.z - w.z);
-          if (d > kStride * 6.0f) {  // a warp: no step across
-            w = {f.x, f.z};
-          } else if (d >= kStride) {
-            out.push_back(Point{f.x, f.y, f.z});
-            w = {f.x, f.z};
-          }
-          next.push_back(w);
+      void Update(const std::vector<Foot>& feet, double now, std::vector<Point>& out) {
+        for (const Foot& foot : feet) {
+          const vector3d& f = foot.at;
+          // Its walker by the actor it is, no search (100 monsters in one spot cost 100 lookups, not 100 x 100).
+          // An address taken again by a new actor finds the old one's walker far off: a warp, no step.
+          auto [it, fresh] = walkers_.try_emplace(foot.who, Walker{f.x, f.z, now});
+          Walker& w = it->second;
+          w.seen = now;
+          if (fresh) continue;
+          const float dx = f.x - w.x, dz = f.z - w.z, d2 = dx * dx + dz * dz;
+          if (d2 < kStride * kStride) continue;  // most frames: not a stride yet
+          if (d2 <= kStride * kStride * 36.0f) out.push_back(Point{f.x, f.y, f.z});  // farther: a warp, no step
+          w.x = f.x;
+          w.z = f.z;
         }
-        walkers_.swap(next);
+        for (auto it = walkers_.begin(); it != walkers_.end();)
+          it = now - it->second.seen > 1.0 ? walkers_.erase(it) : std::next(it);
       }
       void Clear() { walkers_.clear(); }
 
     private:
       struct Walker {
-        float x, z;  // where its last step was
+        float x, z;   // where its last step was
+        double seen;  // when it was last seen
       };
-      std::vector<Walker> walkers_;
+      std::unordered_map<const void*, Walker> walkers_;
     };
 
     // A ground texture's look, over the whole picture (the colour key's magenta skipped): its mean colour's hue
@@ -94,6 +92,11 @@ namespace critters {
       bool placeKnown = false;
       std::string map;
       std::vector<Point> torches;
+      // TorchFire's flames (TorchFire_Flames, looked up when TorchFire is loaded): set on their braziers, so the embers
+      // rise from where its flames burn; flameSerial its list's, as last read.
+      unsigned (*flames)(float*, unsigned, unsigned*) = nullptr;
+      bool flamesLookedFor = false;
+      unsigned flameSerial = ~0u;
       const GroundGeometry* waterGround = nullptr;
       const GroundGeometry* meadowGround = nullptr;
       const GroundCell* meadowCells = nullptr;  // a new map may reuse the ground object: its cells are new
@@ -102,7 +105,7 @@ namespace critters {
       bool waterKnown = false;
       float waterLevel = 0.0f;
       Steps steps;
-      std::vector<vector3d> feet;
+      std::vector<Foot> feet;
       Frame frame;
       double last = -1.0;
       float drift = 0.0f;
@@ -238,11 +241,37 @@ namespace critters {
       return localtime_s(&t, &now) == 0 ? t.tm_mon + 1 : 1;
     }
 
-    // The map's torches from its file (its effects of kind 47), once a map. Embers rise from a flame's tip: the effect
-    // stands at the torch's foot, its flame about 4 units over it.
+    // Embers start this far over a flame's base, in its body (its tip is some 12 units up).
+    constexpr float kEmberRise = 6.0f;
+
+    // TorchFire's flames, when it is loaded and its list changed since the last read: true when read (none yet is a
+    // list too: the map's holders are not found yet).
+    bool ReadFlames() {
+      if (!g_building.flamesLookedFor) {
+        g_building.flamesLookedFor = true;
+        if (const HMODULE torches = GetModuleHandleA("TorchFire.dll"))
+          g_building.flames = reinterpret_cast<unsigned (*)(float*, unsigned, unsigned*)>(GetProcAddress(torches, "TorchFire_Flames"));
+        g_host->Log(g_building.flames ? "%s: embers rise from TorchFire's flames" : "%s: embers rise from the map's torches", kName);
+      }
+      if (!g_building.flames) return false;
+      unsigned serial = 0;
+      const unsigned count = g_building.flames(nullptr, 0, &serial);
+      if (serial == g_building.flameSerial) return true;
+      std::vector<float> places(size_t(count) * 3);
+      const unsigned read = std::min(count, g_building.flames(places.data(), count, &serial));
+      g_building.flameSerial = serial;
+      g_building.torches.clear();
+      for (unsigned i = 0; i < read; ++i)
+        g_building.torches.push_back(Point{places[3 * i], places[3 * i + 1] - kEmberRise, places[3 * i + 2]});
+      return true;
+    }
+
+    // The map's torches from its file (its effects of kind 47), once a map, without TorchFire. Embers rise from a flame:
+    // the effect stands at the flame's base, as the game draws it.
     void ReadTorches(CGameMode& mode) {
       g_building.torches.clear();
-      if (!g_settings.on.embers) return;
+      g_building.flameSerial = ~0u;
+      if (!g_settings.on.embers || ReadFlames()) return;
       const char* rsw = reinterpret_cast<const char*>(mode.SendMsg(MM_QUERYRSWNAME, 0, 0, 0, 0));
       if (!rsw || !*rsw) return;
       ResourceMgr& resources = ResourceMgr::Instance();
@@ -251,7 +280,7 @@ namespace critters {
       if (!resource) return;
       for (const WorldEffectRecord* record : resource->effects)
         if (record && record->id == kTorchEffect)
-          g_building.torches.push_back(Point{record->position.x, record->position.y - 4.0f, record->position.z});
+          g_building.torches.push_back(Point{record->position.x, record->position.y - kEmberRise, record->position.z});
     }
 
     // The highest the map's water comes, when some ground lies under it (up is -y).
@@ -324,9 +353,10 @@ namespace critters {
         g_building.feet.clear();
         for (CGameActor* actor : world->actors)
           if (actor && actor->render.visible && actor->render.shadowVisible && g_building.feet.size() < 256)
-            g_building.feet.push_back(actor->placement.position);
-        g_building.steps.Update(g_building.feet, f.steps);
+            g_building.feet.push_back({actor, actor->placement.position});
+        g_building.steps.Update(g_building.feet, now, f.steps);
       }
+      if (g_settings.on.embers) ReadFlames();
       f.fires.clear();
       for (const Point& t : g_building.torches)
         if (f.fires.size() < 32 && std::hypot(t.x - me.x, t.z - me.z) < 90.0f) f.fires.push_back(t);

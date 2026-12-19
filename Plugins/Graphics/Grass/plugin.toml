@@ -1,10 +1,10 @@
 name = "Grass"
 category = "Graphics"
-version = "2.4.1"
+version = "3.0.5"
 description = "Grass blades grow out of the green ground of fields and towns, swaying and trodden down where characters walk. Needs a renderer that supports graphics effects. On by default when enabled."
 
 [dependencies]
-RenderLayer = "^0.7.3"
+RenderLayer = "^0.8.4"
 Foliage = "^1.0.0"
 
 [vendor]
@@ -30,16 +30,10 @@ label = "Flowers"
 description = "Small flowers grow in patches among the grass, in colours that suit the region. On by default."
 default = true
 
-[settings.Dew]
-type = "bool"
-label = "Morning dew"
-description = "Dew drops on the tips of the blades now and then catch the light, at dawn and in the morning by your computer's clock. On by default."
-default = true
-
 [settings.Thin]
 type = "bool"
 label = "Faster grass"
-description = "Fewer blades in the distance, or with Screen grass, looks for blades on every second row of the screen only: about half the cost, slightly less steady."
+description = "Draws half as many tufts at every distance. With Screen grass, checks every other row of pixels instead."
 default = false
 
 [settings.Mode]

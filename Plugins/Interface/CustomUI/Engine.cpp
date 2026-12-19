@@ -5,6 +5,8 @@
 //   (hotkeys, scripts, packets) drives it. Its position is saved in CustomUI/layout.ini when dragged.
 // - CustomUI/theme.rcss (after the built-in sheet) and CustomUI/<key>.rml (instead of the built-in body) are re-read
 //   when their modification time changes, checked once per second.
+// - The GameControl panel (Plugin.cpp) switches the whole replacement off and on (SetEnabled) and changes the theme,
+//   size and opacity in game (Restyle).
 #include "CustomUI.h"
 
 #include "RoPlugin.h"
@@ -26,6 +28,7 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <jsoncons/json.hpp>
 #include <map>
 #include <sstream>
 
@@ -97,12 +100,16 @@ namespace {
   };
 
   System g_system;
+  bool g_enabled = true;
   bool g_started;
   bool g_failed;
   Rml::Context* g_context;
   std::vector<Document> g_documents;
   Rml::SharedPtr<Rml::StyleSheetContainer> g_sheet;
+  float g_sheetOpacity;  // the opacity g_sheet was built with
   std::string g_themeClass;
+  bool g_restyle;  // g_settings' look changed (Restyle), applied by a later Frame
+  DWORD g_styledAt;
   FILETIME g_userSheetTime{};
   DWORD g_lastCheck;
   int g_width, g_height;
@@ -113,6 +120,7 @@ namespace {
     Rml::ElementDocument* document = nullptr;
     Rml::Vector2f grab;
   } g_titleDrag;
+  bool g_menuDragging;  // the Menu's own title drag was seen (Dock)
   bool g_layoutDirty;
 
   std::vector<std::function<void()>> g_deferred;
@@ -210,6 +218,14 @@ namespace {
     g_userSheetTime = {};
     ReadFile(Folder() + "theme.rcss", custom, g_userSheetTime);
     g_sheet = Rml::Factory::InstanceStyleSheetString(ThemeSheet() + "\n" + custom);
+    g_sheetOpacity = g_settings.opacity;
+  }
+
+  // The body class of the documents for the theme in g_settings (Theme.cpp's rules per theme).
+  std::string ThemeClass() {
+    std::string name = "theme-" + g_settings.theme;
+    for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return name;
   }
 
   // Share the parsed rules but keep media-query invalidation local to each document.
@@ -340,8 +356,7 @@ namespace {
     g_height = g_renderer->viewport.height;
     g_context = Rml::CreateContext("game", {g_width, g_height});
     g_context->SetDensityIndependentPixelRatio(g_settings.scale);
-    g_themeClass = "theme-" + g_settings.theme;
-    for (char& c : g_themeClass) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    g_themeClass = ThemeClass();
     LoadSheet();
 
     if (Rml::DataModelConstructor hover = g_context->CreateDataModel("hover")) {
@@ -480,14 +495,13 @@ namespace {
   // Each frame for the Menu: follow Basic Info while docked; a drag of the Menu itself undocks it, and its drop
   // within kSnap of the dock point docks it again (and snaps it there).
   void Dock(Document& d) {
-    static bool dragging = false;
     float x, y;
     if (g_titleDrag.document == d.document) {
-      dragging = true;
+      g_menuDragging = true;
       return;
     }
-    if (dragging) {
-      dragging = false;
+    if (g_menuDragging) {
+      g_menuDragging = false;
       const bool was = g_menuDocked;
       g_menuDocked = true;
       const float snap = 24 * g_settings.scale;
@@ -502,11 +516,43 @@ namespace {
     }
   }
 
+  bool IsCornerAnchor(const Document& d) {
+    return d.window->Id() == WID_BASICINFOWND || d.window->Id() == WID_MINIMAPZOOMWND;
+  }
+  // Within 24dp of its corner, an anchor sits exactly in it (Basic Info top-left, the minimap top-right).
+  void SnapToCorner(Document& d, float width) {
+    const float snap = 24 * g_settings.scale;
+    const float cornerX = d.window->Id() == WID_MINIMAPZOOMWND ? std::max(0.f, g_width - width) : 0.f;
+    if (std::abs(d.x - cornerX) < snap && d.y < snap) d.x = cornerX, d.y = 0;
+  }
+
+  bool CenterPrompt(int id) {
+    return id == cui::kModalId || id == cui::kAutoReturnId || id == WID_WAITWND;
+  }
+
   void Place(Document& d) {
     const Rml::Vector2f extent = Extent(d.document);
     const float w = extent.x, h = extent.y;
     const float maxX = std::max(0.f, g_width - w), maxY = std::max(0.f, g_height - h);
-    if (d.window->Id() == WID_BASICINFOWND) d.x = d.y = 0;  // top-left, where players look first
+    if (CenterPrompt(d.window->Id())) {
+      d.x = std::round(maxX / 2);
+      d.y = std::round(maxY / 2);
+      d.document->SetProperty(Rml::PropertyId::Left, Rml::Property(d.x, Rml::Unit::PX));
+      d.document->SetProperty(Rml::PropertyId::Top, Rml::Property(d.y, Rml::Unit::PX));
+      return;
+    }
+    // The two HUD anchors start in their corners, where players look for them: Basic Info top-left, the minimap
+    // top-right. A saved position near the corner snaps back to it; one dragged clearly away is kept.
+    if (IsCornerAnchor(d)) {
+      if (!d.placed) {
+        d.x = d.window->Id() == WID_MINIMAPZOOMWND ? maxX : 0.f;
+        d.y = 0;
+      }
+      SnapToCorner(d, w);
+      d.document->SetProperty(Rml::PropertyId::Left, Rml::Property(std::round(d.x), Rml::Unit::PX));
+      d.document->SetProperty(Rml::PropertyId::Top, Rml::Property(std::round(d.y), Rml::Unit::PX));
+      return;  // other windows move off an anchor, not the other way round
+    }
     if (d.window->Id() == WID_MENUICONWND && MenuDock(d.x, d.y)) {
       d.document->SetProperty(Rml::PropertyId::Left, Rml::Property(d.x, Rml::Unit::PX));
       d.document->SetProperty(Rml::PropertyId::Top, Rml::Property(d.y, Rml::Unit::PX));
@@ -582,6 +628,14 @@ namespace {
     }
     if (!d.window->FollowsGame() && (x != d.x || y != d.y)) {
       d.x = x, d.y = y;
+      // A drop near its corner snaps an anchor into it, once the drag is over.
+      if (IsCornerAnchor(d) && !g_titleDrag.document) {
+        SnapToCorner(d, w);
+        if (d.x != x || d.y != y) {
+          d.document->SetProperty("left", std::to_string(d.x) + "px");
+          d.document->SetProperty("top", std::to_string(d.y) + "px");
+        }
+      }
       if (d.window->NativePosition()) {
         d.nativeMoved = true;
       } else {
@@ -641,6 +695,138 @@ namespace {
     const auto type = focus->GetAttribute<Rml::String>("type", "text");
     return type == "text" || type == "password" || type == "number";
   }
+
+  // Applies a Restyle to the documents, in the frame like every other change to them. A slider being dragged changes
+  // the look on every move: the sheet is rebuilt at most every 100 ms, the last value always applied.
+  void ApplyStyle() {
+    const DWORD now = GetTickCount();
+    if (now - g_styledAt < 100) return;
+    g_styledAt = now;
+    g_restyle = false;
+    if (g_context->GetDensityIndependentPixelRatio() != g_settings.scale) {
+      g_context->SetDensityIndependentPixelRatio(g_settings.scale);
+      // Every text size changed: the glyph atlas and the fonts start over, rather than keep each size the slider
+      // passes through until the atlas is full (new glyphs would no longer show).
+      Rml::ReleaseFontResources();
+    }
+    const std::string themeClass = ThemeClass();
+    const bool theme = themeClass != g_themeClass;
+    if (!theme && g_sheetOpacity == g_settings.opacity) return;
+    if (theme) {
+      g_windowMgr.InvalidateAll();  // the labels over the world repaint in the theme's colours (WorldLabels.cpp)
+      for (Document& d : g_documents) {
+        if (!d.document) continue;
+        d.document->SetClass(g_themeClass, false);
+        d.document->SetClass(themeClass, true);
+      }
+      if (g_hoverDocument) {
+        g_hoverDocument->SetClass(g_themeClass, false);
+        g_hoverDocument->SetClass(themeClass, true);
+      }
+      g_themeClass = themeClass;
+      // Game text is coloured for the theme's panel (TextColour): the shown windows drop what they cached (OnHide,
+      // as when they close) and build it again on their next Update, where they are.
+      for (Document& d : g_documents) {
+        if (d.shown) d.window->OnHide();
+      }
+    }
+    LoadSheet();
+    if (g_hoverDocument) ApplySheet(*g_hoverDocument);
+    for (Document& d : g_documents) {
+      if (d.document) ApplySheet(*d.document);
+    }
+  }
+}
+
+bool cui::Enabled() {
+  return g_enabled;
+}
+
+void cui::SetEnabled(bool on) {
+  if (g_enabled == on) return;
+  g_enabled = on;
+  // The labels over the world repaint in the theme or in the game's colours (WorldLabels.cpp).
+  g_windowMgr.InvalidateAll();
+  if (on || !g_context) return;  // on: the next frame shows the documents of the open game windows
+  // No press, drag, hover or text entry may carry over to when the documents come back. The pointer leaves first, so
+  // releasing the buttons clicks nothing (the release of a drag moves it back over the documents: it leaves again);
+  // what a drag's end queues is dropped with the other deferred actions.
+  g_context->ProcessMouseLeave();
+  for (int button = 0; button < 2; ++button) {
+    if (g_buttons[button]) {
+      g_context->ProcessMouseButtonUp(button, Modifiers());
+      g_buttons[button] = false;
+    }
+  }
+  g_context->ProcessMouseLeave();
+  if (Rml::Element* focus = g_context->GetFocusElement()) focus->Blur();
+  g_titleDrag = {};
+  g_menuDragging = false;
+  for (Document& d : g_documents) {
+    // As Frame does after a drag: the game's bar shows where the player moved ours.
+    if (d.nativeMoved) {
+      d.nativeMoved = false;
+      if (UIWindow* window = Lookup(d.window->Id())) {
+        window->Move(static_cast<int>(d.x), static_cast<int>(d.y));
+        window->StoreInfo();
+      }
+    }
+    // Frame shows it again, from scratch, once on while its game window is open.
+    if (d.shown) {
+      if (d.document) d.document->Hide();
+      d.window->OnHide();
+      d.shown = false;
+    }
+    d.opening = false;
+  }
+  if (g_hoverDocument && g_hoverDocument->IsVisible()) g_hoverDocument->Hide();
+  g_hoverWanted = false;
+  g_deferred.clear();
+  if (g_layoutDirty) {
+    g_layoutDirty = false;
+    WriteLayout();
+  }
+  if (g_modeMgr.currentMode) g_modeMgr.currentMode->SetCursorAction(CURSOR_ACTION_DEFAULT);
+}
+
+void cui::Restyle() {
+  g_restyle = true;
+  // Without the engine, only the labels over the world show the theme (ApplyStyle repaints them otherwise).
+  if (!g_context) g_windowMgr.InvalidateAll();
+}
+
+cui::Usage cui::CurrentUsage() {
+  Usage usage{g_started, g_failed, 0, 0};
+  for (const Document& d : g_documents) {
+    usage.replaced += d.document != nullptr;
+    usage.shown += d.shown;
+  }
+  return usage;
+}
+
+const char* cui::WindowsJson() {
+  using Json = jsoncons::ojson;
+  static std::string reply;
+  reply = "[";
+  for (const Document& d : g_documents) {
+    Json row(jsoncons::json_object_arg, {{"key", d.window->Key()}, {"id", d.window->Id()},
+      {"replaced", d.document != nullptr}, {"shown", d.shown}, {"placed", d.placed},
+      {"follows_game", d.window->FollowsGame()}});
+    if (d.shown) {
+      const auto size = Extent(d.document);
+      row["x"] = d.document->GetAbsoluteLeft();
+      row["y"] = d.document->GetAbsoluteTop();
+      row["width"] = size.x;
+      row["height"] = size.y;
+    } else if (d.placed) {
+      row["x"] = d.x;
+      row["y"] = d.y;
+    }
+    if (reply.size() > 1) reply += ',';
+    row.dump(reply);
+  }
+  reply += ']';
+  return reply.c_str();
 }
 
 void cui::FinishDrop() {
@@ -693,14 +879,20 @@ void cui::VisitReplacements(void* data, void (*visit)(void*, int)) {
 }
 
 bool cui::Replaces(int id) {
-  return g_context && Registered(id) && !NativeOverlay();
+  return g_enabled && g_context && Registered(id) && !NativeOverlay();
 }
 
 void cui::Frame() {
   if (!g_started) {
     Start();
   }
-  if (g_failed || !g_context || NativeOverlay()) {
+  if (g_failed || !g_context) {
+    return;
+  }
+  if (g_restyle) {
+    ApplyStyle();
+  }
+  if (NativeOverlay()) {
     return;
   }
   if (g_renderer->viewport.width != g_width || g_renderer->viewport.height != g_height) {
@@ -719,6 +911,7 @@ void cui::Frame() {
     UIWindow* game = Lookup(id);
     if (game && game == top) modal = &d;
     const bool show = game && game->geometry.visible && d.document &&
+                      !(id == WID_WAITWND && top && top != game && ModalId(top) == kModalId) &&
                       (!worldMap || id == WID_ROMAPWND || id == WID_TOOLTIPWND || id == WID_ROUNDBOXTOOLTIPWND ||
                        id == WID_NAVIGATIONV4WND || id == WID_NAVIGATIONRUIDEWND);
     if (show) d.window->Update(d.model);
@@ -741,7 +934,7 @@ void cui::Frame() {
         d.document->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
         // Native-positioned bars keep the game's saved spot, but are moved off a panel they open on top of;
         // the move is stored back into the game window (Track → nativeMoved).
-        d.opening = !d.window->FollowsGame() && !d.placed;
+        d.opening = !d.window->FollowsGame() && (!d.placed || IsCornerAnchor(d) || CenterPrompt(id));
         d.document->PullToFront();
       } else {
         d.document->Hide();
@@ -765,9 +958,10 @@ void cui::Frame() {
       Track(d);
     } else if (d.shown && !d.window->FollowsGame()) {
       const float height = d.document->GetOffsetHeight();
-      const bool menuResized = !d.placed && d.previousHeight != height && d.window->Id() == WID_MENUICONWND;
+      const bool reposition = d.previousHeight != height &&
+        ((!d.placed && d.window->Id() == WID_MENUICONWND) || CenterPrompt(d.window->Id()));
       d.previousHeight = height;
-      if (d.opening || menuResized) {
+      if (d.opening || reposition) {
         d.opening = false;
         Place(d);
         d.document->UpdateDocument();

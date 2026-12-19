@@ -77,9 +77,5 @@ enum RendererDX12Stage : unsigned {
 using RendererDX12StageCallback = void (*)(const RendererDX12WorldContext& context, unsigned stage, void* user);
 using RendererDX12DrawCallback = bool (*)(const RendererDX12WorldContext& context, const RendererDX12Draw& draw, void* user);
 using RendererDX12DrawFilter = bool (*)(const void* command, void* user);
-// Game thread, before projection: true only if this callback can forgo every opaque
-// command in the ground block (no textures) or model node (its texture table).
-class CTexture;
-using RendererDX12WorldFilter = bool (*)(bool ground, CTexture* const* textures, unsigned count);
 
 #endif

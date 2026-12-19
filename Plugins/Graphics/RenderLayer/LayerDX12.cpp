@@ -5,10 +5,13 @@
 // list, no extra submission. RendererDX12 binds its own state again after a callback that drew; `scene` arrives as a
 // render target and stays one.
 // RendererDX12's depth buffer always exists and is readable: RenderLayer_RequestDepth changes nothing here.
-// Kept vertex buffers are default-heap buffers filled by a copy from a per-slot upload buffer recorded on the frame's
-// list; a replaced one is destroyed once its slot comes round again.
-// Vertices are written to upload buffers per frame slot: RendererDX12 waits for a slot's previous frame before it
-// records into it again, so a slot's buffers are reused (and grown ones released) only then.
+// Kept vertex buffers are default-heap buffers filled by a copy recorded on the frame's list; a replaced one is
+// destroyed once its slot comes round again.
+// Vertices, kept buffers' contents and texture updates are written to upload buffers per frame slot (a ring: one
+// buffer, grown by doubling): RendererDX12 waits for a slot's previous frame before it records into it again, so a
+// slot's buffers are reused (and grown ones released) only then. Nothing is created per call: a texture updated every
+// frame (Grass's trample, the water's wakes) costs a copy into the ring, not a buffer created and destroyed. Uploads
+// above 1 MB (patterns uploaded once) get a staging buffer of their own, so they do not grow the ring for good.
 // RendererDX12's callbacks are found by name in RendererDX12.dll (C exports), so this plugin does not depend on it.
 // The wrapper lives as long as RendererDX12 hands out the same device; a different one runs the release callbacks.
 // This file sees ReShade's own, newer Direct3D 12 headers (its DirectX-Headers submodule, which its D3D12 layer
@@ -272,37 +275,74 @@ namespace renderlayer {
       return {static_cast<uint64_t>(context.depthSrv.ptr)};
     }
 
+    // `bytes` at an offset of the slot's current upload buffer that is a multiple of `alignment` (any positive value,
+    // not only powers of two); a bigger buffer (twice the last, or `bytes`) when it does not fit. Null when one could
+    // not be created. The buffer stays mapped and is readable as vertices and as a copy source (GENERIC_READ).
+    Upload* Allocate(uint64_t bytes, uint64_t alignment, uint64_t& start) {
+      Slot& slot = g_slots[g_context->frameIndex];
+      if (!slot.buffers.empty()) {
+        Upload& upload = slot.buffers.back();
+        start = (slot.used + alignment - 1) / alignment * alignment;
+        if (start + bytes <= upload.size) {
+          slot.used = start + bytes;
+          return &upload;
+        }
+      }
+      Upload upload;
+      upload.size = std::max<uint64_t>(slot.buffers.empty() ? 256 * 1024 : slot.buffers.back().size * 2, bytes);
+      void* cpu = nullptr;
+      if (!g_device->create_resource(resource_desc(upload.size, memory_heap::upload, resource_usage::vertex_buffer), nullptr,
+                                     resource_usage::cpu_access, &upload.buffer))
+        return nullptr;
+      if (!g_device->map_buffer_region(upload.buffer, 0, UINT64_MAX, map_access::write_only, &cpu)) {
+        g_device->destroy_resource(upload.buffer);
+        return nullptr;
+      }
+      upload.cpu = static_cast<uint8_t*>(cpu);
+      slot.buffers.push_back(upload);
+      start = 0;
+      slot.used = bytes;
+      return &slot.buffers.back();
+    }
+
+    // Above this, staging goes through a buffer of its own, destroyed when the slot comes round: the patterns and
+    // flipbooks effects upload once (megabytes) would otherwise grow every slot's ring for good.
+    constexpr uint64_t kRingLimit = 1024 * 1024;
+
+    // `bytes` of staging at an `alignment` multiple: from the ring, or (above kRingLimit) a buffer of its own. Sets
+    // `buffer` and `cpu` to where to write; false when no buffer could be created.
+    bool Stage(uint64_t bytes, uint64_t alignment, resource& buffer, uint8_t*& cpu, uint64_t& start) {
+      if (bytes <= kRingLimit) {
+        Upload* const upload = Allocate(bytes, alignment, start);
+        if (!upload) return false;
+        buffer = upload->buffer;
+        cpu = upload->cpu;
+        return true;
+      }
+      void* mapped = nullptr;
+      if (!g_device->create_resource(resource_desc(bytes, memory_heap::upload, resource_usage::copy_source), nullptr,
+                                     resource_usage::cpu_access, &buffer))
+        return false;
+      if (!g_device->map_buffer_region(buffer, 0, UINT64_MAX, map_access::write_only, &mapped)) {
+        g_device->destroy_resource(buffer);
+        return false;
+      }
+      g_slots[g_context->frameIndex].retired.push_back(buffer);
+      cpu = static_cast<uint8_t*>(mapped);
+      start = 0;
+      return true;
+    }
+
     bool Draw(const RenderLayerFrame& frame, const void* vertices, unsigned count, unsigned stride) {
       if (g_viewsFailed) return false;
-      Slot& slot = g_slots[g_context->frameIndex];
       const uint64_t bytes = uint64_t(count) * stride;
-      const uint64_t offset = (slot.used + 15) & ~uint64_t(15);
-      if (slot.buffers.empty() || offset + bytes > slot.buffers.back().size) {
-        Upload upload;
-        upload.size = std::max<uint64_t>(slot.buffers.empty() ? 256 * 1024 : slot.buffers.back().size * 2, bytes);
-        void* cpu = nullptr;
-        if (!g_device->create_resource(resource_desc(upload.size, memory_heap::upload, resource_usage::vertex_buffer), nullptr,
-                                       resource_usage::cpu_access, &upload.buffer))
-          return false;
-        if (!g_device->map_buffer_region(upload.buffer, 0, UINT64_MAX, map_access::write_only, &cpu)) {
-          g_device->destroy_resource(upload.buffer);
-          return false;
-        }
-        upload.cpu = static_cast<uint8_t*>(cpu);
-        slot.buffers.push_back(upload);
-        slot.used = 0;
-        return Draw(frame, vertices, count, stride);
-      }
       // Vertices start at a multiple of the stride: the buffer stays bound from its start and each draw picks its
       // first vertex, instead of binding the buffer again for every draw.
-      Upload& upload = slot.buffers.back();
-      const uint64_t start = (offset + stride - 1) / stride * stride;
-      if (start + bytes > upload.size) {
-        slot.used = upload.size;
-        return Draw(frame, vertices, count, stride);
-      }
+      uint64_t start = 0;
+      Upload* const found = Allocate(bytes, stride, start);
+      if (!found) return false;
+      Upload& upload = *found;
       std::memcpy(upload.cpu + start, vertices, static_cast<size_t>(bytes));
-      slot.used = start + bytes;
       if (g_boundVertices.buffer != upload.buffer.handle || g_boundVertices.stride != stride || g_boundVertices.list != frame.list) {
         const uint64_t zero = 0;
         frame.list->bind_vertex_buffers(0, 1, &upload.buffer, &zero, &stride);
@@ -337,37 +377,30 @@ namespace renderlayer {
       return {g_textureSrv && g_textureSrv(texture, &srv) ? static_cast<uint64_t>(srv.ptr) : 0};
     }
 
-    // A new default-heap buffer filled from an upload buffer on the frame's list; the old one and the upload buffer
-    // are destroyed when this slot comes round again.
+    // A new default-heap buffer filled from the slot's upload ring on the frame's list; the old one is destroyed when
+    // this slot comes round again.
     bool Upload(const RenderLayerFrame& frame, RenderLayerBuffer& buffer, const void* data, size_t bytes) {
       Slot& slot = g_slots[g_context->frameIndex];
       if (buffer.buffer != 0) slot.retired.push_back(buffer.buffer);
       buffer = {};
       if (bytes == 0) return true;
       resource staging = {};
-      void* cpu = nullptr;
-      if (!g_device->create_resource(resource_desc(bytes, memory_heap::upload, resource_usage::copy_source), nullptr, resource_usage::cpu_access,
-                                     &staging))
-        return false;
-      if (!g_device->map_buffer_region(staging, 0, UINT64_MAX, map_access::write_only, &cpu)) {
-        g_device->destroy_resource(staging);
-        return false;
-      }
-      std::memcpy(cpu, data, bytes);
-      g_device->unmap_buffer_region(staging);
-      slot.retired.push_back(staging);
+      uint8_t* cpu = nullptr;
+      uint64_t start = 0;
+      if (!Stage(bytes, 16, staging, cpu, start)) return false;
+      std::memcpy(cpu + start, data, bytes);
       if (!g_device->create_resource(resource_desc(bytes, memory_heap::default_, resource_usage::vertex_buffer | resource_usage::copy_dest), nullptr,
                                      resource_usage::copy_dest, &buffer.buffer))
         return false;
-      frame.list->copy_buffer_region(staging, 0, buffer.buffer, 0, bytes);
+      frame.list->copy_buffer_region(staging, start, buffer.buffer, 0, bytes);
       const resource_usage from = resource_usage::copy_dest, to = resource_usage::vertex_buffer;
       frame.list->barrier(1, &buffer.buffer, &from, &to);
       buffer.size = bytes;
       return true;
     }
 
-    // Through an upload buffer laid out as the device wants (rows on 256 bytes), copied on the frame's list; the upload
-    // buffer is destroyed when this slot comes round again.
+    // Through the slot's upload ring, laid out as the device wants (placed at 512 bytes, rows on 256), copied on the
+    // frame's list.
     bool UpdateTexture(const RenderLayerFrame& frame, resource texture, const void* data, unsigned rowPitch, unsigned slicePitch) {
       auto* destination = reinterpret_cast<ID3D12Resource*>(texture.handle);
       const D3D12_RESOURCE_DESC desc = destination->GetDesc();
@@ -376,22 +409,16 @@ namespace renderlayer {
       UINT64 rowBytes = 0, total = 0;
       g_deviceNative->GetCopyableFootprints(&desc, 0, 1, 0, &footprint, &rows, &rowBytes, &total);
       resource staging = {};
-      void* cpu = nullptr;
-      if (!g_device->create_resource(resource_desc(total, memory_heap::upload, resource_usage::copy_source), nullptr, resource_usage::cpu_access,
-                                     &staging))
-        return false;
-      if (!g_device->map_buffer_region(staging, 0, UINT64_MAX, map_access::write_only, &cpu)) {
-        g_device->destroy_resource(staging);
-        return false;
-      }
+      uint8_t* cpu = nullptr;
+      uint64_t start = 0;
+      if (!Stage(total, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT, staging, cpu, start)) return false;
+      footprint.Offset += start;
       const UINT depth = desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D ? desc.DepthOrArraySize : 1u;
       const size_t copied = static_cast<size_t>(std::min<UINT64>(rowBytes, rowPitch));
       for (UINT z = 0; z < depth; ++z)
         for (UINT y = 0; y < rows; ++y)
-          std::memcpy(static_cast<uint8_t*>(cpu) + footprint.Offset + (SIZE_T(z) * rows + y) * footprint.Footprint.RowPitch,
+          std::memcpy(cpu + footprint.Offset + (SIZE_T(z) * rows + y) * footprint.Footprint.RowPitch,
                       static_cast<const uint8_t*>(data) + SIZE_T(z) * slicePitch + SIZE_T(y) * rowPitch, copied);
-      g_device->unmap_buffer_region(staging);
-      g_slots[g_context->frameIndex].retired.push_back(staging);
       const resource_usage from = resource_usage::shader_resource, to = resource_usage::copy_dest;
       frame.list->barrier(1, &texture, &from, &to);
       D3D12_TEXTURE_COPY_LOCATION source = {};
@@ -476,14 +503,14 @@ namespace renderlayer {
     SetOriginalCommand(original);
     if (!addWorld || !addDraw || !addStage || !g_textureSrv || !addWorld(&WorldStage, nullptr) ||
         !addDraw(&DrawStage, &DrawWanted, nullptr) || !addStage(&Stage, nullptr) || !addPublish(&PublishDX12, nullptr)) return false;
-    using SetFilter = bool (*)(RendererDX12DrawCallback, void*, RendererDX12WorldFilter);
-    const auto setFilter = reinterpret_cast<SetFilter>(GetProcAddress(module, "RendererDX12_SetWorldFilter"));
-    if (setFilter) setFilter(&DrawStage, nullptr, &CanCacheWorld);
     using Demand = void (*)(RendererDX12WorldCallback, RendererDX12StageCallback, bool (*)(unsigned, unsigned));
     const auto demand = reinterpret_cast<Demand>(GetProcAddress(module, "RendererDX12_SetLayerDemand"));
     if (demand) demand(&WorldStage, &Stage, [](unsigned sequence, unsigned stage) {
       return NeedsPass(g_published[sequence % 4], stage);
     });
+    using DrawDemand = void (*)(RendererDX12DrawCallback, bool (*)(unsigned));
+    const auto drawDemand = reinterpret_cast<DrawDemand>(GetProcAddress(module, "RendererDX12_SetDrawDemand"));
+    if (drawDemand) drawDemand(&DrawStage, [](unsigned sequence) { return DrawsIn(g_published[sequence % 4]); });
     return true;
   }
 }

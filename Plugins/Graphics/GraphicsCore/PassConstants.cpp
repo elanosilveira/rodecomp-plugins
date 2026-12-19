@@ -21,10 +21,9 @@ namespace enhanced {
     constants.k[5][3] = view.groundDepth[1];
     constants.k[6][3] = view.groundDepth[2];
     std::copy_n(view.focus, 3, constants.k[9]);
-    const bool weather = s.weather != Weather::Off && s.weatherStrength > 0.0f;
     const float night = post.skyNight;
-    constants.k[7][2] = s.grade != Grade::Off && s.gradeStrength > 0.0f ? 1.0f - s.gradeNightFade * night : 0.0f;
-    constants.k[7][3] = weather ? 1.0f : 0.0f;
+    constants.k[7][2] = s.gradeMix.active ? 1.f-s.visibleNightFade*night : 0.f;
+    constants.k[7][3] = s.weatherMix.active ? 1.0f : 0.0f;
     const DayLook& day = post.skyLook;
     if (post.skyActive) {
       // The authored gains are display-space ratios. Square them for the shader's gamma-2 working space.
@@ -46,15 +45,20 @@ namespace enhanced {
       constants.k[8][1] = 0.08f;
       constants.k[8][2] = day.rays;
     }
-    switch (weather ? s.weather : Weather::Off) {
+    const float skyRay = constants.k[8][2], skyX = constants.k[8][0];
+    float coverage=0, shafts=0, shaftX=0;
+    for(int i=1;i<=int(Weather::Moonlight);++i) {
+      const float weight=s.weatherMix.weight[i];
+      if(!weight) continue;
+      const auto mode=Weather(i);
+      switch (mode) {
       case Weather::Sunrise:
       case Weather::Sunset: {
-        const bool dawn = s.weather == Weather::Sunrise;
+        const bool dawn = mode == Weather::Sunrise;
         fogColor[0] = 1.0f, fogColor[1] = dawn ? 0.80f : 0.62f, fogColor[2] = dawn ? 0.65f : 0.41f;
         fog = 0.11f;
-        constants.k[8][0] = dawn ? 0.16f : 0.84f;
-        constants.k[8][1] = 0.08f;
-        constants.k[8][2] = s.weatherStrength;
+        shaftX += weight*(dawn ? 0.16f : 0.84f);
+        shafts += weight;
         break;
       }
       case Weather::Snow:
@@ -81,15 +85,23 @@ namespace enhanced {
       default:
         break;
     }
-    fog *= s.weatherStrength;
-    if (fog == 0.0f && post.skyActive) {
-      fog = day.veil;
-      std::copy_n(day.veilColor, 3, fogColor);
+      if(mode==Weather::Sunny) continue;
+      coverage+=weight;
+      for(int j=0;j<3;++j) constants.k[3][j]+=weight*fogColor[j];
+      constants.k[3][3]+=weight*fog;
     }
-    constants.k[3][0] = fogColor[0];
-    constants.k[3][1] = fogColor[1];
-    constants.k[3][2] = fogColor[2];
-    constants.k[3][3] = fog;
+    if(post.skyActive) {
+      for(int j=0;j<3;++j) constants.k[3][j]+=(1-coverage)*day.veilColor[j];
+      constants.k[3][3]+=(1-coverage)*day.veil;
+    } else if(coverage>0) {
+      for(int j=0;j<3;++j) constants.k[3][j]/=coverage;
+    }
+    if(shafts>0) {
+      const float base=(1-shafts)*skyRay;
+      constants.k[8][0]=(base*skyX+shaftX)/(base+shafts);
+      constants.k[8][1]=0.08f;
+      constants.k[8][2]=base+shafts;
+    }
   }
 
   void FillPassConstants(Constants& constants, unsigned width, unsigned height, float stepU, float stepV) {

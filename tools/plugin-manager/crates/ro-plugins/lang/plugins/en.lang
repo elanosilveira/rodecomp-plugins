@@ -423,6 +423,11 @@ SkipLoading.ViewPointTable.description=ViewPointTable.txt is never read, so no m
 SkipLoading.MapInfo.label=Skip the map signs
 SkipLoading.MapInfo.description=system\\mapInfo_true.lub is never run, so no map name sign appears when entering a map.
 
+# Antialiasing
+Antialiasing.description=Smooths the jagged edges of every 3D model (buildings, trees, grass, boats, terrain), on renderers that support graphics effects. The interface and text stay sharp. On by default when enabled.
+Antialiasing.Antialiasing.label=Antialiasing (%)
+Antialiasing.Antialiasing.description=How strongly the edges of 3D models are smoothed; 100 is full smoothing, 0 keeps the game's sharp edges.
+
 # Auras
 Auras.description=Max level aura textures, the job / level ranges that show which aura, and the costume aura effects 1325-1346.
 Auras.AuraSprites.label=Dedicated aura textures
@@ -632,6 +637,36 @@ DisableEffects.RestoreSongs.description=Shows the old ground effects under Bard 
 DisableEffects.Hallucination.label=No hallucination screen
 DisableEffects.Hallucination.description=Hallucination no longer makes your screen wave and turn upside down. Damage numbers still show scrambled values.
 
+# DX12Diagnostics
+DX12Diagnostics.description=Stores troubleshooting sessions in DX12Diagnostics beside the game or in the temporary folder. Enable only while troubleshooting.
+DX12Diagnostics.EnableDred.label=Record GPU breadcrumbs (DRED)
+DX12Diagnostics.EnableDred.description=On by default while this plugin is enabled. Records the last GPU commands and page faults before a hang or driver reset. Slows rendering while turned on.
+DX12Diagnostics.DebugLayer.label=Enable Direct3D 12 debug layer
+DX12Diagnostics.DebugLayer.description=Validates DirectX 12 calls and saves warnings and errors into the report. Requires Windows Graphics Tools to be installed and significantly slows rendering.
+DX12Diagnostics.WriteMiniDump.label=Save crash minidump (.dmp)
+DX12Diagnostics.WriteMiniDump.description=On by default. Crash and stall dumps may contain private data from game memory. Share only with trusted recipients.
+DX12Diagnostics.DisablePsoCache.label=Disable pipeline cache
+DX12Diagnostics.DisablePsoCache.description=Skips loading and saving cached pipelines to test whether a stale or driver-incompatible cache causes the crash.
+DX12Diagnostics.DisableFastDrawing.label=Disable fast sprite drawing
+DX12Diagnostics.DisableFastDrawing.description=Turns off instanced bindless sprite drawing to test whether shader model 5.1 features trigger a driver crash.
+DX12Diagnostics.DisableDirectSwapChain.label=Disable direct swap chain rendering
+DX12Diagnostics.DisableDirectSwapChain.description=Always renders through an offscreen scene texture instead of drawing directly into the swap chain.
+DX12Diagnostics.DisableTableReuse.label=Disable descriptor table reuse
+DX12Diagnostics.DisableTableReuse.description=Stops reusing descriptor tables inside each frame.
+DX12Diagnostics.GpuBasedValidation.label=Validate on the GPU (enables the debug layer; very slow)
+DX12Diagnostics.SynchronizedQueueValidation.label=Validate queue synchronization (enables the debug layer)
+DX12Diagnostics.EnableDredContexts.label=Include GPU command labels with DRED (on by default)
+DX12Diagnostics.ReportLiveObjects.label=Report remaining GPU objects on shutdown (enables the debug layer)
+DX12Diagnostics.TrackResourceLifetime.label=Trace texture use, memory and release
+DX12Diagnostics.HangWatchdog.label=Save a report when rendering stalls
+DX12Diagnostics.HangTimeoutSeconds.label=Rendering stall threshold (seconds)
+DX12Diagnostics.KeepSessions.label=Sessions to keep (0 keeps all; older reports are deleted)
+DX12Diagnostics.DisableEarlySubmit.label=Disable early submission to the GPU
+DX12Diagnostics.EnableGpuTiming.label=Measure GPU rendering time
+DX12Diagnostics.EnableRendererStats.label=Log rendering statistics
+DX12Diagnostics.Offscreen.label=Test without presenting frames (no visible game updates)
+DX12Diagnostics.SubmissionGroup.label=Frames per submission when limiting presentation or testing offscreen (0 = automatic)
+
 # EnhancedWater
 EnhancedWater.description=Adds waves, reflections, depth, shore foam, wakes, floating boats and swaying sea plants to water. On by default.
 EnhancedWater.Water.label=Water
@@ -674,10 +709,8 @@ Grass.GrassAmount.label=Amount of grass
 Grass.GrassAmount.description=How thick the grass grows. 0 draws none.
 Grass.Flowers.label=Flowers
 Grass.Flowers.description=Small flowers grow in patches among the grass, in colours that suit the region. On by default.
-Grass.Dew.label=Morning dew
-Grass.Dew.description=Dew drops on the tips of the blades now and then catch the light, at dawn and in the morning by your computer's clock. On by default.
 Grass.Thin.label=Faster grass
-Grass.Thin.description=Fewer blades in the distance, or with Screen grass, looks for blades on every second row of the screen only: about half the cost, slightly less steady.
+Grass.Thin.description=Draws half as many tufts at every distance. With Screen grass, checks every other row of pixels instead.
 Grass.Mode.label=Grass drawing
 Grass.Mode.World.label=Blades on the ground
 Grass.Mode.World.description=Real blades stand on the map's grassy ground near you and are kept ready as you move: much faster. Default.
@@ -793,8 +826,8 @@ RenderDocCapture.Frames.description=Consecutive frames to record per shortcut pr
 
 # RendererCore
 RendererCore.description=Adds enabled renderer plugins to Settings > Graphics > Graphics API. If the selected renderer cannot start, the game uses DirectX 9.
-RendererCore.FastGeometry.label=Accelerate world and sprite rendering
-RendererCore.FastGeometry.description=Cache static geometry on the graphics card and draw groups of sprites together. Turn this off if objects or effects look incorrect.
+RendererCore.FastGeometry.label=Accelerate sprite rendering
+RendererCore.FastGeometry.description=Draw groups of characters, monsters and effects together, and reuse the map's visible area while the camera stays still. The picture is unchanged. Turn this off if characters or effects look incorrect.
 
 # RendererDX12
 RendererDX12.description=Adds DirectX 12 to Settings > Graphics > Graphics API. If DirectX 12 cannot start, the game uses DirectX 9.
@@ -816,8 +849,6 @@ RendererVulkan.PresentationRate.label=Maximum presentation rate
 RendererVulkan.PresentationRate.description=0 sends every frame to the display as usual. With VSync off, a positive rate limits only screen updates, not rendering or input. Try your monitor's refresh rate. Rendering extra frames uses more power.
 RendererVulkan.DirectPresent.label=Draw straight to the window
 RendererVulkan.DirectPresent.description=Frames that start by clearing the screen are drawn into the window's image without an extra copy. Turn this off if the screen flickers or shows old frames.
-RendererVulkan.GpuCulling.label=Cull world objects on the graphics card
-RendererVulkan.GpuCulling.description=Large groups of world objects are tested against the view on the graphics card. Needs Accelerate world and sprite rendering. Turn this off if objects disappear.
 RendererVulkan.PipelineCache.label=Keep compiled shaders between sessions
 RendererVulkan.PipelineCache.description=Saves compiled rendering states in RendererVulkan.pipelines next to the plugin, so later sessions do not stutter while building them.
 
@@ -848,6 +879,13 @@ SmoothSprites.SmoothSprites.description=Monsters, NPCs and player characters mov
 
 # SmoothTerrain
 SmoothTerrain.description=Rounds natural slopes and shorelines without changing where you can walk. Turn off to use the original terrain.
+
+# StableModelDepth
+StableModelDepth.description=Stops walls and buildings from flickering where two map models overlap, such as wall corners and trims, when the camera moves.
+StableModelDepth.SeparateModels.label=Stop overlapping models from flickering
+StableModelDepth.SeparateModels.description=Map models that overlap, such as the repeated pieces of a wall, are drawn at slightly different fixed depths, so where they meet the same one is always in front. Off in the game.
+StableModelDepth.Spacing.label=Depth spacing
+StableModelDepth.Spacing.description=How far apart the models are pushed in depth. Lower it if a model shows through one just in front of it; raise it if some overlaps still flicker.
 
 # TorchFire
 TorchFire.description=Draws the torches on the maps anew on renderers that support graphics effects: a live flame instead of the game's blurred red blotch, a soft glow in the air around it, and a warm flickering light on the ground and the walls. On by default.
@@ -882,6 +920,41 @@ Trees.Seasons.label=Seasons by the land
 Trees.Seasons.description=The crowns follow each region's climate by your computer's calendar: rime and snow on their tops in winter, most crowns turned whole in autumn. Off by default.
 Trees.Blossom.label=Blossom in spring
 Trees.Blossom.description=In spring some of the crowns bloom whole, white to pink, by the land: Payon, Alberta and Amatsu in March and April, Prontera, Geffen and Juno in April and May, Rachel in May. Needs Seasons by the land.
+
+# VideoRecorder
+VideoRecorder.description=Records the game window, interface included, to MP4 videos. Start and stop it from the in-game control panel or with a key of your choice. Nothing is recorded until you start it. With the DirectX 12, Vulkan or OpenGL renderer the game runs slower while recording.
+VideoRecorder.Area.label=Recording area
+VideoRecorder.Area.description=Leave blank to record the full game window, or enter x,y,width,height in pixels from the top left. Width and height must be even and at least 64 pixels each.
+VideoRecorder.Codec.label=Video format
+VideoRecorder.Codec.H264.label=H.264
+VideoRecorder.Codec.H264.description=Plays everywhere: phones, browsers, video sites and editors.
+VideoRecorder.Codec.HEVC.label=HEVC (H.265)
+VideoRecorder.Codec.HEVC.description=About half the file size at the same quality. Needs a graphics card or Windows extension that encodes HEVC; without one, H.264 is used.
+VideoRecorder.Quality.label=Quality
+VideoRecorder.Quality.Best.label=Best
+VideoRecorder.Quality.Best.description=Indistinguishable from the game even on still frames, the largest files.
+VideoRecorder.Quality.High.label=High
+VideoRecorder.Quality.High.description=No visible difference while playing, much smaller files.
+VideoRecorder.Quality.Compact.label=Compact
+VideoRecorder.Quality.Compact.description=Small files; fine text and busy scenes can look slightly soft.
+VideoRecorder.Encoder.label=Encoder
+VideoRecorder.Encoder.Auto.label=Automatic
+VideoRecorder.Encoder.Auto.description=The graphics card's video encoder when it has one, otherwise the processor.
+VideoRecorder.Encoder.Hardware.label=Graphics card
+VideoRecorder.Encoder.Hardware.description=Only the graphics card's video encoder; recording fails without one.
+VideoRecorder.Encoder.Software.label=Processor
+VideoRecorder.Encoder.Software.description=Encodes on the processor: smaller files at the same quality, but it can slow the game down.
+VideoRecorder.MaxFps.label=Maximum frames per second
+VideoRecorder.MaxFps.description=Frames above this rate are not recorded. The video plays at the game's real speed whatever its frame rate.
+VideoRecorder.Folder.label=Video folder
+VideoRecorder.Folder.description=Where videos are saved, as RO_<date>_<time>.mp4; relative to the client folder.
+VideoRecorder.Hotkey.label=Start/stop key
+VideoRecorder.Hotkey.None.label=None
+VideoRecorder.Hotkey.None.description=Start and stop recording from the control panel only.
+VideoRecorder.Hotkey.ScrollLock.label=Scroll Lock
+VideoRecorder.Hotkey.ScrollLock.description=Scroll Lock starts and stops recording.
+VideoRecorder.Hotkey.CtrlShiftF9.label=Ctrl+Shift+F9
+VideoRecorder.Hotkey.CtrlShiftF9.description=Ctrl+Shift+F9 starts and stops recording.
 
 # WeatherEffects
 WeatherEffects.description=Choose a weather preset, including rain and snow that stop at roofs, trees and water. Off by default.
@@ -1594,7 +1667,7 @@ ParticleRenderer.ParticleDensity.label=Particle density (%)
 ParticleRenderer.ParticleDensity.description=Share of skill particles drawn. Lower values draw fewer sparks, smoke and petals in crowded fights; the effects still last exactly as long. 100 draws every particle, as the game does.
 
 # PerfMonitor
-PerfMonitor.description=Measures how the game performs while you play: frames per second, what each frame spends its time on, a flame graph of the game's code, its threads and the connection's latency. Open the page it serves in a browser on this computer, or connect an AI tool to it. Nothing is sent anywhere else.
+PerfMonitor.description=Measures frame times, flame graphs, threads and network latency while you play. Read profiles and control sampling through GameControl, the local dashboard or the monitor's own MCP server. Nothing is sent anywhere else.
 PerfMonitor.Port.label=Local port
 PerfMonitor.Port.description=The page is at http://127.0.0.1:<port>/ and AI tools connect to http://127.0.0.1:<port>/mcp. Only programs on this computer can reach it. When the port is taken, the first free one of the next nine is used.
 PerfMonitor.SampleRate.label=Flame graph samples per second
@@ -1633,6 +1706,9 @@ ProcessPriority.TimerResolution.Default.label=Default
 ProcessPriority.TimerResolution.Default.description=Whatever the game and Windows use.
 ProcessPriority.TimerResolution.1ms.label=1 ms
 ProcessPriority.TimerResolution.1ms.description=Requests 1 ms timer resolution for the life of the game (timeBeginPeriod).
+
+# ResourceNameCache
+ResourceNameCache.description=Finds already loaded game files faster: the file name the game asks for is remembered with the file it found, instead of working the name out again on every request. The shadow under every monster and dropped item asks for its picture on every frame, so crowds and loot piles ask thousands of times per second. The same files are used.
 
 # ResourcePrefetch
 ResourcePrefetch.description=Reads and unpacks the files of the next map, and the monster, character and skill files last seen on it, from the game's archives in the background while the map changes, so the game finds them already in memory instead of waiting on the disk. Files are the same bytes the game would read; anything not ready in time is read the game's own way.
@@ -1730,7 +1806,7 @@ LuaOverrides.LoadAfter.label=Files loaded after
 LuaOverrides.LoadAfter.description=Original=Extra, both under Lua Files\\ without extension: the extra file is loaded right after the original. A name starting with \\ is taken from the data folder instead, e.g. \\system\\OngoingQuestInfoList_True=\\system\\MyQuests for custom quests.
 
 # MapDebug
-MapDebug.description=Inspect terrain, textures, water, lighting and objects through GameControl. Press Ctrl+Shift+F8 to cycle map overlays. The overlay starts off.
+MapDebug.description=Inspect terrain, textures, water, lighting and objects through GameControl. Press Ctrl+Shift+F8 to cycle map overlays. Press Pause/Break and choose MapDebug > Scene Inspector. Scroll the hierarchy or Alt+click a model in the game to inspect its bounds, transform and nodes. Click a texture to preview it, or toggle vertices and wireframe faces. Both overlays and inspector start off.
 
 # RelaunchOnRestart
 RelaunchOnRestart.description=When a Game Settings change needs a restart (resolution, window mode) and you press OK, the client starts itself again with the same arguments instead of opening the restart web address.

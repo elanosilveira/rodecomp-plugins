@@ -39,7 +39,10 @@ paths relative to the repository root:
     defines = ["LIB_OPTION=0"]                  # /D for both
     std = "c++17"                               # the vendored sources' language standard, when not the exe's c++20
 Build only: it is not written to plugins/<Name>.toml. Vendored code is pinned by its submodule commit, so it is left
-out of relsig.lock, and it cannot use exe functions or globals.
+out of relsig.lock, and it cannot use exe functions or globals. Its sources compile in parallel into one static
+library, linked whole (/WHOLEARCHIVE) and cached outside the output directory (%LOCALAPPDATA%\\rodecomp-plugins\\vendor,
+or RO_VENDOR_CACHE): any later build, in any --out directory or checkout, reuses it while the toolchain, the flags,
+the sources and the headers they include are unchanged.
 
 Change detection: each plugin has a committed Plugins/<Category>/<Name>/relsig.lock (scripts/relsig.py) with the relsig
 of every exe function it uses (the exe symbols its objects reference, the functions its ro::HookVirtual<&C::F>
@@ -273,20 +276,21 @@ def up_to_date(stamp: Path, output: Path, key: str | None) -> bool:
     return key is not None and output.exists() and stamp.exists() and stamp.read_text(encoding="utf-8") == key
 
 
-def compile_sources(tc, env, flags, sources, obj_dir):
+def compile_sources(tc, env, flags, sources, obj_dir, jobs=1):
     """Incremental: a source recompiles only when its flags, its content or a header it included last time (recorded
-    from /showIncludes in <obj>.deps) changed."""
+    from /showIncludes in <obj>.deps) changed. `jobs` > 1 runs that many cl.exe at once; the compiler's messages are
+    still printed in source order, from the calling thread."""
     obj_dir.mkdir(parents=True, exist_ok=True)
-    objects = []
-    for source in sources:
+
+    def compile_one(source):
+        """(object, compiler messages, failed)."""
         obj = obj_dir / (source.stem + ".obj")
         deps = obj.with_suffix(".deps")
         args = [*flags, f"/Fo{tc.path(obj)}", tc.path(source)]
         if deps.exists():
             key_line, *headers = deps.read_text(encoding="utf-8").splitlines()
             if obj.exists() and inputs_key(args, [source, *headers]) == key_line:
-                objects.append(obj)
-                continue
+                return obj, [], False
         result = tc.run("cl.exe", [*args, "/showIncludes"], env=env, cwd=RODECOMP)
         headers, lines = [], []
         for line in result.stdout.splitlines():
@@ -295,19 +299,101 @@ def compile_sources(tc, env, flags, sources, obj_dir):
                 headers.append(str(header if header.is_absolute() else RODECOMP / header))
             elif line.strip() and line.strip() != source.name:
                 lines.append(line)
-        if lines:
-            print("\n".join(lines))
         if result.returncode != 0:
             deps.unlink(missing_ok=True)
-            sys.exit(f"compile failed: {source}")
+            return obj, lines, True
         headers = sorted(set(headers))
         key = inputs_key(args, [source, *headers]) if tc.kind == "native" else None
         if key is None:
             deps.unlink(missing_ok=True)
         else:
             deps.write_text("\n".join([key, *headers]), encoding="utf-8")
-        objects.append(obj)
-    return objects
+        return obj, lines, False
+
+    if jobs > 1 and len(sources) > 1:
+        with ThreadPoolExecutor(max_workers=min(jobs, len(sources))) as pool:
+            results = list(pool.map(compile_one, sources))
+    else:
+        results = [compile_one(source) for source in sources]
+    for source, (_, lines, failed) in zip(sources, results):
+        if lines:
+            print("\n".join(lines))
+        if failed:
+            sys.exit(f"compile failed: {source}")
+    return [obj for obj, _, _ in results]
+
+
+# Vendored libraries outlive any one output directory or checkout: a fresh --out, a new worktree or a release build
+# reuses the library an earlier build made from the same sources, flags and headers.
+VENDOR_CACHE = Path(os.environ.get("RO_VENDOR_CACHE") or
+                    Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "rodecomp-plugins" / "vendor")
+
+
+def portable(text: str) -> str:
+    """`text` with this checkout's root replaced, so cache keys match between checkouts."""
+    return text.replace(str(ROOT), "${ROOT}").replace(str(ROOT).replace("\\", "/"), "${ROOT}")
+
+
+def headers_key(headers) -> str | None:
+    """Hash of the portable header names and their content (read from this checkout); None when one is gone."""
+    digest = hashlib.sha1()
+    for header in headers:
+        content = file_digest(Path(header.replace("${ROOT}", str(ROOT))))
+        if content is None:
+            return None
+        digest.update(f"\0{header}\0{content}".encode("utf-8"))
+    return digest.hexdigest()
+
+
+def vendor_library(tc, env, flags, sources, name, obj_dir):
+    """A plugin's [vendor] sources as one static library, None without sources. Cached in VENDOR_CACHE under a hash of
+    the toolchain, the flags and every source's content; reused while the headers those sources included hash as
+    when it was made. Otherwise the sources compile in parallel (incrementally, into obj_dir) and lib.exe packs
+    them. The DLL links it with /WHOLEARCHIVE, so every vendored object is kept as when they were linked one by one
+    (static initialisers included) and /OPT:REF trims it the same way."""
+    if not sources:
+        return None
+    if tc.kind != "native":
+        objects = compile_sources(tc, env, flags, sources, obj_dir, jobs=os.cpu_count() or 4)
+        lib = obj_dir / f"{name}.vendor.lib"
+        result = tc.run("lib.exe", ["/nologo", "/MACHINE:X86", f"/OUT:{tc.path(lib)}", *map(tc.path, objects)])
+        if result.returncode != 0:
+            sys.exit(f"{name}: lib.exe failed:\n{result.stdout}")
+        return lib
+    base = hashlib.sha1("\0".join([portable(str(tc.msvc)), *map(portable, flags)]).encode("utf-8"))
+    for source in sources:
+        content = file_digest(source)
+        if content is None:
+            sys.exit(f"{name}: vendored source not found: {source}")
+        base.update(f"\0{portable(str(source))}\0{content}".encode("utf-8"))
+    entry = VENDOR_CACHE / name / base.hexdigest()[:20]
+    lib = entry / f"{name}.vendor.lib"
+    if lib.exists() and (entry / "headers").exists():
+        key, *headers = (entry / "headers").read_text(encoding="utf-8").splitlines()
+        if headers_key(headers) == key:
+            print(f"cached {name} vendored library ({len(sources)} sources): {lib}")
+            return lib
+    objects = compile_sources(tc, env, flags, sources, obj_dir, jobs=os.cpu_count() or 4)
+    headers = sorted({portable(h) for obj in objects
+                      for h in obj.with_suffix(".deps").read_text(encoding="utf-8").splitlines()[1:]})
+    # Built aside and moved in whole, so a concurrent build (another checkout) never reads half a library.
+    staging = entry.with_name(f"{entry.name}.{os.getpid()}.{threading.get_ident()}")
+    shutil.rmtree(staging, ignore_errors=True)
+    staging.mkdir(parents=True)
+    result = tc.run("lib.exe", ["/nologo", "/MACHINE:X86", f"/OUT:{tc.path(staging / lib.name)}", *map(tc.path, objects)])
+    if result.returncode != 0:
+        shutil.rmtree(staging, ignore_errors=True)
+        sys.exit(f"{name}: lib.exe failed:\n{result.stdout}")
+    (staging / "headers").write_text("\n".join([headers_key(headers), *headers]), encoding="utf-8")
+    shutil.rmtree(entry, ignore_errors=True)
+    try:
+        os.replace(staging, entry)
+    except OSError:
+        # The old entry is still there (another build is linking it) or another build just moved its own in: link
+        # the library built here, which matches these sources and headers; the next build replaces the entry.
+        lib = staging / lib.name
+    print(f"built {name} vendored library ({len(sources)} sources): {lib}")
+    return lib
 
 
 def link_dll(tc, objects, libs, out: Path, inputs=()):
@@ -679,16 +765,9 @@ def main():
             sys.exit('This toolchain lacks x86 profiling support. Pass --pgo-tools <full MSVC toolset folder>.')
     config = json.loads((RODECOMP / "data" / "compile.json").read_text(encoding="utf-8"))
     if not args.no_exe:
-        # ClientMessenger includes format-inl.h after its forced prelude has already
-        # selected compiled fmt. Keep the implementation in ThirdParty/fmt/src/format.cc
-        # alone; format.h declares the two locale instantiations that format.cc supplies.
-        messenger = "Source/Contents/Messenger/ClientMessenger.cpp"
-        shapes = config["shapes"]
-        flags = [*shapes[config["units"][messenger]], "/DFMT_FORMAT_INL_H_"]
-        exe_config = {**config, "shapes": [*shapes, flags], "units": {**config["units"], messenger: len(shapes)}}
         objects = RODECOMP / "build" / "exe"
         objects.mkdir(parents=True, exist_ok=True)
-        _, failures, _ = build_exe.compile_units(tc, exe_config, objects, os.cpu_count())
+        _, failures, _ = build_exe.compile_units(tc, config, objects, os.cpu_count())
         if failures:
             sys.exit("rodecomp exe compilation failed")
         command = [sys.executable, str(RODECOMP / "scripts" / "exe" / "build_exe.py"), "--link-only"]
@@ -742,17 +821,22 @@ def main():
                         *(f"/I{tc.path(ROOT / d)}" for d in vendor.get("includes", [])),
                         *(f"/D{d}" for d in vendor.get("defines", []))]
         sources = [*sorted(directory.glob("*.cpp")), SDK_DIR / "RoPluginDelayLoad.cpp"]
-        objects = compile_sources(tc, env, plugin_flags, sources, out / "obj" / plugin.name)
+        # In parallel within the plugin too: one large plugin (CustomUI's 58 sources) otherwise compiles on one core
+        # while the others have finished.
+        objects = compile_sources(tc, env, plugin_flags, sources, out / "obj" / plugin.name, jobs=os.cpu_count() or 4)
         # Vendored sources get the same flags (RoPluginAccess.h included), so a class has one name in every object;
         # only the language standard may differ (the STL's types have one layout in both).
         vendor_flags = [f"-std:{vendor['std']}" if flag == "-std:c++20" else flag for flag in plugin_flags] \
             if "std" in vendor else plugin_flags
-        vendored = compile_sources(tc, env, vendor_flags, [ROOT / s for s in vendor.get("sources", [])],
-                                   out / "obj" / plugin.name / "vendor")
+        vendored = vendor_library(tc, env, vendor_flags, [ROOT / s for s in vendor.get("sources", [])], plugin.name,
+                                  out / "obj" / plugin.name / "vendor")
         rust = [] if plugin.rust is None else [build_rust(plugin, out / "cargo")]
         dll = out / "plugins" / f"{plugin.name}.dll"
         # --optimize: /GL objects (link-time IL, which neither dumpbin /symbols nor relsig reads) for the link only.
-        link_objects, link_flags, link_inputs = [*objects, *vendored], [], []
+        link_objects, link_flags, link_inputs = [*objects], [], []
+        if vendored is not None:
+            link_objects.append(vendored)
+            link_flags.append(f"/WHOLEARCHIVE:{tc.path(vendored)}")
         if plugin.name in optimized:
             opt_dir = out / "obj-opt" / codegen.msvc.name / plugin.name
             # The client ships the older MSVCP140 runtime. Newer headers must call its
@@ -760,7 +844,7 @@ def main():
             opt_flags = ['/GL', '/D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR']
             link_objects = [*compile_sources(codegen, opt_env, [*plugin_flags, *opt_flags], sources, opt_dir),
                             *compile_sources(codegen, opt_env, [*vendor_flags, *opt_flags], [ROOT / s for s in vendor.get("sources", [])],
-                                             opt_dir / "vendor")]
+                                             opt_dir / "vendor", jobs=os.cpu_count() or 4)]
             pgd = out / "pgo" / f"{plugin.name}.pgd"
             pgd.parent.mkdir(parents=True, exist_ok=True)
             link_flags = optimize_link_flags(tc, args.optimize, pgd)

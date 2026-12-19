@@ -1,4 +1,5 @@
-// The 3D world of the current frame on a supported renderer (DirectX 9, or DirectX 12 through RendererDX12):
+// The 3D world of the current frame on a supported renderer (DirectX 9, or a renderer plugin: DirectX 12, OpenGL,
+// Vulkan); effects that draw through RenderLayer also need RenderLayer_Active:
 // CView::Render is hooked to scope it. World features act only inside it, so the login screen, character previews
 // and the DirectX 7 renderer keep the game's look.
 #ifndef RAGEXE_PLUGIN_GRAPHICSCORE_WORLDFRAME_H

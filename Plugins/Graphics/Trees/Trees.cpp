@@ -286,19 +286,13 @@ namespace trees {
       RenderLayer_RequestDepth();
     }
 
-    bool CanCache(bool ground, CTexture* const* textures, unsigned count) {
-      if (ground || !Wanted()) return true;
-      for (unsigned i = 0; i < count; ++i) {
-        const auto* texture = textures[i];
-        if (texture && texture->Format() != TextureFormat::A4R4G4B4 && IsLeafy(texture)) return false;
-      }
-      return true;
-    }
-
     bool IsLeaves(const void* command, void*) {
       const LookMap& looks = g_published[RenderLayer_DrawingIndex() & 1].looks;
       return !looks.empty() && looks.count(static_cast<const RenderCommand*>(RenderLayer_OriginalCommand(command)));
     }
+
+    // A frame without leaves: IsLeaves accepts nothing in it.
+    bool HasLeaves(unsigned published, unsigned) { return !g_published[published & 1].looks.empty(); }
 
     bool Draw(const RenderLayerDraw& draw, void*) {
       const Published& in = g_published[draw.frame->publishedIndex & 1];
@@ -323,8 +317,8 @@ namespace trees {
     if (!ro::HookVirtual<&C3dActorV1::Draw>(host, &ActorV1Hook::DrawDetour, g_drawV1, kName) ||
         !ro::HookVirtual<&C3dActorV2::Draw>(host, &ActorV2Hook::DrawDetour, g_drawV2, kName))
       return false;
-    // Sway alone also needs the CPU-projected commands, even without the leaf shader.
-    if (!RenderLayer_AddScopedDraw(&Draw, nullptr, &IsLeaves, &CanCache)) return false;
+    if (!RenderLayer_AddDrawCallback(&Draw, nullptr, &IsLeaves)) return false;
+    RenderLayer_SetDrawDemand(&Draw, &HasLeaves);
     if (!g_settings.Looks()) return true;
     PrepareLeafEffect();
     return RenderLayer_AddPublishCallback(&Publish, nullptr) && RenderLayer_AddReleaseCallback(&Release, nullptr);

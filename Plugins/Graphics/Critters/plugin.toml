@@ -1,10 +1,10 @@
 name = "Critters"
 category = "Graphics"
-version = "2.0.0"
+version = "2.0.4"
 description = "Small life around you on renderers that support graphics effects: butterflies and dragonflies, embers from torches, splashes, cave drips, bubbles under the sea and pollen in the air. On by default when enabled."
 
 [dependencies]
-RenderLayer = "^0.7.1"
+RenderLayer = "^0.8.0"
 Foliage = "^1.1.0"
 
 [vendor]

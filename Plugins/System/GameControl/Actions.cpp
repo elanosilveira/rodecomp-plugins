@@ -1121,4 +1121,29 @@ Json RunAction(Tool tool, const Json& arguments, CGameMode& game) {
   default: throw std::logic_error("Not a game action.");
   }
 }
+
+// game_wait: a window id, or a name game_open_window takes, is open and visible. CustomUI keeps the game's window
+// existing and visible and draws its document while it is, so this also says the replacement is shown.
+bool WindowShown(const Json& window) {
+  if (window.is_string()) {
+    const auto name = window.as_string_view();
+    const auto* entry = std::find_if(std::begin(kWindows), std::end(kWindows), [&](const WindowCommand& w) { return name == w.name; });
+    if (entry == std::end(kWindows)) {
+      throw std::invalid_argument("window must be a window id or one of status, options, inventory, equipment, skills, quests, map, friends, guild, party, emotions.");
+    }
+    return IsOpen(entry->id);
+  }
+  return IsOpen(static_cast<WindowId>(window.as<int>()));
+}
+
+// game_wait: actors in sight with this name (exact, as game_actors lists it) and kind, living ones only.
+unsigned CountActors(CGameMode& game, const std::string& name, const std::string& kind) {
+  unsigned count = 0;
+  for (CGameActor* actor : game.scene->actors) {
+    if (actor->render.state == ST_DEAD || (!kind.empty() && kind != ActorKind(*actor))) continue;
+    if (!name.empty() && Utf8(game.ActorName(actor->render.accountId)) != name) continue;
+    ++count;
+  }
+  return count;
+}
 }

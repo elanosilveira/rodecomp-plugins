@@ -35,6 +35,22 @@ namespace {
     return result;
   }
 
+  // The viewer wraps at the native font's column limit. Preserve authored line breaks, but
+  // prefer the live viewer if UM_CHANGEMSG replaced the text without updating messageText.
+  std::string MessageBody(const std::string& text, UITextViewer* viewer) {
+    size_t pos = 0;
+    auto skipSpaces = [&] { while (pos < text.size() && static_cast<unsigned char>(text[pos]) <= ' ') ++pos; };
+    if (viewer) for (const auto& line : viewer->lines) {
+      for (unsigned char ch : line) {
+        if (ch <= ' ') continue;
+        skipSpaces();
+        if (pos == text.size() || static_cast<unsigned char>(text[pos++]) != ch) return Text(viewer);
+      }
+    }
+    skipSpaces();
+    return pos == text.size() ? RichText(text.c_str()) : Text(viewer);
+  }
+
   class Prompt final : public ControlsWindow {
   public:
     using ControlsWindow::ControlsWindow;
@@ -102,12 +118,12 @@ namespace {
           if (auto* icon = dynamic_cast<UIStaticBitmap*>(child); icon && child->geometry.visible && !icon->bitmap.empty())
             c.Image(ResourceSource(icon->bitmap));
         }
-        c.Rich(Text(box.viewer));
+        c.Rich(MessageBody(box.messageText, box.viewer));
         c.BeginRow();
         for (auto* child : w.m_children) {
           if (!child->geometry.visible) continue;
           switch (child->geometry.id) {
-          case ID_OK: c.Button("OK", Command(ID_OK)); break;
+          case ID_OK: c.Primary("OK", Command(ID_OK)); break;
           case ID_CANCEL: c.Button("Cancel", Command(ID_CANCEL)); break;
           case ID_YES: c.Button("Yes", Command(ID_YES)); break;
           case ID_NO: c.Button("No", Command(ID_NO)); break;
@@ -120,7 +136,7 @@ namespace {
       case kAutoReturnId: {
         // WindowFrameUpdate calls OnProcess even for hidden windows; the native timer owns the response.
         auto& box = static_cast<UIMessageBoxAutoreturn&>(w);
-        c.Rich(Text(box.viewer));
+        c.Rich(MessageBody(box.messageText, box.viewer));
         if (box.seconds) c.Progress("Seconds left", box.remaining, box.seconds);
         c.Button("Cancel", Command(ID_CANCEL));
         break;

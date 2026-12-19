@@ -11,6 +11,7 @@
 #include "Water.h"
 #include "../../System/GameControl/GameControlApi.h"
 
+#include "PointerTable.h"
 #include "WaterEffect.h"
 #include "../SmoothTerrain/SmoothTerrainApi.h"
 
@@ -163,8 +164,9 @@ namespace enhanced {
         }
       }
     }
-    // The map's key is the original command's address, even when the draw uses a packet copy.
-    using QuadMap = std::unordered_map<const RenderCommand*, Corners>;
+    // The map's key is the original command's address, even when the draw uses a packet copy. Filled for every water
+    // cell each frame and asked about every command the renderer draws: a flat table, its storage kept across frames.
+    using QuadMap = PointerTable<Corners>;
 
     struct BuildingFrame {
       QuadMap quads;
@@ -336,8 +338,12 @@ namespace enhanced {
         default:
           break;
       }
-      std::copy_n(sky, 3, frame.sky);
-      std::copy_n(sun, 3, frame.sun);
+      static gamecontrol::Eased skyBlend[3], sunBlend[3];
+      const auto now=GetTickCount64();
+      for(int i=0;i<3;++i) {
+        sky[i]=frame.sky[i]=skyBlend[i].Step(sky[i],now,0.18f);
+        sun[i]=frame.sun[i]=sunBlend[i].Step(sun[i],now,0.18f);
+      }
 
       // Sky green distinguishes moonlight from daylight even when the moon is bright. The
       // red channel of the light falls under cloud cover, while a low sun stays warm.
@@ -427,9 +433,14 @@ namespace enhanced {
     }
 
     bool IsQuad(const void* command, void*) {
+      // Water cells are 4-vertex commands (DrawQuad refuses others), so the rest skip the original-command lookup.
+      if (static_cast<const RenderCommand*>(command)->vertexCount != 4) return false;
       const auto& quads = g_published[RenderLayer_DrawingIndex() & 1].quads;
-      return !quads.empty() && quads.count(static_cast<const RenderCommand*>(RenderLayer_OriginalCommand(command)));
+      return !quads.empty() && quads.Find(RenderLayer_OriginalCommand(command)) != nullptr;
     }
+
+    // A frame without water cells: IsQuad accepts nothing in it.
+    bool HasQuads(unsigned published, unsigned) { return !g_published[published & 1].quads.empty(); }
 
     bool DrawQuad(const RenderLayerDraw& draw, void*) {
       auto& published = g_published[draw.frame->publishedIndex & 1];
@@ -440,7 +451,7 @@ namespace enhanced {
         return false;
       }
       const auto* original = static_cast<const RenderCommand*>(RenderLayer_OriginalCommand(command));
-      const auto& corners = published.quads.find(original)->second;
+      const Corners& corners = *published.quads.Find(original);
       WaterVertex quad[4];
       for (int i = 0; i < 4; ++i) {
         const auto& v = command->vertices[i];
@@ -513,9 +524,8 @@ namespace enhanced {
            ro::Hook(host, &CWorld::InitializeSpatial, &WorldHook::InitializeSpatialDetour, g_initializeSpatial, kName) &&
            ro::HookVirtual<&GroundGeometry::UpdateWater>(host, &GroundHook::UpdateDetour, g_update, kName) &&
            ro::Hook(host, &GroundGeometry::DrawWaterCell, &GroundHook::DrawDetour, g_draw, kName) &&
-           // Both ground paths still call DrawWaterCell; no opaque geometry belongs to water.
-           RenderLayer_AddPublishCallback(&Publish, nullptr) && RenderLayer_AddScopedDraw(&DrawQuad, nullptr, &IsQuad,
-               [](bool, CTexture* const*, unsigned) { return true; }) &&
+           RenderLayer_AddPublishCallback(&Publish, nullptr) && RenderLayer_AddDrawCallback(&DrawQuad, nullptr, &IsQuad) &&
+           (RenderLayer_SetDrawDemand(&DrawQuad, &HasQuads), true) &&
            (!GpuTiming() || RenderLayer_AddStageCallback(&MarkWater, nullptr)) &&
            RenderLayer_AddReleaseCallback(&Release, nullptr);
   }

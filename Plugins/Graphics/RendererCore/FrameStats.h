@@ -6,14 +6,14 @@
 struct RendererFrameStats {
   unsigned frames, presents;
   double seconds, opaqueUs, groundUs, alphaUs, queueUs, presentUs;
-  unsigned groundMeshes, modelMeshes, spriteBatches, sprites;
+  unsigned groundMeshes, modelMeshes, spriteBatches, sprites;  // groundMeshes, modelMeshes: always 0 since 4.0.0
 };
 
 // Version 2, RendererCore_FrameStatsV2(out, sizeof *out). Totals over the published window (divide by v1.frames for
 // per frame). Fields are only appended; `size` says how much the producer wrote, `version` its schema.
 enum RendererStage : unsigned {
-  RendererStageOpaque,     // opaque queues and cached model meshes
-  RendererStageGround,     // ground queues and cached ground meshes
+  RendererStageOpaque,     // opaque queues
+  RendererStageGround,     // ground queues
   RendererStageAuxiliary,  // lightmapped auxiliary queue
   RendererStageSorted,     // topmost, depth-sorted alpha and additive queues
   RendererStageAlpha,      // alpha queues, sprites and the interface
@@ -25,8 +25,8 @@ struct RendererStageTotals {
   double cpuUs;
 };
 enum RendererBuild : unsigned {
-  RendererBuildGround,    // ground construction (GroundCache, ground submits)
-  RendererBuildModel,     // model construction (ModelCache, model submits)
+  RendererBuildGround,    // ground construction: always 0 since 4.0.0 (the game's own path is not timed)
+  RendererBuildModel,     // model construction: always 0 since 4.0.0
   RendererBuildSprite,    // sprite / actor command construction
   RendererBuildUi,        // interface command construction
   RendererBuildCapture,   // PluginRenderer::CaptureState
@@ -83,7 +83,7 @@ struct QueueTimer {
 // Draw-path totals: touched only under the device lock (DrawQueues, RenderDevice) or by PresentMeasured.
 struct StageTotals {
   long long opaque, ground, alpha;
-  unsigned groundMeshes, modelMeshes, spriteBatches, sprites;
+  unsigned spriteBatches, sprites;
   unsigned queueDraws, queueCommands;
   RendererStage current;  // stage CountDraw attributes to; RendererStageOther outside DrawQueues
   struct { unsigned long long draws, vertices, triangles; long long ticks; } stage[RendererStageCount];

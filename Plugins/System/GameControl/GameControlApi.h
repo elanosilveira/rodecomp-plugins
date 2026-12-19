@@ -16,16 +16,6 @@ namespace gamecontrol {
     bool optional = false;
   };
 
-  // Register immutable process-lifetime descriptors in RoPlugin_Init. Runs on the
-  // game thread in a loaded world. The plugin owns the returned UTF-8 string until
-  // its next call: a JSON value on success or a plain error message on failure.
-  struct ExtensionTool {
-    const char* name;
-    const char* description;
-    Parameter parameters[7];
-    const char* (*invoke)(CGameMode& game, const char* name, const char* arguments, bool* success);
-  };
-  extern "C" GAMECONTROL_API bool GameControl_RegisterTools(const ExtensionTool* tools, unsigned count);
 
   // Process-lifetime UTF-16 descriptors, registered at init. Callbacks run on
   // the game thread only, with a ready world. No UI or JSON objects cross DLLs.

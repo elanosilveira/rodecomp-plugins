@@ -1,6 +1,7 @@
 #include "VulkanDevice.h"
 #include "RendererCoreApi.h"
 #include "FastDraw.h"
+#include "NativeWorld.h"
 #include "FastShadersSPIRV.h"
 #include "NativeShadersSPIRV.h"
 
@@ -9,7 +10,6 @@
 #define VK_USE_PLATFORM_WIN32_KHR
 #include "vulkan/vulkan_core.h"
 #include "vulkan/vulkan_win32.h"
-#include "ReusableCommands.h"
 
 #include <algorithm>
 #include <cstring>
@@ -29,39 +29,20 @@ namespace {
   constexpr VkDeviceSize blockSize = 32u << 20;  // device-local memory suballocated for images
   constexpr VkDeviceSize pageSize = 4u << 20;    // host-visible stream memory: vertices, indices, uploads
   constexpr uint32_t setsPerPool = 1024;
-  constexpr VkDeviceSize instanceRange = 64u << 10;  // bytes one dynamic storage descriptor shows: transforms or sprites
-  constexpr VkDeviceSize worldBudget = 256u << 20;   // device-local resident world vertices, at most an eighth of the heap
-  constexpr UINT worldMeshLimit = 1u << 20;           // larger meshes stream every draw rather than evict the cache
+  constexpr VkDeviceSize instanceRange = 64u << 10;  // bytes one dynamic storage descriptor shows: sprites
   constexpr uint32_t instanceSetsPerPool = 64;
-  constexpr uint32_t cullRecordCapacity = 32768;  // world draws one frame can cull on the GPU
-  constexpr uint32_t cullBatchCapacity = 4096;    // world batches one frame can cull on the GPU
-  constexpr uint32_t gpuCullMinimum = 64;         // smaller batches are culled on the CPU: a dispatch costs more
   constexpr std::uint32_t cacheMagic = 0x43505652;  // "RVPC": pipeline keys, then the driver's pipeline cache
-  constexpr std::uint32_t cacheVersion = 1;
+  constexpr std::uint32_t cacheVersion = 2;
   constexpr std::uint32_t cacheKeyLimit = 4096;
 
-  enum class Kind : std::uint64_t { Native, World, Sprite };
+  enum class Kind : std::uint64_t { Native, Sprite };
 
   // Sprites as the sprite vertex shader reads them (std430).
   struct GpuSprite {
     SpriteQuad::Vertex vertices[4];
     std::uint32_t texture[4];
   };
-  // One world draw as the world vertex shader reads it: clip rows, then (fogStart, fogEnd).
-  struct GpuWorld {
-    float clip[4][4];
-    float fog[4];
-  };
-  // One world draw as the cull compute shader reads it (std430): clip rows, box and draw range.
-  struct CullRecord {
-    float clip[4][4];
-    float minimum[3];
-    std::uint32_t vertexCount;
-    float maximum[3];
-    std::uint32_t firstVertex;
-  };
-  static_assert(sizeof(GpuSprite) == 144 && sizeof(GpuWorld) == 80 && sizeof(SpriteQuad::Vertex) == 32 && sizeof(WorldVertex) == 36);
-  static_assert(sizeof(CullRecord) == 96 && sizeof(VkDrawIndirectCommand) == 16);
+  static_assert(sizeof(GpuSprite) == 144 && sizeof(SpriteQuad::Vertex) == 32);
 
   using Ranges = std::vector<std::pair<VkDeviceSize, VkDeviceSize>>;  // free (offset, size), by offset
 
@@ -159,8 +140,6 @@ namespace {
   X(vkDestroyDescriptorPool) \
   X(vkAllocateDescriptorSets) \
   X(vkFreeDescriptorSets) \
-  X(vkCreateComputePipelines) \
-  X(vkCmdDispatch) \
   X(vkCreatePipelineCache) \
   X(vkDestroyPipelineCache) \
   X(vkGetPipelineCacheData) \
@@ -189,15 +168,12 @@ namespace {
   X(vkCmdSetScissor) \
   X(vkCmdDraw) \
   X(vkCmdDrawIndexed) \
-  X(vkCmdDrawIndirect) \
-  X(vkCmdCopyBuffer) \
   X(vkCmdClearAttachments) \
   X(vkCmdClearColorImage) \
   X(vkCmdCopyBufferToImage) \
   X(vkCmdCopyImageToBuffer) \
   X(vkCmdCopyImage) \
-  X(vkCmdBlitImage) \
-  X(vkCmdExecuteCommands)
+  X(vkCmdBlitImage)
 
   VkDeviceSize Align(VkDeviceSize value, VkDeviceSize alignment) {
     return (value + alignment - 1) / alignment * alignment;
@@ -245,7 +221,9 @@ namespace {
     switch (layout) {
       case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL: return {VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT};
       case VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL: return {VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT};
-      case VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL: return {VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT};
+      // World callbacks' vertex shaders read textures and the depth too.
+      case VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL:
+        return {VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT};
       case VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL:
         return {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT};
       case VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL:
@@ -313,9 +291,15 @@ namespace {
     }
   };
 
+  static_assert(sizeof(VkImageLayout) == sizeof(unsigned));
+
   bool active = false;
   bool requestReadback = false;
-  struct VulkanDevice final : NativeDevice, FastDraw {
+  // World callbacks (NativeWorld.h): RenderLayer draws effects into the frame's command buffer, between the queues.
+  // It wraps the device in ReShade's Vulkan layer, which needs private data (Vulkan 1.3 or VK_EXT_private_data),
+  // push descriptors, dynamic rendering and a dynamic vertex stride: the device enables what the GPU has of those,
+  // and RenderLayer decides from apiVersion and the extensions whether it can draw.
+  struct VulkanDevice final : NativeDevice, FastDraw, NativeWorldDevice {
     HMODULE library = nullptr;
     PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = nullptr;
 #define DECLARE_VK(name) PFN_##name name = nullptr;
@@ -325,14 +309,12 @@ namespace {
 #undef DECLARE_VK
     PFN_vkGetPhysicalDeviceProperties2 vkGetPhysicalDeviceProperties2 = nullptr;  // Vulkan 1.1, for the adapter LUID
     PFN_vkGetPhysicalDeviceFeatures2 vkGetPhysicalDeviceFeatures2 = nullptr;      // Vulkan 1.1, for descriptor indexing
-    PFN_vkCmdDrawIndirectCountKHR vkCmdDrawIndirectCountKHR = nullptr;            // VK_KHR_draw_indirect_count, for GPU culling
 
     // Settings (RendererVulkan.toml).
-    bool directEnabled = true, gpuCullEnabled = true, cacheEnabled = true;
+    bool directEnabled = true, cacheEnabled = true;
     unsigned presentRate = 0, groupLimit = 1, grouped = 0;
     LONGLONG period = 0, nextPresent = 0;
     unsigned completed = 0, presented = 0;
-    unsigned secondaryHits = 0, secondaryBuilds = 0;
     bool lastPresentSucceeded = false;
     ULONGLONG windowStart = 0;
 
@@ -341,6 +323,11 @@ namespace {
     VkSurfaceKHR surface = VK_NULL_HANDLE;
     VkPhysicalDevice physical = VK_NULL_HANDLE;
     VkPhysicalDeviceMemoryProperties memoryProperties = {};
+    uint32_t instanceVersion = VK_API_VERSION_1_0;
+    uint32_t deviceVersion = VK_API_VERSION_1_0;      // what the device was created with
+    std::vector<const char*> deviceExtensions;         // enabled at creation (literals)
+    bool depthSampled = false;                         // the depth format can be read by shaders
+    bool worldFeatures = false;                        // private data, dynamic rendering and state, push descriptors
     VkDevice device = VK_NULL_HANDLE;
     VkQueue queue = VK_NULL_HANDLE;
     uint32_t queueFamily = 0;
@@ -406,28 +393,13 @@ namespace {
       unsigned renders = 0; // full renders credited on actual successful slot fence wait
       VkCommandPool pool = VK_NULL_HANDLE;
       VkCommandBuffer commands = VK_NULL_HANDLE;
-      // Submitted before `commands`: world cache uploads and the cull dispatch, then one barrier.
-      VkCommandBuffer pre = VK_NULL_HANDLE;
-      bool preOpen = false;
-      VkPipelineStageFlags preStages = 0;  // stages `pre` wrote in
-      // GPU culling: records and (first record, count) batches written by the CPU, commands and counts by the GPU.
-      Page cullRecords, cullBatches;
-      VkBuffer cullOut = VK_NULL_HANDLE;  // commands[cullRecordCapacity], then counts[cullBatchCapacity]
-      VkDeviceMemory cullOutMemory = VK_NULL_HANDLE;
-      VkDescriptorSet cullSet = VK_NULL_HANDLE;
-      uint32_t cullRecordsUsed = 0, cullBatchesUsed = 0;
       VkFence fence = VK_NULL_HANDLE;
       VkSemaphore acquired = VK_NULL_HANDLE;
       std::vector<Page> pages;
-      Page indirectCommands; // persistent mapped indirect records, recycled after this frame's fence
-      std::vector<VkDrawIndirectCommand> previousCommands;
       std::vector<Image*> retired;  // released while this frame recorded: destroyed once its fence passes
-      Ranges retiredVertices;       // world cache ranges released while this frame recorded, in vertices
-      ReusableSlot reusable;        // world secondaries this slot's last submission executed
     };
     Frame frames[FrameCount];
     UINT frameIndex = 0;
-    std::uint64_t frameNumber = 0;  // frames begun; frame N's commands have finished once frame N + FrameCount begins
     bool recording = false;
 
     // Texture descriptor sets persist across frames; a set is freed when one of its views is destroyed.
@@ -441,40 +413,20 @@ namespace {
 
     // ---- FastDraw state ----
     // Capabilities, found at device creation.
-    bool multiDrawIndirect = false;  // with drawIndirectFirstInstance: one indirect call per world batch
     bool descriptorIndexing = false; // non-uniform, update-after-bind sampled image arrays for sprites
-    uint32_t maxDrawIndirectCount = 1;
-    bool drawIndirectCount = false;  // VK_KHR_draw_indirect_count: GPU-compacted world batches
-    bool cullReady = false;
-    VkDescriptorSetLayout cullLayout = VK_NULL_HANDLE;
-    VkPipelineLayout cullPipelineLayout = VK_NULL_HANDLE;
-    VkShaderModule cullModule = VK_NULL_HANDLE;
-    VkPipeline cullPipeline = VK_NULL_HANDLE;
-    VkDescriptorPool cullPool = VK_NULL_HANDLE;
     VkDeviceSize storageAlignment = 16;
-    bool worldReady = false, spritesReady = false;
+    bool spritesReady = false;
 
-    VkDescriptorSetLayout instanceLayout = VK_NULL_HANDLE;  // dynamic storage buffer: transforms or sprites
+    VkDescriptorSetLayout instanceLayout = VK_NULL_HANDLE;  // dynamic storage buffer: sprites
     VkDescriptorSetLayout bindlessLayout = VK_NULL_HANDLE;  // samplers[6], textures[SpriteTextureSlots]
-    VkPipelineLayout worldLayout = VK_NULL_HANDLE, spriteLayout = VK_NULL_HANDLE;
-    VkShaderModule worldVertexModule = VK_NULL_HANDLE, spriteVertexModule = VK_NULL_HANDLE, spriteFragmentModule = VK_NULL_HANDLE;
+    VkPipelineLayout spriteLayout = VK_NULL_HANDLE;
+    VkShaderModule spriteVertexModule = VK_NULL_HANDLE, spriteFragmentModule = VK_NULL_HANDLE;
     std::vector<VkDescriptorPool> instancePools;
     std::unordered_map<VkBuffer, VkDescriptorSet> instanceSets;  // one per stream page, for the page's lifetime
     VkDescriptorPool bindlessPool = VK_NULL_HANDLE;
     VkDescriptorSet bindlessSet = VK_NULL_HANDLE;
     std::vector<int> freeSlots;
     int nextSlot = 0;
-
-    // Resident world vertices: one device-local buffer, suballocated in vertices.
-    VkBuffer worldBuffer = VK_NULL_HANDLE;
-    VkDeviceMemory worldMemory = VK_NULL_HANDLE;
-    Ranges worldFree;
-    struct Resident {
-      VkDeviceSize first, count;
-      std::uint64_t lastUse;  // frameNumber of the last frame drawing it
-    };
-    std::unordered_map<std::uint64_t, Resident> residents;
-    std::uint64_t evictionBlocked = ~0ull;  // frameNumber when nothing could be evicted
 
     // This frame's current instance chunk: 2 x instanceRange bytes of stream memory. A run of instances starts
     // at an aligned cursor no further than instanceRange and spans at most instanceRange bytes, so the dynamic
@@ -486,17 +438,6 @@ namespace {
       VkDeviceSize offset = 0, cursor = 2 * instanceRange;
     } chunk;
 
-    // Consecutive world draws sharing pipeline, textures, constants and vertex buffer, recorded as one indirect draw.
-    struct WorldBatch {
-      VkPipeline pipeline = VK_NULL_HANDLE;
-      VkDescriptorSet set = VK_NULL_HANDLE, instances = VK_NULL_HANDLE;
-      VkBuffer vertices = VK_NULL_HANDLE;
-      DrawConstants constants = {};
-      VkDeviceSize base = 0;  // stream buffer offset of its first instance: the dynamic offset
-      std::vector<CullRecord> records;  // record i draws instance i
-    } batch;
-    std::vector<VkDrawIndirectCommand> visibleCommands;  // the CPU-culled batch, reused
-
     // What the command buffer has bound or open since it began.
     bool passOpen = false;
     Image* passTarget = nullptr;  // null: the scene
@@ -504,18 +445,6 @@ namespace {
     VkDescriptorSet boundSet = VK_NULL_HANDLE;
     DrawConstants pushed = {};
     bool constantsPushed = false;
-    bool viewportValid = false;  // false after executing a secondary
-    VkSubpassContents passContents = VK_SUBPASS_CONTENTS_INLINE;
-    VkExtent2D passExtent = {};
-
-    // Reused world secondaries: in mixed passes with maintenance7, else in passes of secondaries alone, opened
-    // so only where the same pass of the last submission held nothing but world batches.
-    enum class Reuse { Off, Mixed, Dedicated } reuse = Reuse::Off;
-    bool maintenance7 = false;
-    std::vector<bool> secondaryPasses, passPlan;  // per scene pass in order: last submission's, this one's
-    std::size_t passOrdinal = 0, passIndex = 0;
-    bool passWorldOnly = false, passHadWorld = false;
-    std::unordered_map<VkDescriptorSet, std::uint64_t> freedSets;  // times each texture set handle was freed
 
     ~VulkanDevice() override {
       active = requestReadback = false;
@@ -532,13 +461,7 @@ namespace {
             delete texture;
           }
           for (Page& page : frame.pages) DestroyPage(page);
-          DestroyPage(frame.indirectCommands);
-          DestroyPage(frame.cullRecords);
-          DestroyPage(frame.cullBatches);
-          if (frame.cullOut) vkDestroyBuffer(device, frame.cullOut, nullptr);
-          if (frame.cullOutMemory) vkFreeMemory(device, frame.cullOutMemory, nullptr);
           if (frame.pool) vkDestroyCommandPool(device, frame.pool, nullptr);
-          if (frame.reusable.pool) vkDestroyCommandPool(device, frame.reusable.pool, nullptr);
           if (frame.fence) vkDestroyFence(device, frame.fence, nullptr);
           if (frame.acquired) vkDestroySemaphore(device, frame.acquired, nullptr);
         }
@@ -550,19 +473,11 @@ namespace {
         if (readBuffer) vkDestroyBuffer(device, readBuffer, nullptr);
         if (readMemory) vkFreeMemory(device, readMemory, nullptr);
         for (VkDescriptorPool pool : descriptorPools) vkDestroyDescriptorPool(device, pool, nullptr);
-        if (cullPipeline) vkDestroyPipeline(device, cullPipeline, nullptr);
-        if (cullModule) vkDestroyShaderModule(device, cullModule, nullptr);
-        if (cullPipelineLayout) vkDestroyPipelineLayout(device, cullPipelineLayout, nullptr);
-        if (cullLayout) vkDestroyDescriptorSetLayout(device, cullLayout, nullptr);
-        if (cullPool) vkDestroyDescriptorPool(device, cullPool, nullptr);
         if (pipelineCache) vkDestroyPipelineCache(device, pipelineCache, nullptr);
-        if (worldBuffer) vkDestroyBuffer(device, worldBuffer, nullptr);
-        if (worldMemory) vkFreeMemory(device, worldMemory, nullptr);
         for (VkDescriptorPool pool : instancePools) vkDestroyDescriptorPool(device, pool, nullptr);
         if (bindlessPool) vkDestroyDescriptorPool(device, bindlessPool, nullptr);
-        for (VkShaderModule module : {worldVertexModule, spriteVertexModule, spriteFragmentModule})
+        for (VkShaderModule module : {spriteVertexModule, spriteFragmentModule})
           if (module) vkDestroyShaderModule(device, module, nullptr);
-        if (worldLayout) vkDestroyPipelineLayout(device, worldLayout, nullptr);
         if (spriteLayout) vkDestroyPipelineLayout(device, spriteLayout, nullptr);
         if (instanceLayout) vkDestroyDescriptorSetLayout(device, instanceLayout, nullptr);
         if (bindlessLayout) vkDestroyDescriptorSetLayout(device, bindlessLayout, nullptr);
@@ -623,11 +538,13 @@ namespace {
         }
       }
 
-      // 1.1 when the loader has it, only to read the adapter LUIDs; the renderer itself needs 1.0.
+      // Up to 1.3 when the loader has it: 1.1 reads the adapter LUIDs, 1.3 gives RenderLayer its device features. The
+      // renderer itself needs 1.0.
       auto enumerateVersion = reinterpret_cast<PFN_vkEnumerateInstanceVersion>(vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkEnumerateInstanceVersion"));
       uint32_t version = VK_API_VERSION_1_0;
-      if (enumerateVersion && enumerateVersion(&version) == VK_SUCCESS && version >= VK_API_VERSION_1_1) version = VK_API_VERSION_1_1;
-      else version = VK_API_VERSION_1_0;
+      if (!enumerateVersion || enumerateVersion(&version) != VK_SUCCESS) version = VK_API_VERSION_1_0;
+      version = version >= VK_API_VERSION_1_3 ? VK_API_VERSION_1_3 : version >= VK_API_VERSION_1_1 ? VK_API_VERSION_1_1 : VK_API_VERSION_1_0;
+      instanceVersion = version;
 
       VkApplicationInfo app = {VK_STRUCTURE_TYPE_APPLICATION_INFO};
       app.pApplicationName = "Ragnarok";
@@ -720,10 +637,7 @@ namespace {
       VkPhysicalDeviceFeatures supported;
       vkGetPhysicalDeviceFeatures(physical, &supported);
       storageAlignment = std::max<VkDeviceSize>(16, properties.limits.minStorageBufferOffsetAlignment);
-      multiDrawIndirect = fastEnabled && supported.multiDrawIndirect && supported.drawIndirectFirstInstance;
-      maxDrawIndirectCount = multiDrawIndirect ? std::max(1u, properties.limits.maxDrawIndirectCount) : 1;
       VkPhysicalDeviceFeatures enabled = {};
-      enabled.multiDrawIndirect = enabled.drawIndirectFirstInstance = multiDrawIndirect ? VK_TRUE : VK_FALSE;
 
       // Sprite texture arrays: Vulkan 1.1 with VK_EXT_descriptor_indexing (maintenance3 is core there).
       VkPhysicalDeviceDescriptorIndexingFeaturesEXT indexing = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES_EXT};
@@ -743,41 +657,82 @@ namespace {
                              limits.maxDescriptorSetUpdateAfterBindSampledImages >= SpriteTextureSlots &&
                              limits.maxPerStageUpdateAfterBindResources >= SpriteTextureSlots + 16;
       }
-      // Reused world secondaries can execute inside passes that also record inline (VK_KHR_maintenance7).
-      VkPhysicalDeviceMaintenance7FeaturesKHR maintenance = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_7_FEATURES_KHR};
-      if (fastEnabled && vkGetPhysicalDeviceFeatures2 && properties.apiVersion >= VK_API_VERSION_1_1 &&
-          HasExtension(physical, VK_KHR_MAINTENANCE_7_EXTENSION_NAME)) {
-        VkPhysicalDeviceFeatures2 features2 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
-        features2.pNext = &maintenance;
-        vkGetPhysicalDeviceFeatures2(physical, &features2);
-        maintenance7 = maintenance.maintenance7 == VK_TRUE;
-      }
-      maintenance.pNext = nullptr;
-      maintenance.maintenance7 = VK_TRUE;
       VkPhysicalDeviceDescriptorIndexingFeaturesEXT wanted = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES_EXT};
       wanted.shaderSampledImageArrayNonUniformIndexing = wanted.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
       wanted.descriptorBindingPartiallyBound = wanted.descriptorBindingUpdateUnusedWhilePending = VK_TRUE;
       VkPhysicalDeviceFeatures2 enabled2 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
-      enabled2.pNext = &wanted;
       enabled.shaderSampledImageArrayDynamicIndexing = descriptorIndexing ? VK_TRUE : VK_FALSE;
       enabled2.features = enabled;
+      void** chain = &enabled2.pNext;
+      const auto link = [&](auto& feature) {
+        *chain = &feature;
+        chain = &feature.pNext;
+      };
+      if (descriptorIndexing) link(wanted);
 
-      // GPU culling compacts each world batch's visible draws; the draw call reads their count.
-      drawIndirectCount = multiDrawIndirect && gpuCullEnabled && HasExtension(physical, VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME);
-      const char* extensions[4] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
-      uint32_t extensionCount = 1;
-      if (descriptorIndexing) extensions[extensionCount++] = VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME;
-      if (drawIndirectCount) extensions[extensionCount++] = VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME;
-      if (maintenance7) {
-        extensions[extensionCount++] = VK_KHR_MAINTENANCE_7_EXTENSION_NAME;
-        (descriptorIndexing ? wanted.pNext : enabled2.pNext) = &maintenance;
+      deviceExtensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+      if (descriptorIndexing) deviceExtensions.push_back(VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME);
+
+      // RenderLayer's needs (see the struct's comment): the core 1.3 features, else their extensions.
+      deviceVersion = std::min(instanceVersion, VK_MAKE_API_VERSION(0, VK_API_VERSION_MAJOR(properties.apiVersion),
+                                                                    VK_API_VERSION_MINOR(properties.apiVersion), 0));
+      VkPhysicalDeviceVulkan13Features core13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
+      VkPhysicalDevicePrivateDataFeatures privateData = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRIVATE_DATA_FEATURES};
+      VkPhysicalDeviceDynamicRenderingFeatures dynamicRendering = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES};
+      VkPhysicalDeviceExtendedDynamicStateFeaturesEXT dynamicState = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT};
+      bool extended = false;
+      if (vkGetPhysicalDeviceFeatures2 && deviceVersion >= VK_API_VERSION_1_3) {
+        VkPhysicalDeviceFeatures2 query = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+        query.pNext = &core13;
+        vkGetPhysicalDeviceFeatures2(physical, &query);
+        const VkBool32 have = core13.privateData && core13.dynamicRendering;
+        core13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
+        if (have) {
+          core13.privateData = core13.dynamicRendering = VK_TRUE;
+          link(core13);
+          extended = true;
+        }
+      } else if (vkGetPhysicalDeviceFeatures2 && deviceVersion >= VK_API_VERSION_1_1) {
+        const bool dynamicRenderingDeps = deviceVersion >= VK_API_VERSION_1_2 ||
+            (HasExtension(physical, VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME) && HasExtension(physical, VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME));
+        if (HasExtension(physical, VK_EXT_PRIVATE_DATA_EXTENSION_NAME) && HasExtension(physical, VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME) &&
+            HasExtension(physical, VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME) && dynamicRenderingDeps) {
+          VkPhysicalDeviceFeatures2 query = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+          query.pNext = &privateData;
+          privateData.pNext = &dynamicRendering;
+          dynamicRendering.pNext = &dynamicState;
+          vkGetPhysicalDeviceFeatures2(physical, &query);
+          if (privateData.privateData && dynamicRendering.dynamicRendering && dynamicState.extendedDynamicState) {
+            privateData = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRIVATE_DATA_FEATURES};
+            dynamicRendering = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES};
+            dynamicState = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT};
+            privateData.privateData = dynamicRendering.dynamicRendering = dynamicState.extendedDynamicState = VK_TRUE;
+            link(privateData);
+            link(dynamicRendering);
+            link(dynamicState);
+            deviceExtensions.push_back(VK_EXT_PRIVATE_DATA_EXTENSION_NAME);
+            deviceExtensions.push_back(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME);
+            deviceExtensions.push_back(VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME);
+            if (deviceVersion < VK_API_VERSION_1_2) {
+              deviceExtensions.push_back(VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME);
+              deviceExtensions.push_back(VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME);
+            }
+            extended = true;
+          }
+        }
       }
+      worldFeatures = extended && HasExtension(physical, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
+      if (worldFeatures) deviceExtensions.push_back(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
+      else
+        g_host->Log("%s: this GPU lacks Vulkan 1.3's private data and dynamic rendering (or their extensions) or push descriptors; "
+                    "no graphics effects", kName);
+
       VkDeviceCreateInfo info = {VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
       info.queueCreateInfoCount = 1;
       info.pQueueCreateInfos = &queueInfo;
-      info.enabledExtensionCount = extensionCount;
-      info.ppEnabledExtensionNames = extensions;
-      if (descriptorIndexing || maintenance7) info.pNext = &enabled2;
+      info.enabledExtensionCount = uint32_t(deviceExtensions.size());
+      info.ppEnabledExtensionNames = deviceExtensions.data();
+      if (enabled2.pNext) info.pNext = &enabled2;
       else info.pEnabledFeatures = &enabled;
       if (!Check(vkCreateDevice(physical, &info, nullptr, &device), "creating the device")) return false;
       bool ok = true;
@@ -790,21 +745,23 @@ namespace {
         device = VK_NULL_HANDLE;
         return false;
       }
-      if (drawIndirectCount) {
-        vkCmdDrawIndirectCountKHR = reinterpret_cast<PFN_vkCmdDrawIndirectCountKHR>(vkGetDeviceProcAddr(device, "vkCmdDrawIndirectCountKHR"));
-        drawIndirectCount = vkCmdDrawIndirectCountKHR != nullptr;
-      }
       vkGetDeviceQueue(device, queueFamily, 0, &queue);
       return true;
     }
 
+    // The first format shaders can also read (world callbacks read the depth), else the first that is only a depth
+    // buffer (no callbacks then).
     bool PickDepthFormat() {
-      for (VkFormat format : {VK_FORMAT_D32_SFLOAT, VK_FORMAT_X8_D24_UNORM_PACK32, VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT}) {
-        VkFormatProperties properties;
-        vkGetPhysicalDeviceFormatProperties(physical, format, &properties);
-        if (properties.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) {
-          depthFormat = format;
-          return true;
+      for (const VkFormatFeatureFlags needed : {VkFormatFeatureFlags(VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT),
+                                                VkFormatFeatureFlags(VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)}) {
+        for (VkFormat format : {VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT, VK_FORMAT_X8_D24_UNORM_PACK32}) {
+          VkFormatProperties properties;
+          vkGetPhysicalDeviceFormatProperties(physical, format, &properties);
+          if ((properties.optimalTilingFeatures & needed) == needed) {
+            depthFormat = format;
+            depthSampled = (needed & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;
+            return true;
+          }
         }
       }
       g_host->Log("%s: no Vulkan depth format", kName);
@@ -830,6 +787,8 @@ namespace {
       attachments[1] = attachments[0];
       attachments[1].format = depthFormat;
       attachments[1].loadOp = clearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+      attachments[1].stencilLoadOp = attachments[1].loadOp;
+      attachments[1].stencilStoreOp = VK_ATTACHMENT_STORE_OP_STORE;
       attachments[1].initialLayout = attachments[1].finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
       const VkAttachmentReference colorReference = {0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
       const VkAttachmentReference depthReference = {1, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL};
@@ -934,7 +893,7 @@ namespace {
       UINT built = 0;
       for (std::uint64_t cacheKey : keys) {
         const Kind kind = Kind(cacheKey >> 56);
-        if ((kind == Kind::World && !worldReady) || (kind == Kind::Sprite && !spritesReady) || kind > Kind::Sprite) continue;
+        if ((kind == Kind::Sprite && !spritesReady) || kind > Kind::Sprite) continue;
         if (Pipeline(std::uint32_t(cacheKey), D3D_PRIMITIVE_TOPOLOGY((cacheKey >> 32) & 0xFF), UINT((cacheKey >> 40) & 0xFFFF), kind)) ++built;
       }
       if (built) g_host->Log("%s: prebuilt %u Vulkan pipelines", kName, built);
@@ -991,11 +950,8 @@ namespace {
         VkCommandBufferAllocateInfo bufferInfo = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
         bufferInfo.commandPool = frame.pool;
         bufferInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        bufferInfo.commandBufferCount = 2;
-        VkCommandBuffer buffers[2];
-        if (!Check(vkAllocateCommandBuffers(device, &bufferInfo, buffers), "allocating a command buffer")) return false;
-        frame.commands = buffers[0];
-        frame.pre = buffers[1];
+        bufferInfo.commandBufferCount = 1;
+        if (!Check(vkAllocateCommandBuffers(device, &bufferInfo, &frame.commands), "allocating a command buffer")) return false;
         VkFenceCreateInfo fenceInfo = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
         fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
         if (!Check(vkCreateFence(device, &fenceInfo, nullptr, &frame.fence), "creating a fence")) return false;
@@ -1009,7 +965,6 @@ namespace {
       window = handle;
       if (g_host->version >= 6) {
         directEnabled = g_host->SettingBool(kName, "DirectPresent");
-        gpuCullEnabled = g_host->SettingBool(kName, "GpuCulling");
         cacheEnabled = g_host->SettingBool(kName, "PipelineCache");
         presentRate = unsigned(g_host->SettingInt(kName, "PresentationRate"));
       }
@@ -1034,15 +989,11 @@ namespace {
       }
       if (!CreateScene(w, h) || !RecreateSwapchain()) return E_FAIL;
       if (lost) return E_FAIL;
+      if (!depthSampled) g_host->Log("%s: no Vulkan depth format shaders can read; no graphics effects", kName);
       if (fastEnabled) {
         CreateFastObjects();
-        if (worldReady && drawIndirectCount) CreateCullObjects();
-        if (worldReady && CreateReusablePools()) reuse = maintenance7 ? Reuse::Mixed : Reuse::Dedicated;
-        g_host->Log("%s: reused world commands %s", kName,
-                    reuse == Reuse::Mixed ? "on (mixed passes)" : reuse == Reuse::Dedicated ? "on (dedicated passes)" : "off");
-        if (worldReady || spritesReady) fast = this;
-        g_host->Log("%s: GPU world %s, indirect %s, GPU culling %s, indexed sprites %s", kName, worldReady ? "on" : "off",
-                    worldReady && multiDrawIndirect ? "on" : "off", cullReady ? "on" : "off", spritesReady ? "on" : "off");
+        if (spritesReady) fast = this;
+        g_host->Log("%s: indexed sprites %s", kName, spritesReady ? "on" : "off");
       }
       Prewarm(warmKeys);
       active = true;
@@ -1050,104 +1001,17 @@ namespace {
       return S_OK;
     }
 
-    // World batches of at least gpuCullMinimum draws are culled by a compute dispatch, recorded before the frame's
-    // draws, that writes each batch's visible draws compactly; vkCmdDrawIndirectCount reads their count.
-    void CreateCullObjects() {
-      VkDescriptorSetLayoutBinding bindings[4] = {};
-      for (uint32_t i = 0; i < 4; ++i) bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
-      VkDescriptorSetLayoutCreateInfo setInfo = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-      setInfo.bindingCount = 4;
-      setInfo.pBindings = bindings;
-      if (!Check(vkCreateDescriptorSetLayout(device, &setInfo, nullptr, &cullLayout), "creating the cull layout")) return;
-      VkPipelineLayoutCreateInfo layoutInfo = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
-      layoutInfo.setLayoutCount = 1;
-      layoutInfo.pSetLayouts = &cullLayout;
-      if (!Check(vkCreatePipelineLayout(device, &layoutInfo, nullptr, &cullPipelineLayout), "creating the cull pipeline layout") ||
-          !CreateModule(FastCullComputeSPIRV, sizeof(FastCullComputeSPIRV), cullModule))
-        return;
-      VkComputePipelineCreateInfo pipelineInfo = {VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
-      pipelineInfo.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-      pipelineInfo.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
-      pipelineInfo.stage.module = cullModule;
-      pipelineInfo.stage.pName = "main";
-      pipelineInfo.layout = cullPipelineLayout;
-      if (!Check(vkCreateComputePipelines(device, pipelineCache, 1, &pipelineInfo, nullptr, &cullPipeline), "creating the cull pipeline")) return;
-      const VkDescriptorPoolSize size = {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4 * FrameCount};
-      VkDescriptorPoolCreateInfo poolInfo = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
-      poolInfo.maxSets = FrameCount;
-      poolInfo.poolSizeCount = 1;
-      poolInfo.pPoolSizes = &size;
-      if (!Check(vkCreateDescriptorPool(device, &poolInfo, nullptr, &cullPool), "creating the cull pool")) return;
-      const VkDeviceSize commandBytes = VkDeviceSize(cullRecordCapacity) * sizeof(VkDrawIndirectCommand);
-      for (Frame& frame : frames) {
-        void* mapped = nullptr;
-        if (!CreateBuffer(VkDeviceSize(cullRecordCapacity) * sizeof(CullRecord), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, frame.cullRecords.buffer,
-                          frame.cullRecords.memory, &mapped))
-          return;
-        frame.cullRecords.cpu = static_cast<std::uint8_t*>(mapped);
-        if (!CreateBuffer(VkDeviceSize(cullBatchCapacity) * 8, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, frame.cullBatches.buffer, frame.cullBatches.memory,
-                          &mapped))
-          return;
-        frame.cullBatches.cpu = static_cast<std::uint8_t*>(mapped);
-        if (!CreateDeviceBuffer(commandBytes + VkDeviceSize(cullBatchCapacity) * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
-                                frame.cullOut, frame.cullOutMemory))
-          return;
-        VkDescriptorSetAllocateInfo allocate = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
-        allocate.descriptorPool = cullPool;
-        allocate.descriptorSetCount = 1;
-        allocate.pSetLayouts = &cullLayout;
-        if (!Check(vkAllocateDescriptorSets(device, &allocate, &frame.cullSet), "allocating a cull set")) return;
-        const VkDescriptorBufferInfo buffers[4] = {{frame.cullRecords.buffer, 0, VK_WHOLE_SIZE},
-                                                   {frame.cullBatches.buffer, 0, VK_WHOLE_SIZE},
-                                                   {frame.cullOut, 0, commandBytes},
-                                                   {frame.cullOut, commandBytes, VK_WHOLE_SIZE}};
-        VkWriteDescriptorSet writes[4] = {};
-        for (uint32_t i = 0; i < 4; ++i) {
-          writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-          writes[i].dstSet = frame.cullSet;
-          writes[i].dstBinding = i;
-          writes[i].descriptorCount = 1;
-          writes[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-          writes[i].pBufferInfo = &buffers[i];
-        }
-        vkUpdateDescriptorSets(device, 4, writes, 0, nullptr);
-      }
-      cullReady = true;
-    }
-
-    // World caching and sprite instancing; each is advertised only once all of its objects exist.
+    // Sprite instancing, advertised only once all of its objects exist.
     void CreateFastObjects() {
+      if (!descriptorIndexing) {
+        g_host->Log("%s: Vulkan sprite instancing needs descriptor indexing; sprites draw one by one", kName);
+        return;
+      }
       const VkDescriptorSetLayoutBinding instanceBinding = {0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr};
       VkDescriptorSetLayoutCreateInfo setInfo = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
       setInfo.bindingCount = 1;
       setInfo.pBindings = &instanceBinding;
       if (!Check(vkCreateDescriptorSetLayout(device, &setInfo, nullptr, &instanceLayout), "creating the instance layout")) return;
-      const VkPushConstantRange range = {VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(DrawConstants)};
-      const VkDescriptorSetLayout worldSets[2] = {setLayout, instanceLayout};
-      VkPipelineLayoutCreateInfo layoutInfo = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
-      layoutInfo.setLayoutCount = 2;
-      layoutInfo.pSetLayouts = worldSets;
-      layoutInfo.pushConstantRangeCount = 1;
-      layoutInfo.pPushConstantRanges = &range;
-      if (!Check(vkCreatePipelineLayout(device, &layoutInfo, nullptr, &worldLayout), "creating the world layout") ||
-          !CreateModule(FastWorldVertexSPIRV, sizeof(FastWorldVertexSPIRV), worldVertexModule))
-        return;
-
-      // Resident vertices: an eighth of the device-local heap at most.
-      VkDeviceSize heap = 0;
-      for (uint32_t i = 0; i < memoryProperties.memoryHeapCount; ++i)
-        if (memoryProperties.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) heap = std::max(heap, memoryProperties.memoryHeaps[i].size);
-      const VkDeviceSize vertices = std::min(worldBudget, heap / 8) / sizeof(WorldVertex);
-      if (vertices < worldMeshLimit ||
-          !CreateDeviceBuffer(vertices * sizeof(WorldVertex), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, worldBuffer, worldMemory))
-        return;
-      worldFree = {{0, vertices}};
-      worldReady = true;
-
-      if (!descriptorIndexing) {
-        g_host->Log("%s: Vulkan sprite instancing needs descriptor indexing; sprites draw one by one", kName);
-        return;
-      }
       VkDescriptorSetLayoutBinding bindings[2] = {
           {0, VK_DESCRIPTOR_TYPE_SAMPLER, 6, VK_SHADER_STAGE_FRAGMENT_BIT, samplers},
           {1, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, SpriteTextureSlots, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
@@ -1164,9 +1028,13 @@ namespace {
       bindlessInfo.bindingCount = 2;
       bindlessInfo.pBindings = bindings;
       if (!Check(vkCreateDescriptorSetLayout(device, &bindlessInfo, nullptr, &bindlessLayout), "creating the sprite texture layout")) return;
+      const VkPushConstantRange range = {VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(DrawConstants)};
       const VkDescriptorSetLayout spriteSets[3] = {setLayout, instanceLayout, bindlessLayout};
+      VkPipelineLayoutCreateInfo layoutInfo = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
       layoutInfo.setLayoutCount = 3;
       layoutInfo.pSetLayouts = spriteSets;
+      layoutInfo.pushConstantRangeCount = 1;
+      layoutInfo.pPushConstantRanges = &range;
       if (!Check(vkCreatePipelineLayout(device, &layoutInfo, nullptr, &spriteLayout), "creating the sprite layout") ||
           !CreateModule(FastSpriteVertexSPIRV, sizeof(FastSpriteVertexSPIRV), spriteVertexModule) ||
           !CreateModule(FastSpriteFragmentSPIRV, sizeof(FastSpriteFragmentSPIRV), spriteFragmentModule))
@@ -1238,30 +1106,6 @@ namespace {
       allocation = {};
     }
 
-    // A device-local buffer with its own memory.
-    bool CreateDeviceBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkBuffer& buffer, VkDeviceMemory& memory) {
-      VkBufferCreateInfo info = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-      info.size = size;
-      info.usage = usage;
-      info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-      if (!Check(vkCreateBuffer(device, &info, nullptr, &buffer), "creating a buffer")) return false;
-      VkMemoryRequirements requirements;
-      vkGetBufferMemoryRequirements(device, buffer, &requirements);
-      const int type = MemoryType(requirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-      VkMemoryAllocateInfo allocateInfo = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-      allocateInfo.allocationSize = requirements.size;
-      allocateInfo.memoryTypeIndex = uint32_t(type);
-      if (type < 0 || !Check(vkAllocateMemory(device, &allocateInfo, nullptr, &memory), "allocating buffer memory") ||
-          !Check(vkBindBufferMemory(device, buffer, memory, 0), "binding buffer memory")) {
-        if (memory) vkFreeMemory(device, memory, nullptr);
-        vkDestroyBuffer(device, buffer, nullptr);
-        buffer = VK_NULL_HANDLE;
-        memory = VK_NULL_HANDLE;
-        return false;
-      }
-      return true;
-    }
-
     // A mapped host-visible buffer: coherent, or for `readback` cached when the GPU has such memory (the caller
     // invalidates it), which the CPU reads several times faster than uncached memory.
     bool CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkBuffer& buffer, VkDeviceMemory& memory, void** mapped, bool readback = false) {
@@ -1316,7 +1160,7 @@ namespace {
       void* mapped = nullptr;
       if (!CreateBuffer(page.size,
                         VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT |
-                            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
+                            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
                         page.buffer, page.memory, &mapped)) {
         return false;
       }
@@ -1382,6 +1226,8 @@ namespace {
     }
 
     void DestroyImage(Image& image) {
+      // A world callback may have been given it (RenderLayer keeps per-handle data): no pending frame uses it.
+      if (image.image || image.view) RendererCore_NativeImageDestroyed(std::uint64_t(image.image), std::uint64_t(image.view));
       if (image.slot >= 0) freeSlots.push_back(image.slot);  // no pending frame samples it: its owner was retired
       if (image.framebuffer) vkDestroyFramebuffer(device, image.framebuffer, nullptr);
       if (image.view) {
@@ -1433,7 +1279,9 @@ namespace {
       if (!CreateImage(scene, w, h, colorFormat,
                        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
                        VK_IMAGE_ASPECT_COLOR_BIT) ||
-          !CreateImage(depth, w, h, depthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, DepthAspect()) || !CreateFramebuffer(scene, &depth)) {
+          !CreateImage(depth, w, h, depthFormat,
+                       VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | (depthSampled ? VK_IMAGE_USAGE_SAMPLED_BIT : 0), DepthAspect()) ||
+          !CreateFramebuffer(scene, &depth)) {
         g_host->Log("%s: cannot allocate the Vulkan scene %ux%u", kName, w, h);
         return false;
       }
@@ -1456,9 +1304,7 @@ namespace {
         const double scale = 1000.0 / (now - windowStart);
         RendererCore_PublishGpuFps(static_cast<float>(completed * scale));
         if (GetEnvironmentVariableA("RENDERERVULKAN_STATS", nullptr, 0))
-          g_host->Log("%s: completed %.1f FPS, presented %.1f FPS, world commands reused %u, recorded %u", kName,
-                      completed * scale, presented * scale, secondaryHits, secondaryBuilds);
-        secondaryHits = secondaryBuilds = 0;
+          g_host->Log("%s: completed %.1f FPS, presented %.1f FPS", kName, completed * scale, presented * scale);
         windowStart = now;
         completed = presented = 0;
       }
@@ -1467,19 +1313,8 @@ namespace {
         delete texture;
       }
       frame.retired.clear();
-      for (const auto& range : frame.retiredVertices) ReturnRange(worldFree, range.first, range.second);
-      frame.retiredVertices.clear();
-      frame.reusable.Recycle();  // its secondaries finished with the slot's last submission
-      secondaryPasses.swap(passPlan);
-      passPlan.clear();
-      passOrdinal = 0;
-      ++frameNumber;
       chunk.cursor = 2 * instanceRange;  // the chunk belonged to the frame that just finished: take a new one
       for (Page& page : frame.pages) page.used = 0;
-      frame.indirectCommands.used = 0;
-      frame.cullRecordsUsed = frame.cullBatchesUsed = 0;
-      frame.preOpen = false;
-      frame.preStages = 0;
       if (!Check(vkResetCommandPool(device, frame.pool, 0), "resetting a command pool")) return false;
       VkCommandBufferBeginInfo info = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
       info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
@@ -1492,22 +1327,14 @@ namespace {
       return true;
     }
 
-    // The command buffer submitted before the frame's own: world uploads and the cull dispatch, outside passes.
-    VkCommandBuffer Pre() {
-      Frame& frame = frames[frameIndex];
-      if (!frame.preOpen) {
-        VkCommandBufferBeginInfo info = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
-        info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-        if (!Check(vkBeginCommandBuffer(frame.pre, &info), "beginning a command buffer")) return VK_NULL_HANDLE;
-        frame.preOpen = true;
-      }
-      return frame.pre;
-    }
-
+    // Only once the GPU is idle (RecreateSwapchain, Resize, teardown): a direct frame may have handed them out.
     void DestroySwapTargets() {
       for (Image& target : swapTargets) {
         if (target.framebuffer) vkDestroyFramebuffer(device, target.framebuffer, nullptr);
-        if (target.view) vkDestroyImageView(device, target.view, nullptr);
+        if (target.view) {
+          RendererCore_NativeImageDestroyed(0, std::uint64_t(target.view));
+          vkDestroyImageView(device, target.view, nullptr);
+        }
         target.framebuffer = VK_NULL_HANDLE;
         target.view = VK_NULL_HANDLE;
       }
@@ -1530,6 +1357,7 @@ namespace {
       for (VkSemaphore semaphore : swapDone) vkDestroySemaphore(device, semaphore, nullptr);
       swapDone.clear();
       DestroySwapTargets();
+      for (const Image& target : swapTargets) RendererCore_NativeImageDestroyed(std::uint64_t(target.image), 0);
       swapTargets.clear();
       if (old) vkDestroySwapchainKHR(device, old, nullptr);
     }
@@ -1709,28 +1537,6 @@ namespace {
       return true;
     }
 
-    // Culls this submission's GPU world batches, then makes uploads and culled commands visible to the draws.
-    void FinishPre(Frame& frame) {
-      if (frame.cullBatchesUsed) {
-        const VkCommandBuffer pre = Pre();
-        if (!pre) return;
-        vkCmdBindPipeline(pre, VK_PIPELINE_BIND_POINT_COMPUTE, cullPipeline);
-        vkCmdBindDescriptorSets(pre, VK_PIPELINE_BIND_POINT_COMPUTE, cullPipelineLayout, 0, 1, &frame.cullSet, 0, nullptr);
-        vkCmdDispatch(pre, frame.cullBatchesUsed, 1, 1);
-        frame.preStages |= VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
-      }
-      if (!frame.preOpen) return;
-      if (frame.preStages) {
-        // One barrier for every upload and the dispatch.
-        VkMemoryBarrier barrier = {VK_STRUCTURE_TYPE_MEMORY_BARRIER};
-        barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT;
-        barrier.dstAccessMask = VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDIRECT_COMMAND_READ_BIT;
-        vkCmdPipelineBarrier(frame.pre, frame.preStages, VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT, 0, 1, &barrier, 0,
-                             nullptr, 0, nullptr);
-      }
-      Check(vkEndCommandBuffer(frame.pre), "closing a command buffer");
-    }
-
     // Submits the frame (presenting it when asked) and starts recording the next one.
     bool Submit(bool present) {
       if (lost || !recording) return false;
@@ -1739,14 +1545,12 @@ namespace {
       const uint32_t imageIndex = heldIndex;
       if (lost) return false;
       Frame& frame = frames[frameIndex];
-      FinishPre(frame);
       recording = false;
       if (!Check(vkEndCommandBuffer(frame.commands), "closing a command buffer")) return false;
       if (!Check(vkResetFences(device, 1, &frame.fence), "resetting a fence")) return false;
-      const VkCommandBuffer buffers[2] = {frame.pre, frame.commands};
       VkSubmitInfo submit = {VK_STRUCTURE_TYPE_SUBMIT_INFO};
-      submit.commandBufferCount = frame.preOpen ? 2 : 1;
-      submit.pCommandBuffers = frame.preOpen ? buffers : &frame.commands;
+      submit.commandBufferCount = 1;
+      submit.pCommandBuffers = &frame.commands;
       if (pendingWait) {
         submit.waitSemaphoreCount = 1;
         submit.pWaitSemaphores = &pendingWait;
@@ -1807,7 +1611,6 @@ namespace {
         LARGE_INTEGER now;
         QueryPerformanceCounter(&now);
         if (now.QuadPart < nextPresent) {
-          FlushWorld();
           if (grouped >= groupLimit && !Submit(false)) return DXGI_ERROR_DEVICE_REMOVED;
           return S_FALSE;
         }
@@ -1950,24 +1753,91 @@ namespace {
       UploadImage(SceneImage(true), pixels, width, 0, 0, width, height);
     }
 
+    // ---- World callbacks (NativeWorld.h) ----
+
+    bool WorldCapable() const { return worldFeatures && depthSampled; }
+
+    bool BeginWorldCallback(NativeWorldContext& context) override {
+      if (lost || !recording || !WorldCapable()) return false;
+      EndPass();
+      Image& target = SceneImage();
+      if (!target.view) return false;
+      Transition(target, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+      context.api = NativeWorldApi_Vulkan;
+      context.frameIndex = frameIndex;
+      context.frameCount = FrameCount;
+      context.instance = std::uint64_t(instance);
+      context.physical = std::uint64_t(physical);
+      context.device = std::uint64_t(device);
+      context.queue = std::uint64_t(queue);
+      context.queueFamily = queueFamily;
+      context.getInstanceProcAddr = reinterpret_cast<void*>(vkGetInstanceProcAddr);
+      context.list = std::uint64_t(Commands());
+      context.scene = std::uint64_t(target.image);
+      context.sceneView = std::uint64_t(target.view);
+      context.sceneFormat = unsigned(colorFormat);
+      context.depth = std::uint64_t(depth.image);
+      context.depthView = std::uint64_t(depth.view);
+      context.depthFormat = unsigned(depthFormat);
+      // Image::layout stays the record: a callback that moves the depth writes its new layout here.
+      context.depthLayout = reinterpret_cast<unsigned*>(&depth.layout);
+      context.apiVersion = deviceVersion;
+      context.extensions = deviceExtensions.data();
+      context.extensionCount = unsigned(deviceExtensions.size());
+      ForgetBindings();
+      FullBarrier();
+      return true;
+    }
+
+    // The callback recorded outside any pass of ours, with its own pipelines, sets and constants; the scene is back in
+    // COLOR_ATTACHMENT_OPTIMAL and depth.layout holds the depth's layout. BeginPass sets the viewport and scissor.
+    void EndWorldCallback() override {
+      passOpen = false;
+      ForgetBindings();
+      FullBarrier();
+    }
+
+    // Orders the callback's attachment writes after the game's draws and the game's next draws after the callback's
+    // (render pass instances do not order attachment accesses between each other).
+    void FullBarrier() {
+      VkMemoryBarrier barrier = {VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+      barrier.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
+      barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+      vkCmdPipelineBarrier(Commands(), VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &barrier, 0, nullptr, 0,
+                           nullptr);
+    }
+
+    bool CallbackTexture(GpuResource* texture, std::uint64_t& image, std::uint64_t& view) override {
+      if (lost || !recording) return false;
+      Image* source = Texture(texture);
+      if (!source) source = &white;
+      if (!source->view) return false;
+      Transition(*source, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+      image = std::uint64_t(source->image);
+      view = std::uint64_t(source->view);
+      return true;
+    }
+
+    // None (0) when effects cannot draw here: RenderLayer_Active stays false.
+    NativeWorldApi WorldApi() const override { return WorldCapable() ? NativeWorldApi_Vulkan : NativeWorldApi(0); }
+
+    void ForgetBindings() {
+      boundPipeline = VK_NULL_HANDLE;
+      boundSet = VK_NULL_HANDLE;
+      constantsPushed = false;
+    }
+
     // ---- Drawing ----
 
     void EndPass() {
       if (!passOpen) return;
-      FlushWorld();
       vkCmdEndRenderPass(Commands());
       passOpen = false;
-      if (reuse == Reuse::Dedicated) {
-        if (passPlan.size() <= passIndex) passPlan.resize(passIndex + 1);
-        passPlan[passIndex] = passWorldOnly && passHadWorld;
-      }
     }
 
     // Opens the pass drawing into `target` (null: the scene with depth); false for a texture that cannot be one.
-    // `clears` (color | depth << 1) opens a pass clearing those attachments at load to `values`. Without
-    // maintenance7 a scene pass that held only world batches in the last submission opens for secondaries alone,
-    // unless `inlineOnly`.
-    bool BeginPass(Image* target, unsigned clears = 0, const VkClearValue* values = nullptr, bool inlineOnly = false) {
+    // `clears` (color | depth << 1) opens a pass clearing those attachments at load to `values`.
+    bool BeginPass(Image* target, unsigned clears = 0, const VkClearValue* values = nullptr) {
       if (passOpen && passTarget == target && !clears) return true;
       Image& color = target ? *target : SceneImage((clears & 1) != 0);
       if (!color.framebuffer) return false;
@@ -1980,51 +1850,17 @@ namespace {
       info.renderArea.extent = {color.width, color.height};
       info.clearValueCount = clears ? 2 : 0;
       info.pClearValues = values;
-      // Set before the pass: a pass of secondaries alone records nothing else.
       const VkViewport viewport = {0.0f, 0.0f, float(color.width), float(color.height), 0.0f, 1.0f};
       vkCmdSetViewport(Commands(), 0, 1, &viewport);
       vkCmdSetScissor(Commands(), 0, 1, &info.renderArea);
-      passContents = VK_SUBPASS_CONTENTS_INLINE;
-      if (!target && reuse == Reuse::Mixed) passContents = VK_SUBPASS_CONTENTS_INLINE_AND_SECONDARY_COMMAND_BUFFERS_KHR;
-      else if (!target && reuse == Reuse::Dedicated && !inlineOnly && passOrdinal < secondaryPasses.size() && secondaryPasses[passOrdinal])
-        passContents = VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS;
-      vkCmdBeginRenderPass(Commands(), &info, passContents);
-      passIndex = passOrdinal++;
-      passWorldOnly = !target;
-      passHadWorld = false;
-      passExtent = info.renderArea.extent;
-      viewportValid = true;
+      vkCmdBeginRenderPass(Commands(), &info, VK_SUBPASS_CONTENTS_INLINE);
       passOpen = true;
       passTarget = target;
       return true;
     }
 
-    // Opens or keeps the pass drawing into `target` for inline commands: a pass of secondaries alone is reopened
-    // (the prediction failed; the next submission opens it inline), and state a secondary left undefined is reset.
-    bool InlineReady(Image* target) {
-      if (passOpen && passTarget == target && passContents == VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS) {
-        passWorldOnly = false;
-        EndPass();
-        passOrdinal = passIndex;  // the reopened pass keeps its place: later passes still match the last submission's
-      }
-      if (!BeginPass(target, 0, nullptr, true)) return false;
-      passWorldOnly = false;
-      RestoreViewport();
-      return true;
-    }
-
-    void RestoreViewport() {
-      if (viewportValid) return;
-      const VkViewport viewport = {0.0f, 0.0f, float(passExtent.width), float(passExtent.height), 0.0f, 1.0f};
-      const VkRect2D scissor = {{0, 0}, passExtent};
-      vkCmdSetViewport(Commands(), 0, 1, &viewport);
-      vkCmdSetScissor(Commands(), 0, 1, &scissor);
-      viewportValid = true;
-    }
-
     void Clear(GpuResource* targetResource, bool color, bool clearDepth, DWORD argb) override {
       if (lost || !recording) return;
-      FlushWorld();
       Image* target = Texture(targetResource);
       if (targetResource && !target) return;
       VkClearAttachment attachments[2] = {};
@@ -2042,10 +1878,7 @@ namespace {
       if (!count) return;
       // Inside the open pass: an attachment clear. Otherwise the next pass clears at load, which costs no extra
       // pass over the image and lets a frame starting with a scene clear draw straight into the swapchain.
-      // A pass of secondaries alone reopens inline, keeping the attachment clear rather than a clearing pass.
-      if (passOpen && passTarget == target && passContents == VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS && !InlineReady(target)) return;
       if (passOpen && passTarget == target) {
-        passWorldOnly = false;
         Image& image = target ? *target : *sceneTarget;
         const VkClearRect rect = {{{0, 0}, {image.width, image.height}}, 0, 1};
         vkCmdClearAttachments(Commands(), count, attachments, 1, &rect);
@@ -2065,14 +1898,14 @@ namespace {
       VkPipelineShaderStageCreateInfo stages[2] = {};
       stages[0].sType = stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
       stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
-      stages[0].module = kind == Kind::World ? worldVertexModule : kind == Kind::Sprite ? spriteVertexModule : vertexModule;
+      stages[0].module = kind == Kind::Sprite ? spriteVertexModule : vertexModule;
       stages[0].pName = "main";
       stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
       stages[1].module = kind == Kind::Sprite ? spriteFragmentModule : fragmentModule;
       stages[1].pName = "main";
 
       const VkVertexInputBindingDescription binding = {0, stride, VK_VERTEX_INPUT_RATE_VERTEX};
-      // Without a lightmap the second coordinate set reads the first again.
+      // Without a lightmap the second coordinate set reads the first again. Sprites read their storage buffer.
       const VkVertexInputAttributeDescription attributes[5] = {
           {0, 0, VK_FORMAT_R32G32B32A32_SFLOAT, 0},
           {1, 0, VK_FORMAT_R8G8B8A8_UNORM, 16},
@@ -2080,20 +1913,12 @@ namespace {
           {3, 0, VK_FORMAT_R32G32_SFLOAT, 24},
           {4, 0, VK_FORMAT_R32G32_SFLOAT, (key & keyLightmapped) ? 32u : 24u},
       };
-      // WorldVertex: object position, colors and both coordinate sets. Sprites read their storage buffer.
-      const VkVertexInputAttributeDescription worldAttributes[5] = {
-          {0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0},
-          {1, 0, VK_FORMAT_R8G8B8A8_UNORM, 12},
-          {2, 0, VK_FORMAT_R8G8B8A8_UNORM, 16},
-          {3, 0, VK_FORMAT_R32G32_SFLOAT, 20},
-          {4, 0, VK_FORMAT_R32G32_SFLOAT, (key & keyLightmapped) ? 28u : 20u},
-      };
       VkPipelineVertexInputStateCreateInfo vertexInput = {VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
       if (kind != Kind::Sprite) {
         vertexInput.vertexBindingDescriptionCount = 1;
         vertexInput.pVertexBindingDescriptions = &binding;
         vertexInput.vertexAttributeDescriptionCount = 5;
-        vertexInput.pVertexAttributeDescriptions = kind == Kind::World ? worldAttributes : attributes;
+        vertexInput.pVertexAttributeDescriptions = attributes;
       }
 
       VkPipelineInputAssemblyStateCreateInfo assembly = {VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
@@ -2163,7 +1988,7 @@ namespace {
       info.pDepthStencilState = &depthState;
       info.pColorBlendState = &blendState;
       info.pDynamicState = &dynamic;
-      info.layout = kind == Kind::World ? worldLayout : kind == Kind::Sprite ? spriteLayout : pipelineLayout;
+      info.layout = kind == Kind::Sprite ? spriteLayout : pipelineLayout;
       info.renderPass = textureTarget ? texturePass : scenePass;
       VkPipeline pipeline = VK_NULL_HANDLE;
       const VkResult result = vkCreateGraphicsPipelines(device, pipelineCache, 1, &info, nullptr, &pipeline);
@@ -2238,7 +2063,6 @@ namespace {
         auto set = sets.find(key);
         if (set == sets.end()) continue;  // listed under both of its views, freed through the other
         if (boundSet == set->second.set) boundSet = VK_NULL_HANDLE;
-        ++freedSets[set->second.set];  // secondaries binding it are recorded again: the handle may come back
         vkFreeDescriptorSets(device, set->second.pool, 1, &set->second.set);
         sets.erase(set);
         const VkImageView other = key.view0 == view ? key.view1 : key.view0;
@@ -2254,7 +2078,6 @@ namespace {
               const std::uint16_t* indices, std::uint32_t key, const DrawConstants& constants, GpuResource* texture0,
               GpuResource* texture1) override {
       if (lost || !recording || !count || !vertexCount || !stride) return;
-      FlushWorld();
       Image* target = Texture(targetResource);
       if (targetResource && !target) return;
       // No texture samples white; so does the target itself (a texture cannot be read while drawn into).
@@ -2275,7 +2098,7 @@ namespace {
       std::memcpy(vertexData.cpu, vertices, SIZE_T(vertexBytes));
       if (indices) std::memcpy(indexData.cpu, indices, SIZE_T(count) * 2);
 
-      if (!InlineReady(target)) return;
+      if (!BeginPass(target)) return;
       const VkCommandBuffer commands = Commands();
       if (boundPipeline != pipeline) {
         vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
@@ -2371,340 +2194,6 @@ namespace {
       return true;
     }
 
-    // Repeated static batches use the previous command bytes in this frame slot. Compare against
-    // regular CPU memory, not write-combined mapped memory. Larger workloads spill to the stream.
-    bool IndirectCommands(Stream& out) {
-      Frame& frame = frames[frameIndex];
-      Page& page = frame.indirectCommands;
-      const std::vector<VkDrawIndirectCommand>& commands = visibleCommands;
-      const auto bytes = commands.size() * sizeof(VkDrawIndirectCommand);
-      if (!page.buffer) {
-        void* mapped = nullptr;
-        page.size = 256u << 10;
-        if (!CreateBuffer(page.size, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT, page.buffer, page.memory, &mapped)) return false;
-        page.cpu = static_cast<std::uint8_t*>(mapped);
-      }
-      if (page.used + bytes > page.size) {
-        if (!AllocateStream(bytes, out, 4)) return false;
-        std::memcpy(out.cpu, commands.data(), bytes);
-        return true;
-      }
-      out = {page.buffer, page.used, page.cpu + page.used};
-      const auto first = SIZE_T(page.used / sizeof(VkDrawIndirectCommand));
-      auto& records = frame.previousCommands;
-      const auto end = first + commands.size();
-      if (end > records.size() || std::memcmp(records.data() + first, commands.data(), bytes)) {
-        if (end > records.size()) records.resize(end);
-        std::memcpy(records.data() + first, commands.data(), bytes);
-        std::memcpy(out.cpu, commands.data(), bytes);
-      }
-      page.used += bytes;
-      return true;
-    }
-
-    // Queues the pending batch for the frame's cull dispatch; false when this frame's cull buffers are full.
-    bool QueueGpuCull(uint32_t& batchIndex, uint32_t& firstRecord) {
-      Frame& frame = frames[frameIndex];
-      const uint32_t count = uint32_t(batch.records.size());
-      if (frame.cullBatchesUsed == cullBatchCapacity || frame.cullRecordsUsed + count > cullRecordCapacity) return false;
-      firstRecord = frame.cullRecordsUsed;
-      batchIndex = frame.cullBatchesUsed++;
-      frame.cullRecordsUsed += count;
-      std::memcpy(frame.cullRecords.cpu + SIZE_T(firstRecord) * sizeof(CullRecord), batch.records.data(), SIZE_T(count) * sizeof(CullRecord));
-      const std::uint32_t entry[2] = {firstRecord, count};
-      std::memcpy(frame.cullBatches.cpu + SIZE_T(batchIndex) * sizeof(entry), entry, sizeof(entry));
-      return true;
-    }
-
-    // Records the pending world batch. Large batches when GPU culling is on: one count-indirect draw over the
-    // commands the frame's cull dispatch writes. Otherwise culled here: one indirect call (per
-    // maxDrawIndirectCount) or direct draws.
-    void FlushWorld() {
-      if (batch.records.empty()) return;
-      const VkCommandBuffer commands = Commands();
-      const uint32_t total = uint32_t(batch.records.size());
-      uint32_t batchIndex = 0, firstRecord = 0;
-      const bool gpu = cullReady && total >= gpuCullMinimum && total <= maxDrawIndirectCount && QueueGpuCull(batchIndex, firstRecord);
-      visibleCommands.clear();
-      if (!gpu) {
-        // Without GPU culling, World culled each draw already.
-        for (const CullRecord& record : batch.records)
-          if (!cullReady || Visible(record)) visibleCommands.push_back({record.vertexCount, 1, record.firstVertex, uint32_t(&record - batch.records.data())});
-        if (visibleCommands.empty()) {
-          batch.records.clear();
-          return;
-        }
-      }
-      const uint32_t count = uint32_t(visibleCommands.size());
-      Stream indirect = {};
-      const bool useIndirect = !gpu && multiDrawIndirect && count > 1 && IndirectCommands(indirect);
-      passHadWorld = true;
-      if (passContents != VK_SUBPASS_CONTENTS_INLINE) {
-        const bool executed = ExecuteWorld(gpu, useIndirect, indirect, batchIndex, firstRecord, total, count);
-        // Clear first so ending a secondary-only pass cannot recursively flush this batch.
-        batch.records.clear();
-        if (executed || lost) return;
-        if (!InlineReady(nullptr)) return;
-      }
-      RestoreViewport();
-      BindCommon(batch.pipeline, worldLayout, batch.set, batch.constants);
-      const uint32_t offset = uint32_t(batch.base);
-      vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, worldLayout, 1, 1, &batch.instances, 1, &offset);
-      const VkDeviceSize zero = 0;
-      vkCmdBindVertexBuffers(commands, 0, 1, &batch.vertices, &zero);
-      if (gpu) {
-        const Frame& frame = frames[frameIndex];
-        const VkDeviceSize countOffset = VkDeviceSize(cullRecordCapacity) * sizeof(VkDrawIndirectCommand) + VkDeviceSize(batchIndex) * 4;
-        vkCmdDrawIndirectCountKHR(commands, frame.cullOut, VkDeviceSize(firstRecord) * sizeof(VkDrawIndirectCommand), frame.cullOut, countOffset, total,
-                                  sizeof(VkDrawIndirectCommand));
-      } else if (useIndirect) {
-        for (uint32_t first = 0; first < count; first += maxDrawIndirectCount)
-          vkCmdDrawIndirect(commands, indirect.buffer, indirect.offset + VkDeviceSize(first) * sizeof(VkDrawIndirectCommand),
-                            std::min(maxDrawIndirectCount, count - first), sizeof(VkDrawIndirectCommand));
-      } else {
-        for (const VkDrawIndirectCommand& draw : visibleCommands)
-          vkCmdDraw(commands, draw.vertexCount, 1, draw.firstVertex, draw.firstInstance);
-      }
-      batch.records.clear();
-    }
-
-    // Executes the pending batch as a secondary: the slot's previous one when its inputs match and nothing it
-    // binds was freed since, else recorded again (into a fresh secondary when the slot keeps no more).
-    bool ExecuteWorld(bool gpu, bool useIndirect, const Stream& indirect, uint32_t batchIndex, uint32_t firstRecord, uint32_t total,
-                      uint32_t count) {
-      Frame& frame = frames[frameIndex];
-      ReusableKey key;
-      key.pipeline = batch.pipeline;
-      key.set = batch.set;
-      key.instances = batch.instances;
-      key.vertices = batch.vertices;
-      key.constants = batch.constants;
-      key.extent = passExtent;
-      key.dynamicOffset = uint32_t(batch.base);
-      if (gpu) {
-        key.mode = ReusableKey::GpuCulled;
-        key.indirect = frame.cullOut;
-        key.indirectOffset = VkDeviceSize(firstRecord) * sizeof(VkDrawIndirectCommand);
-        key.countOffset = VkDeviceSize(cullRecordCapacity) * sizeof(VkDrawIndirectCommand) + VkDeviceSize(batchIndex) * 4;
-        key.count = total;
-      } else if (useIndirect) {
-        key.mode = ReusableKey::Indirect;
-        key.indirect = indirect.buffer;
-        key.indirectOffset = indirect.offset;
-        key.count = count;
-      } else {
-        key.mode = ReusableKey::Direct;
-        key.count = count;
-      }
-      const auto freed = freedSets.find(key.set);
-      // Generation 0 marks a failed recording: it never matches.
-      const std::uint64_t generation = 1 + (freed != freedSets.end() ? freed->second : 0);
-      bool reused = false;
-      ReusableSlot::Entry* entry = frame.reusable.Take(device, vkAllocateCommandBuffers, key, visibleCommands.data(), generation, reused);
-      VkCommandBuffer secondary = entry ? entry->commands : VK_NULL_HANDLE;
-      if (!secondary) {
-        // Every kept secondary is needed by this submission: one from the frame's transient pool.
-        VkCommandBufferAllocateInfo info = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
-        info.commandPool = frame.pool;
-        info.level = VK_COMMAND_BUFFER_LEVEL_SECONDARY;
-        info.commandBufferCount = 1;
-        if (!Check(vkAllocateCommandBuffers(device, &info, &secondary), "allocating a secondary command buffer")) return false;
-      }
-      if (!reused && !RecordWorld(secondary, key)) {
-        if (entry) entry->epoch = 0;
-        return false;
-      }
-      if (reused) ++secondaryHits;
-      else ++secondaryBuilds;
-      vkCmdExecuteCommands(Commands(), 1, &secondary);
-      // Executed secondaries leave the primary's bindings and dynamic state undefined.
-      boundPipeline = VK_NULL_HANDLE;
-      boundSet = VK_NULL_HANDLE;
-      constantsPushed = false;
-      viewportValid = false;
-      return true;
-    }
-
-    // Records the batch `key` describes into a secondary continuing any scene pass.
-    bool RecordWorld(VkCommandBuffer secondary, const ReusableKey& key) {
-      VkCommandBufferInheritanceInfo inheritance = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_INFO};
-      inheritance.renderPass = scenePass;  // compatible with every scene pass variant
-      VkCommandBufferBeginInfo info = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
-      info.flags = VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT;
-      info.pInheritanceInfo = &inheritance;
-      if (!Check(vkBeginCommandBuffer(secondary, &info), "beginning a secondary command buffer")) return false;
-      vkCmdBindPipeline(secondary, VK_PIPELINE_BIND_POINT_GRAPHICS, key.pipeline);
-      vkCmdBindDescriptorSets(secondary, VK_PIPELINE_BIND_POINT_GRAPHICS, worldLayout, 0, 1, &key.set, 0, nullptr);
-      vkCmdPushConstants(secondary, worldLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(key.constants), &key.constants);
-      vkCmdBindDescriptorSets(secondary, VK_PIPELINE_BIND_POINT_GRAPHICS, worldLayout, 1, 1, &key.instances, 1, &key.dynamicOffset);
-      const VkDeviceSize zero = 0;
-      vkCmdBindVertexBuffers(secondary, 0, 1, &key.vertices, &zero);
-      const VkViewport viewport = {0.0f, 0.0f, float(key.extent.width), float(key.extent.height), 0.0f, 1.0f};
-      const VkRect2D scissor = {{0, 0}, key.extent};
-      vkCmdSetViewport(secondary, 0, 1, &viewport);
-      vkCmdSetScissor(secondary, 0, 1, &scissor);
-      if (key.mode == ReusableKey::GpuCulled) {
-        vkCmdDrawIndirectCountKHR(secondary, key.indirect, key.indirectOffset, key.indirect, key.countOffset, key.count, sizeof(VkDrawIndirectCommand));
-      } else if (key.mode == ReusableKey::Indirect) {
-        for (uint32_t first = 0; first < key.count; first += maxDrawIndirectCount)
-          vkCmdDrawIndirect(secondary, key.indirect, key.indirectOffset + VkDeviceSize(first) * sizeof(VkDrawIndirectCommand),
-                            std::min(maxDrawIndirectCount, key.count - first), sizeof(VkDrawIndirectCommand));
-      } else {
-        for (const VkDrawIndirectCommand& draw : visibleCommands)
-          vkCmdDraw(secondary, draw.vertexCount, 1, draw.firstVertex, draw.firstInstance);
-      }
-      return Check(vkEndCommandBuffer(secondary), "closing a secondary command buffer");
-    }
-
-    // Per frame slot: a pool of resettable secondaries for reused world batches.
-    bool CreateReusablePools() {
-      for (Frame& frame : frames) {
-        VkCommandPoolCreateInfo info = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
-        info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-        info.queueFamilyIndex = queueFamily;
-        if (!Check(vkCreateCommandPool(device, &info, nullptr, &frame.reusable.pool), "creating a secondary command pool")) return false;
-      }
-      return true;
-    }
-
-    // False when the box lies wholly outside one clip plane.
-    static bool Visible(const float (&clip)[4][4], const float (&minimum)[3], const float (&maximum)[3]) {
-      bool inside[6] = {};
-      for (int corner = 0; corner < 8; ++corner) {
-        const float p[3] = {(corner & 1) ? maximum[0] : minimum[0], (corner & 2) ? maximum[1] : minimum[1], (corner & 4) ? maximum[2] : minimum[2]};
-        float c[4];
-        for (int r = 0; r < 4; ++r) c[r] = clip[r][0] * p[0] + clip[r][1] * p[1] + clip[r][2] * p[2] + clip[r][3];
-        inside[0] |= c[0] >= -c[3];
-        inside[1] |= c[0] <= c[3];
-        inside[2] |= c[1] >= -c[3];
-        inside[3] |= c[1] <= c[3];
-        inside[4] |= c[2] >= 0.0f;
-        inside[5] |= c[2] <= c[3];
-      }
-      return std::all_of(std::begin(inside), std::end(inside), [](bool b) { return b; });
-    }
-    static bool Visible(const WorldDraw& draw) { return Visible(draw.clip, draw.mesh.minimum, draw.mesh.maximum); }
-    static bool Visible(const CullRecord& record) { return Visible(record.clip, record.minimum, record.maximum); }
-
-    // The resident first vertex of `mesh`, uploading it (evicting meshes no recorded frame still needs); false to stream.
-    bool MakeResident(const WorldMesh& mesh, VkDeviceSize& first) {
-      auto found = residents.find(mesh.id);
-      if (found != residents.end()) {
-        found->second.lastUse = frameNumber;
-        first = found->second.first;
-        return true;
-      }
-      if (mesh.count > worldMeshLimit || evictionBlocked == frameNumber) return false;
-      if (!TakeRange(worldFree, mesh.count, 1, first)) {
-        // Evict the least recently used meshes not drawn this frame, at least this mesh's size. Their ranges
-        // return once this frame's fence passes (every earlier frame drawing them has finished by then);
-        // until then this mesh streams.
-        std::vector<std::pair<std::uint64_t, std::uint64_t>> candidates;  // (lastUse, id)
-        for (const auto& resident : residents)
-          if (resident.second.lastUse < frameNumber) candidates.push_back({resident.second.lastUse, resident.first});
-        std::sort(candidates.begin(), candidates.end());
-        VkDeviceSize evicted = 0;
-        for (const auto& candidate : candidates) {
-          if (evicted >= VkDeviceSize(mesh.count) * 2) break;
-          const Resident& resident = residents.at(candidate.second);
-          frames[frameIndex].retiredVertices.push_back({resident.first, resident.count});
-          evicted += resident.count;
-          residents.erase(candidate.second);
-        }
-        if (evicted < mesh.count) evictionBlocked = frameNumber;  // only this frame's meshes remain: stream the rest of it
-        return false;
-      }
-      const VkDeviceSize bytes = VkDeviceSize(mesh.count) * sizeof(WorldVertex);
-      Stream staging;
-      if (!AllocateStream(bytes, staging)) {
-        ReturnRange(worldFree, first, mesh.count);
-        return false;
-      }
-      std::memcpy(staging.cpu, mesh.vertices, SIZE_T(bytes));
-      // Recorded into the command buffer submitted before this one: the render pass stays open, and one barrier
-      // at its end covers every upload of the submission. The range was free, so no earlier draw reads it.
-      const VkCommandBuffer pre = Pre();
-      if (!pre) {
-        ReturnRange(worldFree, first, mesh.count);
-        return false;
-      }
-      const VkBufferCopy region = {staging.offset, first * sizeof(WorldVertex), bytes};
-      vkCmdCopyBuffer(pre, staging.buffer, worldBuffer, 1, &region);
-      frames[frameIndex].preStages |= VK_PIPELINE_STAGE_TRANSFER_BIT;
-      residents.emplace(mesh.id, Resident{first, mesh.count, frameNumber});
-      return true;
-    }
-
-    bool WorldReady() const override { return worldReady && !lost; }
-
-    void World(const WorldDraw& draw, std::uint32_t key, const DrawConstants& constants, GpuResource* first, GpuResource* second) override {
-      // With GPU culling each batch is culled when flushed (on the GPU when large); otherwise here.
-      if (!worldReady || lost || !recording || !draw.mesh.count || (!cullReady && !Visible(draw))) return;
-      key = draw.lightmapped ? key | keyLightmapped : key & ~keyLightmapped;
-      const VkPipeline pipeline = Pipeline(key & ~keyTextureTarget, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, sizeof(WorldVertex), Kind::World);
-      if (!pipeline) return;
-      Image* source0 = Texture(first);
-      Image* source1 = Texture(second);
-      if (!source0) source0 = &white;
-      if (!source1) source1 = &white;
-      Transition(*source0, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-      Transition(*source1, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-      const VkDescriptorSet set = DescriptorSet({source0->view, Sampler(constants.address[0]), source1->view, Sampler(constants.address[1])});
-      if (!set) return;
-
-      VkDeviceSize firstVertex = 0;
-      VkBuffer vertices = worldBuffer;
-      if (!MakeResident(draw.mesh, firstVertex)) {
-        // Cache pressure or an oversized mesh: this frame's stream memory, aligned to whole vertices.
-        Stream stream;
-        const VkDeviceSize bytes = VkDeviceSize(draw.mesh.count) * sizeof(WorldVertex);
-        if (!AllocateStream(bytes, stream, sizeof(WorldVertex))) return;
-        std::memcpy(stream.cpu, draw.mesh.vertices, SIZE_T(bytes));
-        vertices = stream.buffer;
-        firstVertex = stream.offset / sizeof(WorldVertex);
-      }
-      if (!BeginPass(nullptr)) return;
-
-      // Joins while its instances stay in the batch's descriptor window: same chunk, within instanceRange of its base.
-      const VkDeviceSize at = chunk.offset + chunk.cursor;
-      const bool joins = !batch.records.empty() && batch.pipeline == pipeline && batch.set == set && batch.vertices == vertices &&
-                         batch.instances == chunk.set && at >= batch.base && at + sizeof(GpuWorld) <= batch.base + instanceRange &&
-                         chunk.cursor + sizeof(GpuWorld) <= 2 * instanceRange && std::memcmp(&batch.constants, &constants, sizeof(constants)) == 0;
-      if (!joins) {
-        FlushWorld();
-        VkDeviceSize start;
-        if (!BeginRun(start)) return;
-        batch.pipeline = pipeline;
-        batch.set = set;
-        batch.vertices = vertices;
-        batch.instances = chunk.set;
-        batch.constants = constants;
-        batch.base = chunk.offset + start;
-      }
-      GpuWorld instance;
-      std::memcpy(instance.clip, draw.clip, sizeof(instance.clip));
-      instance.fog[0] = draw.fogStart;
-      instance.fog[1] = draw.fogEnd;
-      instance.fog[2] = instance.fog[3] = 0.0f;
-      std::memcpy(chunk.cpu + chunk.cursor, &instance, sizeof(instance));
-      chunk.cursor += sizeof(GpuWorld);
-      // Record i draws instance i: the batch's instances are consecutive from its base.
-      CullRecord& record = batch.records.emplace_back();
-      std::memcpy(record.clip, draw.clip, sizeof(record.clip));
-      std::memcpy(record.minimum, draw.mesh.minimum, sizeof(record.minimum));
-      std::memcpy(record.maximum, draw.mesh.maximum, sizeof(record.maximum));
-      record.vertexCount = draw.mesh.count;
-      record.firstVertex = uint32_t(firstVertex);
-    }
-
-    void ReleaseWorld(std::uint64_t id) override {
-      auto found = residents.find(id);
-      if (found == residents.end()) return;
-      // Recorded or pending frames may still read it: the range returns once this frame's fence passes.
-      frames[frameIndex].retiredVertices.push_back({found->second.first, found->second.count});
-      residents.erase(found);
-    }
-
     // The image's slot in the sprite texture array, written on first use; -1 when the array is full.
     int Slot(Image& image) {
       if (image.slot >= 0) return image.slot;
@@ -2743,11 +2232,10 @@ namespace {
       }
       const VkDescriptorSet set = DescriptorSet({white.view, Sampler(constants.address[0]), white.view, Sampler(constants.address[1])});
       if (!set) return false;
-      FlushWorld();
       Transition(white, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
       for (UINT i = 0; i < count; ++i)
         if (Image* image = Texture(quads[i].texture)) Transition(*image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-      if (!InlineReady(nullptr)) return false;
+      if (!BeginPass(nullptr)) return false;
       const VkCommandBuffer commands = Commands();
       BindCommon(pipeline, spriteLayout, set, constants);
       vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, spriteLayout, 2, 1, &bindlessSet, 0, nullptr);

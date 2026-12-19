@@ -1,6 +1,6 @@
 name = "WeatherEffects"
 category = "Graphics"
-version = "1.0.0"
+version = "1.0.1"
 description = "Choose a weather preset, including rain and snow that stop at roofs, trees and water. Off by default."
 
 [dependencies]

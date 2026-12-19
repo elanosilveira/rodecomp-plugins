@@ -18,7 +18,8 @@
 // Only Close writes the file; the draw path only looks up memory. RENDERERDX12_PSOCACHE=0 turns it off.
 class PsoCacheDX12 {
 public:
-  enum class Kind : std::uint8_t { Classic, World, Sprite, Billboard };
+  // Saved in the cache file (Id): the values stay fixed.
+  enum class Kind : std::uint8_t { Classic = 0, Sprite = 2, Billboard = 3 };
 
   // Reads the file when its identity matches the device, driver and shaders.
   void Open(ID3D12Device* device, IDXGIFactory4* factory, std::uint64_t shaderHash);

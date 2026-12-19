@@ -146,7 +146,15 @@ void Element::Update(float dp_ratio, Vector2f vp_dimensions)
 	meta->effects.InstanceEffects();
 
 	for (size_t i = 0; i < children.size(); i++)
-		children[i]->Update(dp_ratio, vp_dimensions);
+	{
+		// CustomUI: a hidden document is skipped. ElementDocument::Show updates the document itself before it is drawn,
+		// and Hide updates it once more, so its state is current whenever it becomes visible again. CustomUI keeps
+		// a few hundred replacement windows loaded and hidden; updating all of them every frame was most of the UI's cost.
+		Element* child = children[i].get();
+		if (!child->IsVisible() && child->GetOwnerDocument() == child)
+			continue;
+		child->Update(dp_ratio, vp_dimensions);
+	}
 
 	if (!animations.empty() && IsVisible(true))
 	{

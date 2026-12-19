@@ -9,6 +9,7 @@
 // - PacketErrors: PacketLengths::Lookup answers {-1, 4} for an id it does not know; the first time each such id
 //   arrives a chat line names it (the game then reads its first 4 bytes as a variable-length header, as before).
 // - Fps: after CMode::DrawFadeIn, queue the GPU fence rate above the HUD, even when windows are hidden.
+//   DebugTools_HideFps (exported, for GameControl's screenshots) leaves it out of the next few frames.
 // NEMO SkipEncryptedFiles targets the old encrypted-GRF check; this client decrypts those archives itself.
 #include "RoPlugin.h"
 
@@ -26,6 +27,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -101,6 +103,8 @@ namespace {
   } counter;
 
   void (CMode::*g_fade)();
+  // Frames GameControl asked to draw without the counter (DebugTools_HideFps): a screenshot hashes the world only.
+  std::atomic<unsigned> g_hiddenFrames{0};
   struct ModeHook : CMode {
     void FadeDetour() {
       (this->*g_fade)();
@@ -113,6 +117,10 @@ namespace {
         return fn;
       }();
       if (!readFps) return;
+      if (g_hiddenFrames.load(std::memory_order_relaxed)) {
+        g_hiddenFrames.fetch_sub(1, std::memory_order_relaxed);
+        return;
+      }
       const int fps = readFps();
       if (fps < 0) return;
       const auto& viewport = g_renderer->viewport;
@@ -212,6 +220,11 @@ namespace {
       return result;
     }
   };
+}
+
+// Leave the FPS counter out of the next `frames` drawn frames (0 shows it again at once).
+RO_PLUGIN_EXPORT void DebugTools_HideFps(unsigned frames) {
+  g_hiddenFrames.store(frames, std::memory_order_relaxed);
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {

@@ -1,6 +1,6 @@
 name = "Zoom"
 category = "Camera"
-version = "3.1.0"
+version = "3.1.1"
 description = "Sets how far the outdoor camera can zoom out while the game's /zoom option is on, at map start and for wheel / Ctrl+right-drag zoom."
 
 [settings.Distance]

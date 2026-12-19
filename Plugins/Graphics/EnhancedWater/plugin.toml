@@ -1,11 +1,11 @@
 name = "EnhancedWater"
 category = "Graphics"
-version = "1.11.0"
+version = "1.11.4"
 description = "Adds waves, reflections, depth, shore foam, wakes, floating boats and swaying sea plants to water. On by default."
 
 [dependencies]
 GraphicsCore = "^1.0.0"
-RenderLayer = "^0.7.1"
+RenderLayer = "^0.8.1"
 
 [vendor]
 includes = ["ThirdParty/reshade/include"]

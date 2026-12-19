@@ -319,6 +319,17 @@ namespace daynight {
   }
 }
 
+// (2.3.0) The hour the sky shows, in minutes after midnight (0-1439), or -1 when no time of day is set. Other plugins
+// look it up with GetProcAddress so that their own time-of-day effects follow the sky rather than the computer's clock.
+RO_PLUGIN_EXPORT int DayNightCycle_Minute() {
+  using namespace daynight;
+  if (preview.preset) return preview.minutes;
+  if (!configured) return -1;
+  return static_cast<int>(visualHour * 60.0f) % 1440;
+}
+
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Sky & Weather"; }
+
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return &daynight::panel; }
 
 // A preset or a moved time becomes the Fixed time of day; Configured keeps the mode. The light direction is kept

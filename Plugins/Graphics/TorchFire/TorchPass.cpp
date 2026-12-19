@@ -3,12 +3,17 @@
 #include "RoPlugin.h"
 
 #include "GraphicsCoreApi.h"
+#include "Lightmap.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
 #include <string>
+
+#include <windows.h>
+
+extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 namespace torchfire {
   namespace {
@@ -30,16 +35,22 @@ texture LightTexture { Format = RGBA16F; };
 sampler Depth { Texture = DepthTexture; AddressU = CLAMP; AddressV = CLAMP; MinFilter = POINT; MagFilter = POINT; MipFilter = POINT; };
 sampler Scene { Texture = SceneTexture; AddressU = CLAMP; AddressV = CLAMP; MinFilter = POINT; MagFilter = POINT; MipFilter = POINT; };
 sampler Lights { Texture = LightTexture; AddressU = CLAMP; AddressV = CLAMP; MinFilter = POINT; MagFilter = POINT; MipFilter = POINT; };
+// The flame's flipbook (flame/: a simulated fire, 8x8 frames of 128x256) and each frame's motion to the next.
+texture FlameTexture { Width = 1024; Height = 2048; Format = RGBA8; };
+texture MotionTexture { Width = 512; Height = 1024; Format = RG8; };
+sampler FlameBook { Texture = FlameTexture; AddressU = CLAMP; AddressV = CLAMP; MinFilter = LINEAR; MagFilter = LINEAR; MipFilter = POINT; };
+sampler MotionBook { Texture = MotionTexture; AddressU = CLAMP; AddressV = CLAMP; MinFilter = LINEAR; MagFilter = LINEAR; MipFilter = POINT; };
 
 static const float3 kLuma = float3(0.2126, 0.7152, 0.0722);
 float DepthAt(float2 px) { return tex2Dlod(Depth, float4(px * k[1].xy, 0.0, 0.0)).r; }
 float ViewZ(float d) { return k[1].z / max(1.0 - d / k[1].w, 0.000001); }
-// The point of the view a target pixel (its centre) shows.
-float3 ViewAt(float2 px) {
-  float z = ViewZ(DepthAt(px));
+// The point of the view a target pixel (its centre) shows, its depth `d` already read.
+float3 ViewAtDepth(float2 px, float d) {
+  float z = ViewZ(d);
   float2 g = px / k[2].x - 0.5;
   return float3((g - k[0].zw) / k[0].xy * z, z);
 }
+float3 ViewAt(float2 px) { return ViewAtDepth(px, DepthAt(px)); }
 float4 Clip(float2 px) { return float4(px.x * k[1].x * 2.0 - 1.0, 1.0 - px.y * k[1].y * 2.0, 0.0, 1.0); }
 
 float hash12(float2 p) {
@@ -78,8 +89,9 @@ LightOut VSLight(float2 px : TEXCOORD0, float4 light : TEXCOORD1, float4 colour 
 // the outlines that face it.
 float LightAmount(LightOut i, float2 px, out float3 p) {
   p = float3(0.0, 0.0, 0.0);
-  if (DepthAt(px) >= 0.99999) return 0.0;
-  p = ViewAt(px);
+  float depth = DepthAt(px);
+  if (depth >= 0.99999) return 0.0;
+  p = ViewAtDepth(px, depth);
   float3 v = i.light.xyz - p;
   float d2 = dot(v, v), reach2 = i.light.w * i.light.w;
   if (d2 >= reach2) return 0.0;
@@ -146,25 +158,41 @@ technique Light {
   pass { VertexShader = VSLight; PixelShader = PSPool; BlendEnable = true; SrcBlend = ONE; DestBlend = ONE; SrcBlendAlpha = ONE; DestBlendAlpha = ONE; }
 }
 
-// A flame at q (x across, its half width 1; y up from its base 0 to its tip 1), premultiplied, and a few sparks rising
-// from it: a wide drop that keeps its width far up, its top torn by noise rising through it into licking tongues,
-// coloured as heat glows. Each torch its own: its seed sets its pace, height, lean and moment.
-float3 torchFlame(float2 q, float t, float seed, float flick, float hw, float h) {
-  float pace = 0.85 + 0.3 * frac(seed * 7.13);
-  float tall = 0.92 + 0.16 * frac(seed * 3.71);
-  float lean = (frac(seed * 5.37) - 0.5) * 0.12;
-  float tt = t * pace + seed * 37.0;
-  float y = q.y / ((0.95 + 0.45 * (flick - 1.0)) * tall);
-  float sway = sin(tt * 2.1 + seed * 4.0) * 0.05 + sin(tt * 4.7 + seed * 1.3) * 0.025;
-  float bend = (fbm4(float2(q.x * 0.8 + seed * 3.1, y * 1.1 - tt * 1.3)) - 0.47) * 0.6 * y;
-  float x = q.x + (sway + lean) * y + bend;
-  float wid = pow(saturate(1.0 - y * 0.72), 0.42) * smoothstep(-0.12, 0.2, y);
-  float env = saturate(1.0 - abs(x) / max(wid, 0.001));
-  float n = fbm4(float2(x * 3.4 + seed * 5.0, y * 2.1 - tt * 3.1)) * 0.65 +
-            fbm4(float2(x * 7.14 - seed, y * 4.4 - tt * 4.8)) * 0.35;
-  float fire = env * 1.75 - n * (0.45 + 2.0 * y) + 0.1;
-  float c1 = saturate(fire) * (1.0 - 0.32 * saturate(y)) * smoothstep(-0.06, 0.05, q.y);
-  float3 o = float3(1.5 * c1, 1.5 * c1 * c1 * c1, pow(c1, 6.0)) * (1.0 + 0.5 * (flick - 1.0));
+// A flame at q (x across, its half width 1; y up from its base 0 to its tip 1): premultiplied colour and coverage
+// from the flipbook of a simulated fire (flame/), its frames blended along their motion (frame blending with motion
+// vectors) so it moves smoothly at any pace. Each torch its own: its seed sets its moment in the book, its pace, a
+// mirror, a lean and a little height; its flicker makes it burn taller and brighter.
+static const float kBookGrid = 8.0, kBookFrames = 64.0, kBookFps = 15.0;  // the sim ran at 30: played at half its pace
+// The flame in a book frame: its base at 0.97 of the frame's height, the frame as wide as 2.4 half widths and as tall
+// as 1.35 flame heights.
+static const float kBookBase = 0.97, kBookWidth = 2.4, kBookHeight = 1.35;
+float2 BookCell(float frame, float2 uv) {
+  float f = frame - floor(frame / kBookFrames) * kBookFrames;
+  float row = floor(f / kBookGrid);
+  return (float2(f - row * kBookGrid, row) + uv) / kBookGrid;
+}
+float4 BookAt(float frame, float2 uv, float shift) {
+  float2 m = (tex2Dlod(MotionBook, float4(BookCell(frame, uv), 0.0, 0.0)).rg * 255.0 - 128.0) / 8.0;  // frame texels
+  float2 moved = saturate(uv - m * shift / float2(128.0, 256.0));
+  return tex2Dlod(FlameBook, float4(BookCell(frame, moved), 0.0, 0.0));
+}
+float4 torchFlame(float2 q, float t, float seed, float flick) {
+  float pace = 0.9 + 0.2 * frac(seed * 7.13);
+  float tall = (0.92 + 0.16 * frac(seed * 3.71)) * (0.95 + 0.45 * (flick - 1.0));
+  float mirror = frac(seed * 5.37) < 0.5 ? -1.0 : 1.0;
+  float lean = (frac(seed * 2.91) - 0.5) * 0.12;
+  float2 uv = float2(0.5 + mirror * (q.x - lean * q.y) / kBookWidth, kBookBase - q.y / (kBookHeight * tall));
+  if (any(uv < 0.0) || any(uv > 1.0)) return float4(0.0, 0.0, 0.0, 0.0);
+  float f = t * kBookFps * pace + seed * kBookFrames;
+  float f0 = floor(f), w = f - f0;
+  // Frame f0 carried forward along its motion by w, frame f0 + 1 carried back by 1 - w.
+  float4 c = lerp(BookAt(f0, uv, w), BookAt(f0 + 1.0, uv, w - 1.0), w);
+  return float4(c.rgb * (1.0 + 0.5 * (flick - 1.0)), c.a);
+}
+// A few sparks rising from the flame at q, premultiplied (light only): each torch's own, hw and h its half width and
+// height on screen.
+float3 torchSparks(float2 q, float t, float seed, float hw, float h) {
+  float3 o = float3(0.0, 0.0, 0.0);
   t *= 0.75;
   float size = max(h / 160.0, 0.35);
   [unroll] for (int j = 0; j < 4; ++j) {
@@ -201,10 +229,12 @@ float4 PSFire(FireOut i) : SV_Target {
   float2 rel = pos - i.flame.xy;
   float2 q = float2(dot(rel, float2(-up.y, up.x)) / max(i.shape.x, 1.0), dot(rel, up) / h);
   float flick = i.look.y;
-  float flameZ = lerp(i.shape.y, i.shape.z, saturate(q.y));
+  // One depth for the whole flame (its nearest point): a depth that ran from base to tip cut the flame where its
+  // line passed behind the wall it burns against, leaving a hard seam halfway up.
+  float flameZ = min(i.shape.y, i.shape.z);
   float midZ = lerp(i.shape.y, i.shape.z, 0.38);
   float z = ViewZ(DepthAt(pos));
-  float seen = saturate((z - flameZ + 2.0) / 2.0);
+  float seen = saturate((z - flameZ + 4.0) / 4.0);
   float2 mid = i.flame.xy + i.flame.zw * 0.38;
   float midSeen = saturate((ViewZ(DepthAt(mid)) - midZ + 3.0) / 3.0);
   float r2 = dot(pos - mid, pos - mid) / (h * h);
@@ -213,8 +243,11 @@ float4 PSFire(FireOut i) : SV_Target {
   glow *= (1.0 + (flick - 1.0) * 0.5) * k[2].z * i.look.z * midSeen * saturate((z - midZ + 6.0) / 6.0);
   float under = dot(tex2Dlod(Scene, float4(pos * k[1].xy, 0.0, 0.0)).rgb, kLuma);
   glow *= 1.0 - 0.6 * smoothstep(0.3, 0.9, under);  // on bright ground the glow only washes it out
-  float3 f = i.look.w > 0.0 ? torchFlame(q, k[2].y, i.look.x, flick, i.shape.x, h) * (seen * i.look.z * i.look.w) : float3(0.0, 0.0, 0.0);
-  float a = saturate(max(f.r, max(f.g, f.b)) * 0.45);
+  float4 fl = i.look.w > 0.0 ? torchFlame(q, k[2].y, i.look.x, flick) : float4(0.0, 0.0, 0.0, 0.0);
+  float b = seen * i.look.z;
+  float3 sparks = i.look.w > 0.0 ? torchSparks(q, k[2].y, i.look.x, i.shape.x, h) : float3(0.0, 0.0, 0.0);
+  float3 f = (fl.rgb + sparks) * (b * i.look.w / 0.65);  // look.w: 0.65 at brightness 100 %
+  float a = fl.a * b * saturate(i.look.w / 0.65);
   float3 c = float3(1.0, 0.5, 0.18) * glow * (1.0 - a) + f;
   // As the game's two effects of a torch over each other (premultiplied: c + (1 - a) c, 1 - (1 - a)^2).
   return i.shape.w > 1.5 ? float4(c * (2.0 - a), a * (2.0 - a)) : float4(c, a);
@@ -248,14 +281,16 @@ technique Fire {
 
     struct Program {
       RenderLayerProgram* program = nullptr;
-      int k = -1, depth = -1, scene = -1, light = -1;
+      int k = -1, depth = -1, scene = -1, light = -1, flame = -1, motion = -1;
       std::vector<unsigned char> uniforms;
-      resource_view views[3] = {};
+      resource_view views[5] = {};
     };
     struct State {
       device* owner = nullptr;
       Program light, fire;
       resource copy = {};
+      resource books[2] = {};
+      resource_view bookViews[2] = {};
       resource_view copyView = {};
       format copyFormat = format::unknown;
       RenderLayerTarget* buffer = nullptr;
@@ -278,6 +313,8 @@ technique Fire {
       p.depth = RenderLayer_Texture(p.program, "DepthTexture");
       p.scene = RenderLayer_Texture(p.program, "SceneTexture");
       p.light = RenderLayer_Texture(p.program, "LightTexture");
+      p.flame = RenderLayer_Texture(p.program, "FlameTexture");
+      p.motion = RenderLayer_Texture(p.program, "MotionTexture");
       p.uniforms.assign(RenderLayer_UniformSize(p.program), 0);
       if (p.k >= 0 && p.depth >= 0 && p.scene >= 0) return true;
       g_host->Log("%s: torch shader %s has missing bindings", kName, technique);
@@ -301,6 +338,21 @@ technique Fire {
       return false;
     }
 
+    // The flipbook (BC3, 1024x2048) and its motion (RG8, 512x1024), embedded (TorchFire.rc, resources 101 and 102).
+    // pitch: bytes per row of texels, or of 4x4 blocks; rows: of either.
+    bool UploadBook(const RenderLayerFrame& frame, int index, format fmt, unsigned width, unsigned height, unsigned pitch, unsigned rows) {
+      const auto module = reinterpret_cast<HMODULE>(&__ImageBase);
+      const auto data = FindResourceW(module, MAKEINTRESOURCEW(101 + index), MAKEINTRESOURCEW(10));
+      if (!data || SizeofResource(module, data) != pitch * rows) return false;
+      const void* pixels = LockResource(LoadResource(module, data));
+      if (!pixels) return false;
+      const resource_desc desc(width, height, 1, 1, fmt, 1, memory_heap::default_, resource_usage::copy_dest | resource_usage::shader_resource);
+      auto& s = g_state;
+      return frame.device->create_resource(desc, nullptr, resource_usage::shader_resource, &s.books[index]) &&
+             frame.device->create_resource_view(s.books[index], resource_usage::shader_resource, resource_view_desc(fmt), &s.bookViews[index]) &&
+             RenderLayer_UpdateTexture(frame, s.books[index], pixels, pitch, pitch * rows);
+    }
+
     bool Prepare(const RenderLayerFrame& frame) {
       auto& s = g_state;
       if (s.owner != frame.device) {
@@ -308,10 +360,12 @@ technique Fire {
         s.owner = frame.device;
       }
       if (!s.light.program) {
-        if (!Compile(frame, s.light, "Light", kLightInputs, 3) || !Compile(frame, s.fire, "Fire", kFireInputs, 4) || s.light.light < 0)
+        if (!Compile(frame, s.light, "Light", kLightInputs, 3) || !Compile(frame, s.fire, "Fire", kFireInputs, 4) || s.light.light < 0 || s.fire.flame < 0 || s.fire.motion < 0)
           return Fail(frame, "its shaders could not be built");
         g_host->Log("%s: torch light, flame and glow ready", kName);
       }
+      if (s.books[0] == 0 && (!UploadBook(frame, 0, format::bc3_unorm, 1024, 2048, 1024 * 4, 2048 / 4) || !UploadBook(frame, 1, format::r8g8_unorm, 512, 1024, 512 * 2, 1024)))
+        return Fail(frame, "its flame pictures could not be loaded");
       if (s.width != frame.width || s.height != frame.height || s.copyFormat != frame.format) {
         ReleaseSized(frame.device);
         const resource_desc desc(frame.width, frame.height, 1, 1, frame.format, 1, memory_heap::default_,
@@ -342,6 +396,8 @@ technique Fire {
       Program& p = s.fire;
       p.views[p.depth] = depth;
       p.views[p.scene] = s.copyView;
+      p.views[p.flame] = s.bookViews[0];
+      p.views[p.motion] = s.bookViews[1];
       RenderLayer_BindPass(p.program, frame, 0, p.uniforms.data(), p.views);
       RenderLayer_Draw(frame, s.flames.data(), static_cast<unsigned>(s.flames.size()), sizeof(FireVertex));
     }
@@ -356,10 +412,15 @@ technique Fire {
     const Projection& proj = t.projection;
     const float w = float(frame.width), h = float(frame.height);
     const float k = t.viewportWidth > 0.0f ? w / t.viewportWidth : 1.0f;  // target pixels per vertex pixel
-    const float time = static_cast<float>(std::fmod(t.time, 3600.0));
+    // The flame's clock, kept small: at an hour the noise's coordinates along the rise reach some 10^5, where a float
+    // keeps too few fraction bits and the noise turns into horizontal bands. A turbulent flame hides the jump.
+    const float time = static_cast<float>(std::fmod(t.time, 64.0));
     const float amount = FlickerAmount(t.settings.flicker);
-    const float strength = 0.4f * std::clamp(t.settings.light, 0, 200) / 100.0f;
-    const float brightness = t.settings.flame ? 0.65f * std::clamp(t.settings.brightness, 0, 200) / 100.0f : 0.0f;
+    // With the map's lightmap carrying part of the light (Lightmap.cpp), the pass adds only the rest, its flicker
+    // swinging as wide as the whole light's did.
+    const float share = TorchesBaked() ? kPoolShare : 1.0f;
+    const float strength = 0.4f * share * t.settings.light / 100.0f;
+    const float brightness = t.settings.flame ? 0.65f * t.settings.brightness / 100.0f : 0.0f;
     const auto toTarget = [&](float vx, float vy, float& tx, float& ty) {
       tx = (vx + 0.5f) * k;
       ty = (vy + 0.5f) * k;
@@ -384,7 +445,7 @@ technique Fire {
         view[2] = vz;
       }
       if (strength > 0.0f && lit < kMaxLights) {
-        const float calm = Flicker(t.time * 0.5, seed ^ 0x5BD1E995u, amount * 0.35f);
+        const float calm = Flicker(t.time * 0.5, seed ^ 0x5BD1E995u, amount * 0.35f / share);
         LightVertex v{0, 0, {view[0], view[1], view[2]}, kReach, {kLightColor[0], kLightColor[1], kLightColor[2]},
                       strength * calm * f.alpha * kGameEffects};
         float x0 = w, y0 = h, x1 = 0.0f, y1 = 0.0f;
@@ -424,18 +485,19 @@ technique Fire {
     }
     if (s.lights.empty() && s.flames.empty()) return;
 
+    // At night (GraphicsCore's pool): the light shines out of the night grade as the windows' does, and the flames are
+    // drawn after the grade (DrawLateFlames), as a fire looks in the dark. The pool's pass reads no picture and the
+    // late flames copy their own, so the picture is copied only without the pool.
+    RenderLayerTarget* const pool = enhanced::GraphicsCore_TorchPool(frame);
     const resource_view depth = RenderLayer_ReadDepth(frame);
-    if (depth == 0 || !RenderLayer_CopyTarget(frame, s.copy)) return;
+    if (depth == 0 || (!pool && !RenderLayer_CopyTarget(frame, s.copy))) return;
     const float constants[12] = {proj.f0, proj.f1, proj.cx, proj.cy, 1.0f / w, 1.0f / h, t.depthOffset, t.depthScale,
-                                 k, time, std::clamp(t.settings.glow, 0, 200) / 100.0f, kRim};
+                                 k, time, t.settings.glow / 100.0f, kRim};
     for (Program* p : {&s.light, &s.fire}) {
       std::memcpy(p->uniforms.data() + p->k, constants, sizeof(constants));
       p->views[p->depth] = depth;
       p->views[p->scene] = s.copyView;
     }
-    // At night (GraphicsCore's pool): the light shines out of the night grade as the windows' does, and the flames are
-    // drawn after the grade (DrawLateFlames), as a fire looks in the dark.
-    RenderLayerTarget* const pool = enhanced::GraphicsCore_TorchPool(frame);
     s.lateIndex = pool && !s.flames.empty() ? frame.publishedIndex : ~0u;
     if (s.pooled != (pool != nullptr)) {
       s.pooled = pool != nullptr;
@@ -480,6 +542,10 @@ technique Fire {
   void ReleaseTorches(device* d) {
     if (!d || d != g_state.owner) return;
     ReleaseSized(d);
+    for (int i = 0; i < 2; ++i) {
+      if (g_state.bookViews[i] != 0) d->destroy_resource_view(g_state.bookViews[i]);
+      if (g_state.books[i] != 0) d->destroy_resource(g_state.books[i]);
+    }
     RenderLayer_DestroyProgram(g_state.light.program);
     RenderLayer_DestroyProgram(g_state.fire.program);
     const bool logged = g_state.logged;

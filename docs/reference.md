@@ -61,7 +61,7 @@ to the corresponding plugin's settings file.
 
 - `PostProcessing`: sharpening, bloom, vignette, tilt-shift and colour grading.
 - `WeatherEffects`: weather presets, rain and snow. `EnhancedWater` reflects the active weather and sky.
-- `SmoothMapAnimations` and `SmoothSprites`: separate controls for moving objects and characters.
+- `SmoothMapAnimations` and `SmoothSprites`: GameControl groups both switches under **Graphics** (`GraphicsCore` in MCP), one for moving map objects and one for characters and monsters.
 - `DeathGrayscale`: fade to grey on death, stay in colour, or always use grey.
 - `RealTimeShadows`: use the map's own light or follow `DayNightCycle` when active.
 - `DayNightCycle`: choose Real time or Fast cycle in the manager. `LitWindows` needs this cycle to light buildings at dusk.
@@ -172,7 +172,10 @@ max = 1.0
   Paths are relative to the repository root: `sources` (compiled with the plugin's flags), `includes` (`/I` for the
   plugin's own sources and the vendored ones, in this order, before the toolchain's headers), `defines` (`/D` for
   both) and `std` (`"c++17"` when the vendored sources do not build as the exe's C++20). Vendored code is pinned by
-  its submodule commit, so it is left out of `relsig.lock`; it cannot use exe functions or globals.
+  its submodule commit, so it is left out of `relsig.lock`; it cannot use exe functions or globals. The sources
+  compile in parallel into one static library, linked whole, and cached in `%LOCALAPPDATA%\rodecomp-plugins\vendor`
+  (or `RO_VENDOR_CACHE`): any later build, in another `--out` directory or checkout, reuses it while the toolchain,
+  flags, sources and the headers they include are unchanged. Delete that folder to force a rebuild.
 - `rust = "<dir>"` (optional) links a Rust static library into the DLL: the build runs `cargo build --release
   --locked --target i686-pc-windows-msvc` on the plugin's `<dir>/Cargo.toml` (target directory `build/cargo`) and
   links the crate's `.lib`. The crate commits its `Cargo.lock`, uses `panic = "abort"` and exports `extern "C"`
@@ -310,6 +313,59 @@ the CLI stays in English (scripts read its output).
   operating system's error text, TOML parser messages and plugin.toml declaration errors stay as given.
 - **A new language:** a `lang/<code>.lang` with every key of `en.lang` and a `lang/plugins/<code>.lang`, then a
   `Lang` variant in `i18n.rs` (its code, its own name, its files and the locales that map to it).
+
+## GameControl extensions
+
+Enable GameControl only on a test client. Enter a map, press Pause/Break, and select a page. Click a section
+heading to fold it. **Save settings** and **Restore** apply only to their section. Use `/graphics` to save
+Graphics previews, including weather and overall water strength. MCP still uses the original extension IDs.
+A separate plugin window is never required to read data through MCP.
+
+Plugins can export `RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1()` returning a shared page title
+(e.g. `L"Vegetation"`) or `L"Interface/Chat"` to group across categories. Otherwise the manifest category
+and panel title are used. Registry panels may export `GameControl_ControlOwnerV1(unsigned index)` returning
+the contributing plugin name, paired with `GameControl_RestoreControlV1(unsigned index)` for scoped resets.
+Each control appears once. Page names do not affect MCP property paths.
+`game_describe` includes the player-facing `page` for each property. Colour grade and weather choices
+blend from the current picture, including when a second preset is selected during a transition.
+
+In Video recorder, select the area by dragging its corners, then choose **Apply** or **Cancel**. The X on
+the dotted outline returns to full screen. In Scene Inspector drag the hierarchy scrollbar to browse models,
+click a texture for a preview, or toggle vertices and triangle edges independently on the selected model.
+
+GameControl 2 replaces `game_panels`, `game_panel_set` and plugin-specific tool registrations. Reconnect MCP
+after upgrading. Upgrade MapDebug to 3 and VideoRecorder to 2 with it. Core gameplay tools are unchanged.
+Use `game_extensions {}` to find loaded plugin IDs and `game_describe {"extension":"MapDebug"}` to discover
+property names, actions, datasets, fields and parameter types. Use the returned IDs, not translated labels.
+
+```text
+game_invoke {"extension":"MapDebug","action":"open_explorer","arguments":{"page":"models"}}
+game_get    {"extension":"MapDebug","path":"explorer"}
+game_get    {"extension":"CustomUI"}
+game_set    {"extension":"CustomUI","values":{"size":110,"opacity":90},"save":false}
+game_query  {"extension":"MapDebug","dataset":"models","filter":{"file":{"contains":"palm"}},"fields":["index","name","file"],"sort":"index","offset":0,"limit":25}
+game_get    {"extension":"MapDebug","path":"models/142"}
+game_invoke {"extension":"MapDebug","action":"select_model","arguments":{"index":142}}
+game_invoke {"extension":"VideoRecorder","action":"start","arguments":{"x":320,"y":180,"width":1280,"height":720}}
+game_wait   {"until":"property","extension":"VideoRecorder","path":"status.frames","operator":">=","value":60}
+game_invoke {"extension":"VideoRecorder","action":"stop"}
+game_wait   {"until":"property","extension":"VideoRecorder","path":"status.state","equals":"idle"}
+game_query  {"extension":"PerfMonitor","dataset":"flamegraph","arguments":{"seconds":10},"sort":"samples","descending":true}
+```
+
+Queries return `items`, `offset` and the filtered `total`. Pages default to 50 rows (maximum 256). Use `search`
+for free text or combine field comparisons in `filter`. Live datasets can change between calls. Use `game_set`
+with `values:{}` and `save:true` to persist current settings without editing them. Batch inputs are validated
+before applying controls; plugin side effects are not transactions. Wait on a scalar property or status path,
+not a dataset, to avoid rebuilding a table each frame.
+
+For plugin authors: the V1 panel getter remains the single declaration for generated property editors and
+simple actions. Existing panels are exposed automatically. For structured status, actions with arguments or
+datasets, export `GameControl_GetExtensionV2` from the plugin (see `Plugins/System/GameControl/ExtensionApi.h`).
+Use stable local IDs, not MCP tool names. Descriptors must live for the process lifetime. Callbacks run on the
+game thread; return UTF-8 JSON, never pointers to game objects or C++ containers. Dataset callbacks return an
+array of named records; GameControl handles filtering, ordering, projection and paging. An optional `index`
+parameter can return one detailed record for `game_get`. Avoid blocking calls, especially in status callbacks.
 
 ## Writing a plugin
 

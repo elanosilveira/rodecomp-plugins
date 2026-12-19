@@ -1,11 +1,11 @@
 name = "RendererVulkan"
 category = "Graphics"
-version = "3.0.0"
+version = "4.1.0"
 description = "Adds Vulkan to Settings > Graphics > Graphics API. If Vulkan cannot start, the game uses DirectX 9."
 libs = ["dxgi.lib", "user32.lib"]
 
 [dependencies]
-RendererCore = "^3.0.0"
+RendererCore = "^4.1.0"
 
 [settings.PresentationRate]
 type = "int"
@@ -19,12 +19,6 @@ max = 5000
 type = "bool"
 label = "Draw straight to the window"
 description = "Frames that start by clearing the screen are drawn into the window's image without an extra copy. Turn this off if the screen flickers or shows old frames."
-default = true
-
-[settings.GpuCulling]
-type = "bool"
-label = "Cull world objects on the graphics card"
-description = "Large groups of world objects are tested against the view on the graphics card. Needs Accelerate world and sprite rendering. Turn this off if objects disappear."
 default = true
 
 [settings.PipelineCache]

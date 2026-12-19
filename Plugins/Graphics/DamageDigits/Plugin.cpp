@@ -1,4 +1,5 @@
 // CMsgEffect::Render preserves native movement. SP uses a separate row above the HP trajectory.
+// Recovery depth follows the actor's spawn order so overlapping heals never sort by command address.
 // Prism uses native indexed sprites. The impact skins bake the font, gradient, bevel and extrusion once;
 // size, spacing and the optional impact pulse affect only the submitted quad. TextureCache::Clear releases
 // our unnamed RGBA atlases before the renderer is destroyed.
@@ -8,6 +9,7 @@
 #include "Client/Mode/GameModeEnums.h"
 #include "Client/Session/Session.h"
 #include "Contents/Actors/ActorEnums.h"
+#include "Contents/Actors/GameActor.h"
 #include "Contents/Effects/Core/MsgEffect.h"
 #include "Render/Primitives/RenderPrimitive.h"
 #include "Render/Primitives/SpriteQuad.h"
@@ -154,11 +156,29 @@ namespace {
     return std::abs(travel) + restHeight*peakScale + 4.f;
   }
 
+  // The follow camera interpolates its target, so even the player's gauge can wobble.
+  // Use the viewport axis for self, but keep other actors' numbers over their own gauges.
+  constexpr float RecoveryAnchor(bool self, int centre, int actorX) {
+    return static_cast<float>(self ? centre : actorX);
+  }
+
   constexpr unsigned RecoveryAlpha(unsigned alpha) {
     return alpha <= 10 ? 0 : alpha >= 90 ? 255 : (alpha-10)*255/80;
   }
 
   struct EffectHook : CMsgEffect {
+    // SpawnDamageDigits appends every digit in order. Count from the newest end so the newest
+    // number stays in front even when two casts share a timestamp. At rhw ~0.1 one float step
+    // is 2^-27; reserve the intervening step for the digit's glint.
+    float RecoveryDepth() const {
+      unsigned newer = 0;
+      if (m_owner) {
+        const auto& effects = m_owner->msgEffectList;
+        for (auto it = effects.rbegin(); it != effects.rend() && *it != this; ++it) ++newer;
+      }
+      return .1f - 22.f*g_cameraScaleY - newer*0x1p-26f;
+    }
+
     Kind Category() const {
       if (m_type == MET_NUMBER_HEAL) return Recovery(render.color);
       if (m_type != MET_NUMBER && m_type != MET_NUMBER_HALF && m_type != MET_NUMBER_CRITICAL && m_type != MET_NUMBER_TOTAL) return Count;
@@ -182,6 +202,10 @@ namespace {
       const bool recovery = kind == Heal || kind == Sp;
       const auto* matrix = reinterpret_cast<const float*>(argument);
       g_renderer->ProjectViewport(&placement.position.x,matrix,&x,&y,&depth);
+      if (recovery && m_owner) {
+        x = RecoveryAnchor(static_cast<unsigned>(m_value) == g_session.m_aid,
+                           g_renderer->viewport.clipCenterX,m_owner->render.screenX);
+      }
       const float distance = g_renderer->ScaleDistance(depth);
       if (kind == Sp) {
         // CMsgEffect::OnProcess moves recovery by 0.18 world units per frame for 120 frames.
@@ -203,7 +227,7 @@ namespace {
         const float scale = distance*g_scale;
         if (recovery) {
           y = std::round(y);
-          x = std::round(x + offset*scale*render.scale);
+          x += offset*scale*render.scale;
         }
         DrawPrism(skin,x,y,scale,recovery ? 0.f : offset,index,recovery);
       } else {
@@ -222,15 +246,15 @@ namespace {
         const float pulse = age < 12.f ? std::cos(age*.53f)*std::exp(-age*.32f) : 0.f;
         const float size = scale * rest * (1.f + g_pop*pulse);
         const bool flip = g_session.IsScreenShakeActive();
-        x += (flip ? -offset : offset)*size;
+        const float shift = (flip ? -offset : offset)*size;
         const float unit = size * .078125f;
-        if (recovery) {
-          x = std::round(x);
-          y = std::round(y);
-        }
+        // Keep fractional spacing: rounding each digit separately makes the outer
+        // digits jump a pixel as the projected scale changes during the rise.
+        x += shift;
+        if (recovery) y = std::round(y);
         if (x + Width/2*unit < 0 || x - Width/2*unit > g_renderer->viewport.width ||
             y + Height/2*unit < 0 || y - Height/2*unit > g_renderer->viewport.height) return;
-        const float rhw = .1f - 20*g_cameraScaleY + static_cast<int>(render.depthLayer)*g_cameraScaleY;
+        const float rhw = recovery ? RecoveryDepth() : .1f - 20*g_cameraScaleY + static_cast<int>(render.depthLayer)*g_cameraScaleY;
         const unsigned color = ((recovery ? RecoveryAlpha(alpha) : alpha) << 24) | 0xFFFFFF;
         // The middle digit (right of centre for even lengths) owns the burst, not every digit.
         if (g_burst && kind == Critical && age < 8 && (m_digit == 0 || m_digit == 4)) {
@@ -241,7 +265,7 @@ namespace {
         Submit(skin.texture,index,x,y,unit,rhw,color,flip,blendFlags);
         if (g_gleam && age < 12.f) {
           const float line = .05f + age*.073f;
-          Submit(skin.texture,index,x,y,unit,rhw,0x55FFFFFF,flip,blendFlags,line,line+.07f);
+          Submit(skin.texture,index,x,y,unit,recovery ? rhw + 0x1p-27f : rhw,0x55FFFFFF,flip,blendFlags,line,line+.07f);
         }
       }
       render.flagsResetPending = 1;
@@ -262,7 +286,8 @@ namespace {
                         &quad,&bounds,&color,0,0,false)) {
         quad.image = image;
         quad.color = ((recovery ? RecoveryAlpha(color >> 24) : color >> 24) << 24) | 0xFFFFFF;
-        const int blend = RSF_ALPHA | (quad.colorChannels.alpha == 255 ? RSF_DEPTH_SORTED : 0);
+        if (recovery) quad.topRhw = quad.bottomRhw = RecoveryDepth();
+        const int blend = RSF_ALPHA | (!recovery && quad.colorChannels.alpha == 255 ? RSF_DEPTH_SORTED : 0);
         if (g_session.IsScreenShakeActive()) DrawFlippedQuad(quad,skin.palette.colors,blend,x,y,0);
         else DrawQuad(quad,skin.palette.colors,blend,0,0,0);
       }

@@ -1,8 +1,8 @@
 name = "PerfMonitor"
 category = "Performance"
-version = "1.7.0"
-description = "Measures how the game performs while you play: frames per second, what each frame spends its time on, a flame graph of the game's code, its threads and the connection's latency. Open the page it serves in a browser on this computer, or connect an AI tool to it. Nothing is sent anywhere else."
-libs = ["ws2_32.lib", "dbghelp.lib", "user32.lib"]
+version = "1.9.0"
+description = "Measures frame times, flame graphs, threads and network latency while you play. Read profiles and control sampling through GameControl, the local dashboard or the monitor's own MCP server. Nothing is sent anywhere else."
+libs = ["ws2_32.lib", "dbghelp.lib", "user32.lib", "shell32.lib"]
 
 [settings.Port]
 type = "int"

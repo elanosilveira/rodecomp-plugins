@@ -155,9 +155,9 @@ namespace {
   // The name on a line (before any `#`, trimmed), as the host reads it.
   std::string LineName(std::string_view line) {
     line = line.substr(0, line.find('#'));
-    const auto begin = line.find_first_not_of(" \t\r");
+    const auto begin = line.find_first_not_of(" \t\r\n");
     if (begin == line.npos) return {};
-    const auto end = line.find_first_of(" \t\r", begin);
+    const auto end = line.find_first_of(" \t\r\n", begin);
     return std::string(line.substr(begin, end == line.npos ? line.npos : end - begin));
   }
 
@@ -426,9 +426,11 @@ namespace {
           from = next;
         }
       } else if (!TurnedOff(text).contains(target)) {
+        // Same line ending as the file (the manager writes CRLF).
+        const char* newline = text.find("\r\n") != text.npos ? "\r\n" : "\n";
         output = text;
-        if (!output.empty() && output.back() != '\n') output += '\n';
-        output += plugin + '\n';
+        if (!output.empty() && output.back() != '\n') output += newline;
+        output += plugin + newline;
         changed = true;
       }
       if (changed) ReplaceText(path, output);
