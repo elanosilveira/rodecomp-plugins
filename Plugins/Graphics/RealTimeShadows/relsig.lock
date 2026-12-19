@@ -6,7 +6,8 @@
 ?DrawShadow@CRenderObject@@QAEXHM@Z 81064fdb831fed85
 ?Get@ServiceOptions@@SA_NH@Z 653216127b78a451
 ?Lightmap@CGndRes@@QBEXHPAE@Z 6db75bacf0777150
-# source 1f53a82e0924c184
+?Render@CMsgEffect@@UAEXH@Z ce2786b107d50477
+# source 90591cd177bdded4
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@E@std@@V?$_Vector_val@U?$_Simple_types@E@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@UShadowBatch@enhanced@@@std@@V?$_Vector_val@U?$_Simple_types@UShadowBatch@enhanced@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -37,6 +38,7 @@
 @ ??$?__M_JU?$ratio@$00$0DLJKMKAA@@std@@_JU?$ratio@$00$00@1@@chrono@std@@YA?A_PABV?$duration@_JU?$ratio@$00$0DLJKMKAA@@std@@@01@ABV?$duration@_JU?$ratio@$00$00@std@@@01@@Z d823b0b413a03442
 @ ??$Address@P8CCharacterRender@@BEPAURenderPrimitive@@PBMM@Z@ro@@YAPAXP8CCharacterRender@@BEPAURenderPrimitive@@PBMM@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CGndRes@@BEXHPAE@Z@ro@@YAPAXP8CGndRes@@BEXHPAE@Z@Z 93e56a5b52f24625
+@ ??$Address@P8CMsgEffect@@AEXH@Z@ro@@YAPAXP8CMsgEffect@@AEXH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CRenderObject@@AEXABUSpriteQuad@@PBIHMMH@Z@ro@@YAPAXP8CRenderObject@@AEXABUSpriteQuad@@PBIHMMH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CRenderObject@@AEXHM@Z@ro@@YAPAXP8CRenderObject@@AEXHM@Z@Z 93e56a5b52f24625
 @ ??$_Adl_verify_range@PAEPAE@std@@YAXABQAE0@Z a1e928dac7d269cb
@@ -428,7 +430,7 @@
 @ ?DrawSpriteShadows@enhanced@@YAXABURenderLayerFrame@@ABUShadowView@1@ABUShadowCasters@1@@Z 0ed7a23c06426941
 @ ?FinishShadowFrame@enhanced@@YAXABVCView@@QBMM@Z c05fb46ec2db2810
 @ ?ForgetShadowWorld@enhanced@@YAXXZ 175150984961f738
-@ ?InstallShadows@enhanced@@YA_NPBURoHostApi@@@Z f31e56e777bceb91
+@ ?InstallShadows@enhanced@@YA_NPBURoHostApi@@@Z d506b9a9ce2610d6
 @ ?OnShadowSubmit@enhanced@@YAXPAURenderCommand@@H@Z 2bbf322ae37fc786
 @ ?PrepareShadowEffect@enhanced@@YAXXZ 2d23ba5c5d36964e
 @ ?ReleaseShadowEffect@enhanced@@YAXPAUdevice@api@reshade@@@Z 84c840b88ff18c7d
@@ -711,6 +713,7 @@
 @ static:??$Hook@P8CGndRes@@BEXHPAE@ZP8GroundResourceHook@?A@enhanced@@BEXH0@Z@ro@@YA_NPBURoHostApi@@P8CGndRes@@BEXHPAE@ZP8GroundResourceHook@?A@enhanced@@BEXH1@ZAAP82@BEXH1@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CRenderObject@@AEXABUSpriteQuad@@PBIHMMH@ZP8RenderObjectHook@?A@enhanced@@AEX01HMMH@Z@ro@@YA_NPBURoHostApi@@P8CRenderObject@@AEXABUSpriteQuad@@PBIHMMH@ZP8RenderObjectHook@?A@enhanced@@AEX12HMMH@ZAAP82@AEX12HMMH@ZPBD@Z bf1e15ab2fb76d08
 @ static:??$Hook@P8CRenderObject@@AEXHM@ZP8RenderObjectHook@?A@enhanced@@AEXHM@Z@ro@@YA_NPBURoHostApi@@P8CRenderObject@@AEXHM@ZP8RenderObjectHook@?A@enhanced@@AEXHM@ZAAP82@AEXHM@ZPBD@Z bf1e15ab2fb76d08
+@ static:??$HookVirtual@$MP8CMsgEffect@@AEXH@Z1??_91@$BM@AEP8MsgEffectHook@?A@enhanced@@AEXH@Z@ro@@YA_NPBURoHostApi@@P8MsgEffectHook@?A@enhanced@@AEXH@ZAAP8CMsgEffect@@AEXH@ZPBD@Z 4eb827957a4693d0
 @ static:??$SameBytes@UShadowReceiverVertex@enhanced@@@?A@enhanced@@YA_NABV?$vector@UShadowReceiverVertex@enhanced@@V?$allocator@UShadowReceiverVertex@enhanced@@@std@@@std@@0@Z 34bc24f64a607604
 @ static:??$SameBytes@UShadowVertex@enhanced@@@?A@enhanced@@YA_NABV?$vector@UShadowVertex@enhanced@@V?$allocator@UShadowVertex@enhanced@@@std@@@std@@0@Z f24c5bfadd8ae8bd
 @ static:??$VisitModelFaces@V<lambda_1>@?1??AddModel@?A@enhanced@@YAXAAVC3dActor@@@Z@@enhanced@@YAXAAVC3dActor@@AAV?$vector@Uvector3d@@V?$allocator@Uvector3d@@@std@@@std@@V<lambda_1>@?1??AddModel@?A@0@YAX0@Z@@Z f4668b9269b461e5
@@ -837,7 +840,7 @@
 @ static:?Dot@?A@enhanced@@YAMPBM0@Z 91a8942a3f8eea0a
 @ static:?DrawBatches@?A@enhanced@@YAXABURenderLayerFrame@@PAURenderLayerTarget@@ABV?$vector@UShadowBatch@enhanced@@V?$allocator@UShadowBatch@enhanced@@@std@@@std@@PBUShadowVertex@2@IW4CasterPass@12@@Z ea9909aea12502fd
 @ static:?DrawCasters@?A@enhanced@@YAPAURenderLayerTarget@@ABURenderLayerFrame@@ABURows@12@ABUShadowCasters@2@ABV?$vector@UShadowBatch@enhanced@@V?$allocator@UShadowBatch@enhanced@@@std@@@std@@@Z f7062f295960b6b9
-@ static:?DrawQuadDetour@RenderObjectHook@?A@enhanced@@QAEXABUSpriteQuad@@PBIHMMH@Z 44d8118d0619ea4a
+@ static:?DrawQuadDetour@RenderObjectHook@?A@enhanced@@QAEXABUSpriteQuad@@PBIHMMH@Z 55575f0df94b7b80
 @ static:?DrawShadowDetour@CharacterRenderHook@?A@enhanced@@QBEPAURenderPrimitive@@PBMM@Z f321010905b0c242
 @ static:?DrawShadowDetour@RenderObjectHook@?A@enhanced@@QAEXHM@Z 8b6cf140f41062f3
 @ static:?Fail@?A@enhanced@@YAXPAUdevice@api@reshade@@PBD@Z d7e21c62d424e059
@@ -853,6 +856,7 @@
 @ static:?Prepare@?A@enhanced@@YA_NABURenderLayerFrame@@@Z 894198bb78abbbf4
 @ static:?Publish@?A@enhanced@@YAXPAX@Z 5a6beb00c77ce7f2
 @ static:?Release@?A@enhanced@@YAXPAUdevice@api@reshade@@PAX@Z c169bceebb6a3877
+@ static:?RenderDetour@MsgEffectHook@?A@enhanced@@QAEXH@Z a07515be2530376b
 @ static:?ResetWorld@?A@enhanced@@YAXPBVGroundGeometry@@@Z 28a1e85c3a5cee73
 @ static:?SameBatches@?A@enhanced@@YA_NABV?$vector@UShadowBatch@enhanced@@V?$allocator@UShadowBatch@enhanced@@@std@@@std@@0@Z 2a6d33100fd2dfaa
 @ static:?Set@?A@enhanced@@YAXAAUProgram@12@W4Row@12@PBM@Z 14714784733a4efa

@@ -37,10 +37,12 @@
 
 #include "RoPlugin.h"
 
+#include "Client/Mode/GameModeEnums.h"
 #include "Contents/Actors/CharacterRender.h"
 #include "Contents/Actors/RenderObject.h"
 #include "Contents/Camera/Camera.h"
 #include "Contents/Configuration/ServiceOptions.h"
+#include "Contents/Effects/Core/MsgEffect.h"
 #include "Contents/Ground/GroundGeometry.h"
 #include "Contents/World/World.h"
 #include "Contents/World/WorldModelLoading.h"
@@ -119,6 +121,8 @@ namespace enhanced {
     std::optional<unsigned> g_drawnIndex;      // render side: the opaque stage drew shadows for this publish
     std::atomic<bool> g_unavailable{false};   // render result used by the game to decide whether to keep its shadows
     const CRenderObject* g_caster;
+    const CRenderObject* g_bird;
+    decltype(&CMsgEffect::Render) g_renderEffect;
 
     void (CRenderObject::*g_objectShadow)(int, float);
     RenderPrimitive* (CCharacterRender::*g_characterShadow)(const float*, float) const;
@@ -411,13 +415,22 @@ namespace enhanced {
       return ServiceOptions::Get(TT_LIGHTMAP_ON_OFF) && !(g_building.gathering && !g_building.unavailable);
     }
 
+    // Companion birds lack a native ground shadow. Identify them only while drawing, without enabling the round blot.
+    struct MsgEffectHook : CMsgEffect {
+      void RenderDetour(int argument) {
+        const CRenderObject* previous = g_bird;
+        g_bird = m_type == MET_BIRD ? this : nullptr;
+        (this->*g_renderEffect)(argument);
+        g_bird = previous;
+      }
+    };
+
     struct RenderObjectHook : CRenderObject {
       void DrawQuadDetour(const SpriteQuad& quad, const std::uint32_t* palette, int blend, float offsetX, float offsetY, int depthOffset) {
         // Sprite cells only: no additive or custom-blend overlays (auras, flashes, outlines), nothing half faded, and
-        // only objects the game gives a shadow (render.shadowVisible: actors and items; effects such as a warp's
-        // sparkles leave it off, as their particles are light, not bodies).
+        // only native shadow casters and companion birds, never particles such as a warp's sparkles.
         const bool cast = g_building.gathering && (blend & (RSF_ADDITIVE | RSF_CUSTOM_BLEND)) == 0 && (quad.color >> 24) >= 0x80 &&
-                          this->render.visible != 0 && this->render.shadowVisible != 0;
+                          this->render.visible != 0 && (this->render.shadowVisible != 0 || this == g_bird);
         const CRenderObject* previous = g_caster;
         g_caster = cast ? this : nullptr;
         (this->*g_drawQuad)(quad, palette, blend, offsetX, offsetY, depthOffset);
@@ -699,6 +712,7 @@ namespace enhanced {
     PrepareShadowEffect();
     RenderLayer_SetStageDemand(&Stage, &NeedsShadows);
     return ro::Hook(host, &CGndRes::Lightmap, &GroundResourceHook::LightmapDetour, g_lightmap, kName) &&
+           ro::HookVirtual<&CMsgEffect::Render>(host, &MsgEffectHook::RenderDetour, g_renderEffect, kName) &&
            ro::Hook(host, &CRenderObject::DrawQuad, &RenderObjectHook::DrawQuadDetour, g_drawQuad, kName) &&
            ro::Hook(host, &CRenderObject::DrawShadow, &RenderObjectHook::DrawShadowDetour, g_objectShadow, kName) &&
            ro::Hook(host, &CCharacterRender::DrawShadow, &CharacterRenderHook::DrawShadowDetour, g_characterShadow, kName) &&
