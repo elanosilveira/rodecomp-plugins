@@ -29,7 +29,8 @@ its API macro and with /I on each dependency's directory, and links each depende
 DLL goes plugins/<Name>.toml, the file the host reads: plugin.toml with every range normalised to comparator sets
 (`||`-separated, space-joined `op version`, e.g. ">=1.1.0 <2.0.0-0"). --install merges it with the client's
 installed plugins/<Name>.toml: each user `value` still valid under the new declaration is kept, the others are
-dropped and printed; a leftover <Name>.plugin of the old format is deleted.
+dropped and printed; a leftover <Name>.plugin of the old format is deleted. CashShop 3 also imports and retires
+CashShopCustomization. If only one plugin was enabled, the disabled plugin's settings revert to defaults.
 
 Third-party code compiled into a plugin (a git submodule under ThirdParty/) is declared in a [vendor] table, with
 paths relative to the repository root:
@@ -662,9 +663,49 @@ def update_lock(tc, plugin: Plugin, ident: str, current: dict, exe_relsigs: dict
     return warned
 
 
-def merge_installed(built: Path, installed: Path) -> str:
-    """The build's <Name>.toml plus each `value` of the old installed copy still valid under the new declaration;
-    prints the values kept and dropped."""
+def _cash_shop_upgrade(installed: Path, old: dict):
+    """Combine disjoint settings before installing, but only retire the predecessor after installation succeeds."""
+    legacy = installed.with_name("CashShopCustomization.toml")
+    disabled = installed.with_name("disabled.txt")
+    original = disabled.read_bytes() if disabled.exists() else b""
+    lines = original.splitlines(keepends=True)
+
+    def plugin(line):
+        # Match the host's first word before '#', without re-encoding unrelated lines or comments.
+        fields = line.partition(b"#")[0].split(None, 1)
+        return fields[0].lower() if fields else b""
+
+    off = {plugin(line) for line in lines}
+    remove = {b"cashshopcustomization"}
+    add_shop = False
+    if legacy.exists():
+        # Unlike a normal replacement, a parse failure must not discard the file we're about to retire.
+        custom = tomllib.loads(legacy.read_text(encoding="utf-8")).get("settings", {})
+        shop_on = installed.exists() and b"cashshop" not in off
+        custom_on = b"cashshopcustomization" not in off
+        if shop_on or custom_on:
+            remove.add(b"cashshop")
+            if not shop_on:
+                old.clear()
+        else:
+            add_shop = b"cashshop" not in off
+        if custom_on or not shop_on:
+            old.update(custom)
+
+    def finish():
+        if remove & off or add_shop:
+            updated = b"".join(line for line in lines if plugin(line) not in remove)
+            if add_shop:
+                updated = b"CashShop\n" + updated
+            disabled.write_bytes(updated)
+        for suffix in (".pdb", ".dll", ".toml"):
+            legacy.with_suffix(suffix).unlink(missing_ok=True)
+
+    return finish
+
+
+def merge_installed(built: Path, installed: Path):
+    """Return the new manifest with valid installed values and any post-install cleanup."""
     document = tomllib.loads(built.read_text(encoding="utf-8"))
     name = document["name"]
     old = {}
@@ -675,6 +716,9 @@ def merge_installed(built: Path, installed: Path) -> str:
             print(f"{name}: old {installed.name} is not valid TOML ({error}); its values are dropped")
         if not isinstance(old, dict):
             old = {}
+    finish = None
+    if name == "CashShop" and semver.Version.parse(document["version"]).major >= 3:
+        finish = _cash_shop_upgrade(installed, old)
     settings = document.get("settings", {})
     for key, declaration in old.items():
         if not isinstance(declaration, dict) or "value" not in declaration:
@@ -689,7 +733,7 @@ def merge_installed(built: Path, installed: Path) -> str:
             continue
         settings[key]["value"] = value
         print(f"{name}: kept value of setting {key}")
-    return plugin_toml.dumps(document)
+    return plugin_toml.dumps(document), finish
 
 
 def main():
@@ -936,17 +980,22 @@ def main():
         if args.optimize == "pgo-instrument":
             # The instrumented DLLs import the PGO runtime; it must be loadable from the exe's directory.
             shutil.copy2(pgort, target / pgort.name)
+        cleanup = []
         for dll in built:
+            installed = target / "plugins" / f"{dll.stem}.toml"
+            merged, finish = merge_installed(dll.with_suffix(".toml"), installed)
             shutil.copy2(dll, target / "plugins" / dll.name)
             pdb = dll.with_suffix('.pdb')
             if dll.stem in optimized:
                 (target / 'plugins' / pdb.name).unlink(missing_ok=True)
             else:
                 shutil.copy2(pdb, target / 'plugins' / pdb.name)
-            installed = target / "plugins" / f"{dll.stem}.toml"
-            merged = merge_installed(dll.with_suffix(".toml"), installed)
             installed.write_text(merged, encoding="utf-8", newline="\n")
             (target / "plugins" / f"{dll.stem}.plugin").unlink(missing_ok=True)
+            if finish:
+                cleanup.append(finish)
+        for finish in cleanup:
+            finish()
         print(f"installed into {target}")
     if warned:
         print(f"warning: exe functions or compiled plugin code changed for {', '.join(warned)}: review them")

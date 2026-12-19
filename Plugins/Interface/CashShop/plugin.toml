@@ -1,7 +1,8 @@
 name = "CashShop"
 category = "Interface"
-version = "1.2.2"
-description = "Cash Shop tweaks: moves the Cash Shop icon, shows 0 instead of the unused second point balance and reads the equipment-preview item list layouts."
+version = "3.0.0"
+libs = ["shlwapi.lib"]
+description = "Customize Cash Shop tabs, search, icon position, balances, equipment previews and purchase limits. Page numbers stay on one line. Turn off Disable the Cash Shop in HideFeatures to open the shop."
 
 [settings.MoveIcon]
 type = "bool"
@@ -50,3 +51,98 @@ description = "The largest quantity of one item the cash shop cart accepts; the 
 default = 100
 min = 1
 max = 30000
+
+[settings.ManageTabs]
+type = "bool"
+default = false
+label = "Choose visible tabs and their order"
+
+[settings.TabOrder]
+type = "list"
+of = "int"
+default = [0, 1, 2, 3, 4, 5, 6, 7, 9]
+label = "Tab IDs from left to right"
+description = "Use each ID once. The game shows 0–7 and 9. ID 8 is reserved for promotions and 9 for account limits."
+
+[settings.UseNames]
+type = "bool"
+default = false
+label = "Show custom names on tabs"
+
+[settings.Names]
+type = "list"
+of = "string"
+default = []
+label = "Short names by ID"
+description = "Start at ID 0 regardless of tab order. Leave an entry blank to keep the original."
+
+[settings.UseTooltips]
+type = "bool"
+default = false
+label = "Customize tab tooltips"
+
+[settings.Tooltips]
+type = "list"
+of = "string"
+default = []
+label = "Hover text by ID, starting at 0"
+
+[settings.UseImages]
+type = "bool"
+default = false
+label = "Customize tab images"
+description = "Choose 56 × 31 uncompressed 24-bit BMP files. Start at ID 0 in each list. Empty entries keep the original images."
+
+[settings.NormalImages]
+type = "list"
+of = "path"
+kind = "file"
+filter = ["*.bmp"]
+default = []
+label = "Normal images by ID"
+
+[settings.SelectedImages]
+type = "list"
+of = "path"
+kind = "file"
+filter = ["*.bmp"]
+default = []
+label = "Selected images by ID"
+
+[settings.DisabledImages]
+type = "list"
+of = "path"
+kind = "file"
+filter = ["*.bmp"]
+default = []
+label = "Disabled images by ID"
+
+[settings.GlobalClass]
+type = "bool"
+default = false
+label = "Filter all tabs by class"
+description = "Uses the client’s equipment class list. Items without a known class code are excluded."
+
+[settings.GlobalLevel]
+type = "bool"
+default = false
+label = "Filter all tabs by level"
+description = "Shows items whose minimum level in a supported English tooltip is at or below your entry. Unknown levels are excluded. This does not check server eligibility."
+
+[settings.TabSearch]
+type = "bool"
+default = false
+label = "Search the selected tab"
+
+[settings.TabClass]
+type = "bool"
+default = false
+label = "Filter the selected tab by class"
+description = "Uses the client’s equipment class list. Items without a known class code are excluded."
+
+[settings.TabLevel]
+type = "bool"
+default = false
+label = "Filter the selected tab by level"
+description = "Shows items whose minimum level in a supported English tooltip is at or below your entry. Unknown levels are excluded. This does not check server eligibility."
+

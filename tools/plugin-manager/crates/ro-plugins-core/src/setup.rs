@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use crate::exe::{ExeKind, exe_kind};
 use crate::manifest::{self, Manifests, is_disabled};
-use crate::ops::{BuildPart, Client, EXIT_OK, Outcome, Reason, Refused, copy_preserving_mtime};
+use crate::ops::{BuildPart, CashShopMigration, Client, EXIT_OK, InstallPlan, Outcome, Reason, Refused, copy_preserving_mtime};
 use crate::resolve;
 use crate::settings;
 use crate::status::{Processes, Status};
@@ -223,14 +223,13 @@ impl Drop for Staging {
 
 /// Every built plugin, staged into `client.plugins` with the user's setting values merged in; returns the names that
 /// are new to this client.
-fn stage_plugins(client: &Client, set: &PluginSet, staging: &mut Staging, out: &mut Vec<String>) -> Result<Vec<String>, Refused> {
-    let plan = client.plan_install(&set.plugins, &[])?;
+fn stage_plugins(client: &Client, plan: &InstallPlan, migration: Option<&CashShopMigration>, staging: &mut Staging, out: &mut Vec<String>) -> Result<Vec<String>, Refused> {
     out.extend(plan.notes.iter().filter(|note| note.starts_with("build: ")).cloned());
     out.extend(plan.problems.iter().map(|problem| format!("warning: {problem}")));
     let mut new = Vec::new();
     for item in &plan.items {
         let name = &item.manifest.name;
-        let dll = set.plugins.join(format!("{name}.dll"));
+        let dll = plan.source.join(format!("{name}.dll"));
         if !dll.is_file() {
             return Err(Refused::because(
                 Reason::MissingDll { name: name.clone(), path: dll.display().to_string() },
@@ -245,7 +244,7 @@ fn stage_plugins(client: &Client, set: &PluginSet, staging: &mut Staging, out: &
         let target = client.plugins.join(format!("{name}.{}", manifest::EXTENSION));
         let old_text = fs::read_to_string(&target).ok();
         let (mut text, dropped) =
-            settings::merge(&new_text, &item.manifest.settings, old_text.as_deref()).map_err(|why| settings_refused(name, why))?;
+            item.merge_settings(&new_text, old_text.as_deref(), migration).map_err(|why| settings_refused(name, why))?;
         if old_text.is_none() {
             text = with_recommended_settings(name, &text).map_err(|why| settings_refused(name, why))?;
         }
@@ -362,10 +361,15 @@ fn install_set(
             staging.copy(&set.exe_pdb(), &exe.with_extension("pdb"))?;
         }
         staging.copy(&set.host, &client.dir.join(HOST_DLL))?;
-        let new = stage_plugins(&client, set, &mut staging, out)?;
-        let (available, _) = manifest::manifests(&set.plugins);
+        let plan = client.plan_install(&set.plugins, &[])?;
         let existing = manifest::read_disabled(&client.plugins);
-        let (disabled, off) = disabled_after(&available, &existing, &new);
+        let migration = CashShopMigration::prepare(&client, &plan, &existing)?;
+        let mut new = stage_plugins(&client, &plan, migration.as_ref(), &mut staging, out)?;
+        if migration.as_ref().is_some_and(|m| m.has_predecessor()) {
+            new.retain(|name| name != "CashShop");
+        }
+        let available = plan.items.into_iter().map(|item| (item.manifest.name.clone(), item.manifest)).collect();
+        let (mut disabled, off) = disabled_after(&available, &existing, &new);
 
         // Everything is copied; from here on only renames.
         swap_exe(&mut staging, out)?;
@@ -376,9 +380,15 @@ fn install_set(
                 fs::remove_file(&leftover).map_err(|error| io_refused("removing", &leftover, error))?;
             }
         }
-        if disabled.len() != existing.len() || !client.plugins.join(manifest::DISABLED_FILE).exists() {
+        if let Some(migration) = &migration {
+            migration.reconcile(&mut disabled);
+        }
+        if disabled != existing || !client.plugins.join(manifest::DISABLED_FILE).exists() {
             manifest::write_disabled(&client.plugins, &disabled)
                 .map_err(|error| io_refused("writing", &client.plugins.join(manifest::DISABLED_FILE), error))?;
+        }
+        if let Some(migration) = migration {
+            migration.retire(&client)?;
         }
         if !off.is_empty() {
             out.push(format!("turned off (new, not essential; turn on what you want): {}", off.join(", ")));
@@ -651,6 +661,33 @@ mod tests {
         assert!(!backup.exists());
         assert!(dir.path().join("client/plugins/New.dll").exists(), "plugins stay");
         assert!(restore(&exe, &processes, &mut out).unwrap_err().message.contains("no backup"));
+    }
+
+    #[test]
+    fn cash_shop_update_inherits_customization_only_after_success() {
+        for disabled in [false, true] {
+            let (dir, exe, set) = fixture(false).unwrap();
+            let processes = Processes::new();
+            let mut out = Vec::new();
+            setup(&exe, &set, None, &processes, &mut out).unwrap();
+            let client = client_of(&exe);
+            let old = plugin("CashShopCustomization", "") + "value = false\n";
+            dir.write("client/plugins/CashShopCustomization.toml", &old);
+            dir.write("client/plugins/CashShopCustomization.dll", "old");
+            dir.write("client/plugins/disabled.txt", if disabled { "CashShopCustomization\n" } else { "" });
+            dir.write("build/plugins/CashShopCustomization.toml", &old);
+            dir.write("build/plugins/CashShop.toml", &plugin("CashShop", "").replace("1.0.0", "3.0.0"));
+            assert!(update(&exe, &set, None, &processes, &mut out).is_err());
+            assert_eq!(read(&client.plugins.join("CashShopCustomization.toml")), old);
+            assert_eq!(read(&client.plugins.join("CashShopCustomization.dll")), "old");
+            dir.write("build/plugins/CashShop.dll", "new");
+            update(&exe, &set, None, &processes, &mut out).unwrap();
+            assert!(read(&client.plugins.join("CashShop.toml")).contains("value = false"));
+            assert!(!client.plugins.join("CashShopCustomization.toml").exists());
+            let names = manifest::read_disabled(&client.plugins);
+            assert_eq!(is_disabled(&names, "CashShop"), disabled);
+            assert!(!is_disabled(&names, "CashShopCustomization"));
+        }
     }
 
     #[test]

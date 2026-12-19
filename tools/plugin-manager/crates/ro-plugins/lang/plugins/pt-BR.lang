@@ -1067,7 +1067,7 @@ CaseInsensitiveSearch.CashShop.label=Busca na Loja de Cash
 CaseInsensitiveSearch.CashShop.description=A busca da Loja de Cash ignora maiúsculas/minúsculas.
 
 # CashShop
-CashShop.description=Ajustes da Loja de Cash: move o ícone da Loja de Cash, mostra 0 em vez do segundo saldo de pontos não usado e lê os formatos de lista de itens com visualização de equipamento.
+CashShop.description=Personalize as abas, a busca, a posição do ícone, os saldos, a visualização de equipamentos e os limites de compra da Loja de Cash. A numeração das páginas fica em uma só linha. Para abrir a loja, desmarque a opção de desativá-la em HideFeatures.
 CashShop.MoveIcon.label=Mover o ícone da Loja de Cash
 CashShop.MoveIcon.description=Coloca o ícone da Loja de Cash em IconX, IconY em vez de 187 pixels à esquerda da borda direita, 16 do topo.
 CashShop.IconX.label=Ícone X
@@ -1082,31 +1082,28 @@ CashShop.PreviewInTrader.label=Formato com visualização para a lista da loja d
 CashShop.PreviewInTrader.description=Lê a lista de itens do comerciante de pontos de cash (ZC_PC_CASH_POINT_ITEMLIST) como registros de 0x19 bytes com sprite e local de equipar, para a visualização de equipamento, em vez dos registros de 0x0D bytes do jogo. O servidor precisa enviar esse formato; se não bater, a lista fica embaralhada.
 CashShop.BuyLimit.label=Máximo de um item por compra
 CashShop.BuyLimit.description=A maior quantidade de um mesmo item que o carrinho da Loja de Cash aceita; o jogo permite 100.
-
-# CashShopCustomization
-CashShopCustomization.description=Personalize as abas da Loja de ROPs nativa e pesquise por nome, classe e nível.
-CashShopCustomization.ManageTabs.label=Escolher as abas visíveis e sua ordem
-CashShopCustomization.TabOrder.label=IDs das abas da esquerda para a direita
-CashShopCustomization.TabOrder.description=Use cada ID uma vez. O jogo mostra 0–7 e 9. O 8 é reservado para promoções e o 9 para limites por conta.
-CashShopCustomization.UseNames.label=Mostrar nomes personalizados nas abas
-CashShopCustomization.Names.label=Nomes curtos por ID
-CashShopCustomization.Names.description=Comece pelo ID 0, independentemente da ordem. Deixe a entrada vazia para manter o original.
-CashShopCustomization.UseTooltips.label=Personalizar dicas das abas
-CashShopCustomization.Tooltips.label=Texto ao passar o mouse por ID, a partir de 0
-CashShopCustomization.UseImages.label=Personalizar imagens das abas
-CashShopCustomization.UseImages.description=Escolha arquivos BMP de 56 × 31 e 24 bits sem compressão. Comece pelo ID 0 em cada lista. Entradas vazias mantêm as imagens originais.
-CashShopCustomization.NormalImages.label=Imagens normais por ID
-CashShopCustomization.SelectedImages.label=Imagens de seleção por ID
-CashShopCustomization.DisabledImages.label=Imagens de abas desativadas por ID
-CashShopCustomization.GlobalClass.label=Filtrar todas as abas por classe
-CashShopCustomization.GlobalClass.description=Usa as classes de equipamento do cliente. Exclui itens sem código de classe conhecido.
-CashShopCustomization.GlobalLevel.label=Filtrar todas as abas por nível
-CashShopCustomization.GlobalLevel.description=Mostra itens cujo nível mínimo em descrições compatíveis em inglês não supera o valor informado. Exclui níveis desconhecidos. Não verifica os requisitos do servidor.
-CashShopCustomization.TabSearch.label=Pesquisar na aba selecionada
-CashShopCustomization.TabClass.label=Filtrar a aba selecionada por classe
-CashShopCustomization.TabClass.description=Usa as classes de equipamento do cliente. Exclui itens sem código de classe conhecido.
-CashShopCustomization.TabLevel.label=Filtrar a aba selecionada por nível
-CashShopCustomization.TabLevel.description=Mostra itens cujo nível mínimo em descrições compatíveis em inglês não supera o valor informado. Exclui níveis desconhecidos. Não verifica os requisitos do servidor.
+CashShop.ManageTabs.label=Escolher as abas visíveis e sua ordem
+CashShop.TabOrder.label=IDs das abas da esquerda para a direita
+CashShop.TabOrder.description=Use cada ID uma vez. O jogo mostra 0–7 e 9. O 8 é reservado para promoções e o 9 para limites por conta.
+CashShop.UseNames.label=Mostrar nomes personalizados nas abas
+CashShop.Names.label=Nomes curtos por ID
+CashShop.Names.description=Comece pelo ID 0, independentemente da ordem. Deixe a entrada vazia para manter o original.
+CashShop.UseTooltips.label=Personalizar dicas das abas
+CashShop.Tooltips.label=Texto ao passar o mouse por ID, a partir de 0
+CashShop.UseImages.label=Personalizar imagens das abas
+CashShop.UseImages.description=Escolha arquivos BMP de 56 × 31 e 24 bits sem compressão. Comece pelo ID 0 em cada lista. Entradas vazias mantêm as imagens originais.
+CashShop.NormalImages.label=Imagens normais por ID
+CashShop.SelectedImages.label=Imagens de seleção por ID
+CashShop.DisabledImages.label=Imagens de abas desativadas por ID
+CashShop.GlobalClass.label=Filtrar todas as abas por classe
+CashShop.GlobalClass.description=Usa as classes de equipamento do cliente. Exclui itens sem código de classe conhecido.
+CashShop.GlobalLevel.label=Filtrar todas as abas por nível
+CashShop.GlobalLevel.description=Mostra itens cujo nível mínimo em descrições compatíveis em inglês não supera o valor informado. Exclui níveis desconhecidos. Não verifica os requisitos do servidor.
+CashShop.TabSearch.label=Pesquisar na aba selecionada
+CashShop.TabClass.label=Filtrar a aba selecionada por classe
+CashShop.TabClass.description=Usa as classes de equipamento do cliente. Exclui itens sem código de classe conhecido.
+CashShop.TabLevel.label=Filtrar a aba selecionada por nível
+CashShop.TabLevel.description=Mostra itens cujo nível mínimo em descrições compatíveis em inglês não supera o valor informado. Exclui níveis desconhecidos. Não verifica os requisitos do servidor.
 
 # ClickArea
 ClickArea.description=Diminui o retângulo clicável mínimo que o cliente impõe aos personagens (40 px a cada 640 px de largura), itens e unidades de habilidade (34), mantendo a escala com a largura da janela.

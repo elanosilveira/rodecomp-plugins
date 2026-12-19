@@ -1,6 +1,12 @@
-# CashShopCustomization
+# CashShop
 
-All switches default to off. Enable the plugin in RO Plugins and restart the game. It requires the native Cash Shop window. No server changes, external item database or generated resources are required.
+Turn off **Disable the Cash Shop** in HideFeatures and restart the game. The page counter stays on one line, moving the arrows apart for large catalogs. Optional features default to off.
+
+CashShop includes the tab and search features contributed by @erbrios in [PR #4](https://github.com/rodecomp/rodecomp-plugins/pull/4). Upgrading combines both plugins’ settings into one entry.
+
+## Icon, balances and purchases
+
+MoveIcon positions the shop button with IconX and IconY. Negative coordinates count from the right and bottom. ZeroSecondaryPoints displays zero for the secondary balance without changing it. BuyLimit defaults to 100. Only enable PreviewInShop or PreviewInTrader if the server sends the matching extended item lists.
 
 ## Tabs
 

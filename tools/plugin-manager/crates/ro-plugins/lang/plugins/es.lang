@@ -1067,7 +1067,7 @@ CaseInsensitiveSearch.CashShop.label=Búsqueda en la Cash Shop
 CaseInsensitiveSearch.CashShop.description=La búsqueda de la Cash Shop ignora mayúsculas y minúsculas.
 
 # CashShop
-CashShop.description=Ajustes de la Cash Shop: mueve su icono, muestra 0 en lugar del segundo saldo de puntos sin usar y lee los formatos de lista de objetos con vista previa de equipo.
+CashShop.description=Personaliza las pestañas, la búsqueda, la posición del icono, los saldos, las vistas previas de equipo y los límites de compra de la Cash Shop. La numeración de páginas se muestra en una sola línea. Para abrir la tienda, desmarca la opción de desactivarla en HideFeatures.
 CashShop.MoveIcon.label=Mover el icono de la Cash Shop
 CashShop.MoveIcon.description=Coloca el icono de la Cash Shop en IconX, IconY en lugar de a 187 píxeles a la izquierda del borde derecho y 16 desde arriba.
 CashShop.IconX.label=Icono X
@@ -1082,31 +1082,28 @@ CashShop.PreviewInTrader.label=Formato con vista previa en la lista del comercia
 CashShop.PreviewInTrader.description=Lee la lista de objetos del comerciante de puntos cash (ZC_PC_CASH_POINT_ITEMLIST) como registros de 0x19 bytes con sprite y posición de equipo, para la vista previa de equipo, en lugar de los registros de 0x0D bytes del juego. El servidor debe enviar ese formato; si no coincide, la lista sale mal.
 CashShop.BuyLimit.label=Máximo de un objeto por compra
 CashShop.BuyLimit.description=La mayor cantidad de un mismo objeto que acepta el carrito de la tienda de cash; el juego permite 100.
-
-# CashShopCustomization
-CashShopCustomization.description=Personaliza las pestañas de la tienda de objetos nativa y busca por nombre, clase y nivel.
-CashShopCustomization.ManageTabs.label=Elegir las pestañas visibles y su orden
-CashShopCustomization.TabOrder.label=ID de pestañas de izquierda a derecha
-CashShopCustomization.TabOrder.description=Usa cada ID una sola vez. El juego muestra 0–7 y 9. El 8 se reserva para promociones y el 9 para límites por cuenta.
-CashShopCustomization.UseNames.label=Mostrar nombres personalizados en las pestañas
-CashShopCustomization.Names.label=Nombres cortos por ID
-CashShopCustomization.Names.description=Empieza por el ID 0 sin importar el orden. Deja una entrada vacía para conservar el original.
-CashShopCustomization.UseTooltips.label=Personalizar la ayuda de las pestañas
-CashShopCustomization.Tooltips.label=Texto al pasar el ratón por ID, desde el 0
-CashShopCustomization.UseImages.label=Personalizar imágenes de las pestañas
-CashShopCustomization.UseImages.description=Elige archivos BMP de 56 × 31 y 24 bits sin compresión. Empieza por el ID 0 en cada lista. Las entradas vacías conservan las imágenes originales.
-CashShopCustomization.NormalImages.label=Imágenes normales por ID
-CashShopCustomization.SelectedImages.label=Imágenes de selección por ID
-CashShopCustomization.DisabledImages.label=Imágenes de pestañas desactivadas por ID
-CashShopCustomization.GlobalClass.label=Filtrar todas las pestañas por clase
-CashShopCustomization.GlobalClass.description=Usa las clases de equipo del cliente. Se excluyen los objetos sin código de clase conocido.
-CashShopCustomization.GlobalLevel.label=Filtrar todas las pestañas por nivel
-CashShopCustomization.GlobalLevel.description=Muestra objetos cuyo nivel mínimo en descripciones compatibles en inglés no supera el valor indicado. Excluye niveles desconocidos. No comprueba los requisitos del servidor.
-CashShopCustomization.TabSearch.label=Buscar en la pestaña seleccionada
-CashShopCustomization.TabClass.label=Filtrar la pestaña seleccionada por clase
-CashShopCustomization.TabClass.description=Usa las clases de equipo del cliente. Se excluyen los objetos sin código de clase conocido.
-CashShopCustomization.TabLevel.label=Filtrar la pestaña seleccionada por nivel
-CashShopCustomization.TabLevel.description=Muestra objetos cuyo nivel mínimo en descripciones compatibles en inglés no supera el valor indicado. Excluye niveles desconocidos. No comprueba los requisitos del servidor.
+CashShop.ManageTabs.label=Elegir las pestañas visibles y su orden
+CashShop.TabOrder.label=ID de pestañas de izquierda a derecha
+CashShop.TabOrder.description=Usa cada ID una sola vez. El juego muestra 0–7 y 9. El 8 se reserva para promociones y el 9 para límites por cuenta.
+CashShop.UseNames.label=Mostrar nombres personalizados en las pestañas
+CashShop.Names.label=Nombres cortos por ID
+CashShop.Names.description=Empieza por el ID 0 sin importar el orden. Deja una entrada vacía para conservar el original.
+CashShop.UseTooltips.label=Personalizar la ayuda de las pestañas
+CashShop.Tooltips.label=Texto al pasar el ratón por ID, desde el 0
+CashShop.UseImages.label=Personalizar imágenes de las pestañas
+CashShop.UseImages.description=Elige archivos BMP de 56 × 31 y 24 bits sin compresión. Empieza por el ID 0 en cada lista. Las entradas vacías conservan las imágenes originales.
+CashShop.NormalImages.label=Imágenes normales por ID
+CashShop.SelectedImages.label=Imágenes de selección por ID
+CashShop.DisabledImages.label=Imágenes de pestañas desactivadas por ID
+CashShop.GlobalClass.label=Filtrar todas las pestañas por clase
+CashShop.GlobalClass.description=Usa las clases de equipo del cliente. Se excluyen los objetos sin código de clase conocido.
+CashShop.GlobalLevel.label=Filtrar todas las pestañas por nivel
+CashShop.GlobalLevel.description=Muestra objetos cuyo nivel mínimo en descripciones compatibles en inglés no supera el valor indicado. Excluye niveles desconocidos. No comprueba los requisitos del servidor.
+CashShop.TabSearch.label=Buscar en la pestaña seleccionada
+CashShop.TabClass.label=Filtrar la pestaña seleccionada por clase
+CashShop.TabClass.description=Usa las clases de equipo del cliente. Se excluyen los objetos sin código de clase conocido.
+CashShop.TabLevel.label=Filtrar la pestaña seleccionada por nivel
+CashShop.TabLevel.description=Muestra objetos cuyo nivel mínimo en descripciones compatibles en inglés no supera el valor indicado. Excluye niveles desconocidos. No comprueba los requisitos del servidor.
 
 # ClickArea
 ClickArea.description=Reduce el rectángulo mínimo clicable que el cliente impone a los actores (40 px por cada 640 px de ancho), objetos y unidades de habilidad (34), manteniendo su escala con el ancho de la ventana.

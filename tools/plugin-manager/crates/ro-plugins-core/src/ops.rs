@@ -112,6 +112,85 @@ fn verb_s(count: usize) -> &'static str {
     if count == 1 { "s" } else { "" }
 }
 
+const CUSTOMIZATION: &str = "CashShopCustomization";
+
+fn combined(plugin: &Manifest) -> bool {
+    plugin.name == "CashShop" && plugin.version.major >= 3
+}
+
+/// The two predecessors have disjoint setting names. Keep both sets of overrides when both are off,
+/// but never activate overrides from a disabled predecessor when the other one is on.
+pub(crate) struct CashShopMigration {
+    keep_shop: bool,
+    customization: Option<String>,
+    enabled: Option<bool>,
+}
+
+impl CashShopMigration {
+    pub(crate) fn prepare(client: &Client, plan: &InstallPlan, disabled: &[String]) -> Result<Option<Self>, Refused> {
+        let Some(shop) = plan.items.iter().find(|item| combined(&item.manifest)) else { return Ok(None) };
+        let path = client.plugins.join("CashShopCustomization.toml");
+        let legacy = match fs::read_to_string(&path) {
+            Ok(text) => {
+                // The ordinary merge tolerates malformed TOML; here the original file will be retired.
+                text.parse::<toml_edit::DocumentMut>().map_err(|error| Refused::new(format!("{CUSTOMIZATION}: {error}")))?;
+                Some(text)
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => return Err(io_refused("reading", &path, error)),
+        };
+        let shop_on = !is_disabled(disabled, "CashShop");
+        let custom_on = !is_disabled(disabled, CUSTOMIZATION);
+        let enabled = legacy.as_ref().map(|_| custom_on || (shop.previous.is_some() && shop_on));
+        Ok(Some(Self {
+            keep_shop: shop_on || enabled != Some(true),
+            customization: legacy.filter(|_| custom_on || enabled == Some(false)),
+            enabled,
+        }))
+    }
+
+    pub(crate) fn has_predecessor(&self) -> bool {
+        self.enabled.is_some()
+    }
+
+    pub(crate) fn reconcile(&self, disabled: &mut Vec<String>) {
+        disabled.retain(|name| !name.eq_ignore_ascii_case(CUSTOMIZATION));
+        match self.enabled {
+            Some(true) => disabled.retain(|name| !name.eq_ignore_ascii_case("CashShop")),
+            Some(false) if !is_disabled(disabled, "CashShop") => disabled.push("CashShop".into()),
+            _ => {}
+        }
+    }
+
+    pub(crate) fn retire(self, client: &Client) -> Result<(), Refused> {
+        for suffix in ["pdb", "dll", "toml"] {
+            let path = client.plugins.join(format!("{CUSTOMIZATION}.{suffix}"));
+            if let Err(error) = fs::remove_file(&path) {
+                if error.kind() != std::io::ErrorKind::NotFound {
+                    return Err(io_refused("removing", &path, error));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl InstallItem {
+    pub(crate) fn merge_settings(&self, new: &str, old: Option<&str>, migration: Option<&CashShopMigration>)
+        -> Result<(String, Vec<settings::Dropped>), String>
+    {
+        let migration = migration.filter(|_| combined(&self.manifest));
+        let old = old.filter(|_| migration.is_none_or(|m| m.keep_shop));
+        let (text, mut dropped) = settings::merge(new, &self.manifest.settings, old)?;
+        if let Some(custom) = migration.and_then(|m| m.customization.as_deref()) {
+            let (merged, more) = settings::merge(&text, &self.manifest.settings, Some(custom))?;
+            dropped.extend(more);
+            return Ok((merged, dropped));
+        }
+        Ok((text, dropped))
+    }
+}
+
 impl Client {
     pub fn new(dir: impl Into<PathBuf>) -> Client {
         let dir = dir.into();
@@ -250,7 +329,11 @@ impl Client {
 
     /// Plans installing `wanted` (every built plugin when empty) from `source`, plus missing dependencies.
     pub fn plan_install(&self, source: &Path, wanted: &[String]) -> Result<InstallPlan, Refused> {
-        let (available, errors) = manifest::manifests(source);
+        let (mut available, errors) = manifest::manifests(source);
+        // Incremental builds can leave the retired plugin in the source folder.
+        if available.get("CashShop").is_some_and(combined) {
+            available.remove(CUSTOMIZATION);
+        }
         let mut notes: Vec<String> = errors.iter().map(|error| format!("build: invalid manifest: {error}")).collect();
         if available.is_empty() {
             return Err(Refused::because(
@@ -291,13 +374,17 @@ impl Client {
         }
 
         let mut after: Manifests = installed.clone();
+        let retiring = order.iter().any(|name| combined(&available[name]));
+        if retiring {
+            after.remove(CUSTOMIZATION);
+        }
         for name in &order {
             after.insert(name.clone(), available[name].clone());
         }
         let mut problems = Vec::new();
         for (name, manifest) in &after {
             for dependency in &manifest.depends {
-                if !order.contains(name) && !order.contains(&dependency.name) {
+                if !order.contains(name) && !order.contains(&dependency.name) && !(retiring && dependency.name == CUSTOMIZATION) {
                     continue; // unchanged by this install
                 }
                 match after.get(&dependency.name) {
@@ -355,6 +442,8 @@ impl Client {
             }
         }
         fs::create_dir_all(&self.plugins).map_err(|error| io_refused("creating", &self.plugins, error))?;
+        let existing = manifest::read_disabled(&self.plugins);
+        let migration = CashShopMigration::prepare(self, &plan, &existing)?;
         for item in &plan.items {
             let name = &item.manifest.name;
             let dll = source.join(format!("{name}.dll"));
@@ -374,7 +463,7 @@ impl Client {
             let new_text = fs::read_to_string(&item.manifest.path).map_err(|error| io_refused("reading", &item.manifest.path, error))?;
             let target = self.plugins.join(format!("{name}.{}", manifest::EXTENSION));
             let old_text = fs::read_to_string(&target).ok();
-            let (text, dropped) = settings::merge(&new_text, &item.manifest.settings, old_text.as_deref())
+            let (text, dropped) = item.merge_settings(&new_text, old_text.as_deref(), migration.as_ref())
                 .map_err(|why| Refused::because(Reason::Settings { name: name.clone(), why: why.clone() }, format!("{name}: {why}")))?;
             settings::write_atomically(&target, &text).map_err(|error| io_refused("writing", &target, error))?;
             let leftover = self.plugins.join(format!("{name}.plugin"));
@@ -389,6 +478,14 @@ impl Client {
             for value in dropped {
                 out.push(format!("{name}: dropped setting {} = {} ({})", value.key, value.value, value.why));
             }
+        }
+        if let Some(migration) = migration {
+            let mut disabled = existing.clone();
+            migration.reconcile(&mut disabled);
+            if disabled != existing {
+                self.write_disabled(&disabled)?;
+            }
+            migration.retire(self)?;
         }
         Ok(EXIT_OK)
     }
@@ -538,6 +635,38 @@ mod tests {
         assert_eq!(installed, plugin("B", "1.1.0", "") + &settings.replace("default = \"x\"\n", "default = \"x\"\nvalue = \"kept\"\n"));
         assert!(!client.plugins.join("B.plugin").exists(), "the old-format file is deleted");
         assert_eq!(client.manifests().0["B"].setting("Title").unwrap().current().as_str(), Some("kept"));
+    }
+
+    #[test]
+    fn cash_shop_install_merges_only_active_overrides_unless_both_off() {
+        for (off, moved, tabs, disabled) in [
+            ("", true, true, false),
+            ("cashshop", false, true, false),
+            ("CASHSHOPCUSTOMIZATION", true, false, false),
+            ("CashShop\nCashShopCustomization", true, true, true),
+        ] {
+            let (dir, client, build) = setup();
+            let icon = "\n[settings.MoveIcon]\ntype = 'bool'\ndefault = false\n";
+            let order = "\n[settings.TabOrder]\ntype = 'list'\nof = 'int'\ndefault = []\n";
+            dir.write("build/CashShop.toml", &(plugin("CashShop", "3.0.0", "") + icon + order));
+            dir.write("build/CashShop.dll", "new");
+            dir.write("client/plugins/CashShop.toml", &(plugin("CashShop", "1.2.2", "") + icon + "value = true\n"));
+            dir.write("client/plugins/CashShopCustomization.toml", &(plugin(CUSTOMIZATION, "2.1.2", "") + order + "value = [9, 3]\n"));
+            dir.write("client/plugins/CashShopCustomization.dll", "old");
+            dir.write("client/plugins/CashShopCustomization.pdb", "symbols");
+            dir.write("client/plugins/disabled.txt", &format!("B\n{off}\n"));
+            client.install(&build, &["CashShop".into()], false, &Processes::new(), &mut Vec::new()).unwrap();
+            let text = fs::read_to_string(client.plugins.join("CashShop.toml")).unwrap();
+            assert_eq!(text.contains("value = true"), moved);
+            assert_eq!(text.contains("value = [9, 3]"), tabs);
+            let names = manifest::read_disabled(&client.plugins);
+            assert!(is_disabled(&names, "B"));
+            assert_eq!(is_disabled(&names, "CashShop"), disabled);
+            assert!(!is_disabled(&names, CUSTOMIZATION));
+            for ext in ["dll", "toml", "pdb"] {
+                assert!(!client.plugins.join(format!("{CUSTOMIZATION}.{ext}")).exists());
+            }
+        }
     }
 
     #[test]
