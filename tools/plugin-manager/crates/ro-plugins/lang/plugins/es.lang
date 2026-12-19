@@ -1083,6 +1083,31 @@ CashShop.PreviewInTrader.description=Lee la lista de objetos del comerciante de 
 CashShop.BuyLimit.label=Máximo de un objeto por compra
 CashShop.BuyLimit.description=La mayor cantidad de un mismo objeto que acepta el carrito de la tienda de cash; el juego permite 100.
 
+# CashShopCustomization
+CashShopCustomization.description=Personaliza las pestañas de la tienda de objetos nativa y busca por nombre, clase y nivel.
+CashShopCustomization.ManageTabs.label=Elegir las pestañas visibles y su orden
+CashShopCustomization.TabOrder.label=ID de pestañas de izquierda a derecha
+CashShopCustomization.TabOrder.description=Usa cada ID una sola vez. El juego muestra 0–7 y 9. El 8 se reserva para promociones y el 9 para límites por cuenta.
+CashShopCustomization.UseNames.label=Mostrar nombres personalizados en las pestañas
+CashShopCustomization.Names.label=Nombres cortos por ID
+CashShopCustomization.Names.description=Empieza por el ID 0 sin importar el orden. Deja una entrada vacía para conservar el original.
+CashShopCustomization.UseTooltips.label=Personalizar la ayuda de las pestañas
+CashShopCustomization.Tooltips.label=Texto al pasar el ratón por ID, desde el 0
+CashShopCustomization.UseImages.label=Personalizar imágenes de las pestañas
+CashShopCustomization.UseImages.description=Elige archivos BMP de 56 × 31 y 24 bits sin compresión. Empieza por el ID 0 en cada lista. Las entradas vacías conservan las imágenes originales.
+CashShopCustomization.NormalImages.label=Imágenes normales por ID
+CashShopCustomization.SelectedImages.label=Imágenes de selección por ID
+CashShopCustomization.DisabledImages.label=Imágenes de pestañas desactivadas por ID
+CashShopCustomization.GlobalClass.label=Filtrar todas las pestañas por clase
+CashShopCustomization.GlobalClass.description=Usa las clases de equipo del cliente. Se excluyen los objetos sin código de clase conocido.
+CashShopCustomization.GlobalLevel.label=Filtrar todas las pestañas por nivel
+CashShopCustomization.GlobalLevel.description=Muestra objetos cuyo nivel mínimo en descripciones compatibles en inglés no supera el valor indicado. Excluye niveles desconocidos. No comprueba los requisitos del servidor.
+CashShopCustomization.TabSearch.label=Buscar en la pestaña seleccionada
+CashShopCustomization.TabClass.label=Filtrar la pestaña seleccionada por clase
+CashShopCustomization.TabClass.description=Usa las clases de equipo del cliente. Se excluyen los objetos sin código de clase conocido.
+CashShopCustomization.TabLevel.label=Filtrar la pestaña seleccionada por nivel
+CashShopCustomization.TabLevel.description=Muestra objetos cuyo nivel mínimo en descripciones compatibles en inglés no supera el valor indicado. Excluye niveles desconocidos. No comprueba los requisitos del servidor.
+
 # ClickArea
 ClickArea.description=Reduce el rectángulo mínimo clicable que el cliente impone a los actores (40 px por cada 640 px de ancho), objetos y unidades de habilidad (34), manteniendo su escala con el ancho de la ventana.
 ClickArea.Shift.label=Factor de reducción

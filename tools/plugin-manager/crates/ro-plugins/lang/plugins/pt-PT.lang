@@ -1083,6 +1083,31 @@ CashShop.PreviewInTrader.description=Lê a lista de itens do comerciante de pont
 CashShop.BuyLimit.label=Máximo de um item por compra
 CashShop.BuyLimit.description=A maior quantidade de um mesmo item que o carrinho da loja de cash aceita; o jogo permite 100.
 
+# CashShopCustomization
+CashShopCustomization.description=Personalize os separadores da loja nativa e pesquise por nome, classe e nível.
+CashShopCustomization.ManageTabs.label=Escolher os separadores visíveis e a sua ordem
+CashShopCustomization.TabOrder.label=IDs dos separadores da esquerda para a direita
+CashShopCustomization.TabOrder.description=Use cada ID uma vez. O jogo mostra 0–7 e 9. O 8 está reservado para promoções e o 9 para limites por conta.
+CashShopCustomization.UseNames.label=Mostrar nomes personalizados nos separadores
+CashShopCustomization.Names.label=Nomes curtos por ID
+CashShopCustomization.Names.description=Comece pelo ID 0, independentemente da ordem. Deixe a entrada vazia para manter o original.
+CashShopCustomization.UseTooltips.label=Personalizar sugestões dos separadores
+CashShopCustomization.Tooltips.label=Texto ao passar o rato por ID, a partir de 0
+CashShopCustomization.UseImages.label=Personalizar imagens dos separadores
+CashShopCustomization.UseImages.description=Escolha ficheiros BMP de 56 × 31 e 24 bits sem compressão. Comece pelo ID 0 em cada lista. As entradas vazias mantêm as imagens originais.
+CashShopCustomization.NormalImages.label=Imagens normais por ID
+CashShopCustomization.SelectedImages.label=Imagens de seleção por ID
+CashShopCustomization.DisabledImages.label=Imagens de separadores desativados por ID
+CashShopCustomization.GlobalClass.label=Filtrar todos os separadores por classe
+CashShopCustomization.GlobalClass.description=Usa as classes de equipamento do cliente. Exclui itens sem código de classe conhecido.
+CashShopCustomization.GlobalLevel.label=Filtrar todos os separadores por nível
+CashShopCustomization.GlobalLevel.description=Mostra itens cujo nível mínimo nas descrições compatíveis em inglês não excede o valor indicado. Exclui níveis desconhecidos. Não verifica os requisitos do servidor.
+CashShopCustomization.TabSearch.label=Pesquisar no separador selecionado
+CashShopCustomization.TabClass.label=Filtrar o separador selecionado por classe
+CashShopCustomization.TabClass.description=Usa as classes de equipamento do cliente. Exclui itens sem código de classe conhecido.
+CashShopCustomization.TabLevel.label=Filtrar o separador selecionado por nível
+CashShopCustomization.TabLevel.description=Mostra itens cujo nível mínimo nas descrições compatíveis em inglês não excede o valor indicado. Exclui níveis desconhecidos. Não verifica os requisitos do servidor.
+
 # ClickArea
 ClickArea.description=Reduz o retângulo clicável mínimo que o cliente impõe aos atores (40 px por cada 640 px de largura), itens e unidades de habilidade (34), mantendo a escala com a largura da janela.
 ClickArea.Shift.label=Fator de redução

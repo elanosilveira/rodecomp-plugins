@@ -1083,6 +1083,31 @@ CashShop.PreviewInTrader.description=Reads the cash-point trader item list (ZC_P
 CashShop.BuyLimit.label=Most of one item per purchase
 CashShop.BuyLimit.description=The largest quantity of one item the cash shop cart accepts; the game allows 100.
 
+# CashShopCustomization
+CashShopCustomization.description=Customize the native Cash Shop tabs and search by item name, class and level.
+CashShopCustomization.ManageTabs.label=Choose visible tabs and their order
+CashShopCustomization.TabOrder.label=Tab IDs from left to right
+CashShopCustomization.TabOrder.description=Use each ID once. The game shows 0–7 and 9. ID 8 is reserved for promotions and 9 for account limits.
+CashShopCustomization.UseNames.label=Show custom names on tabs
+CashShopCustomization.Names.label=Short names by ID
+CashShopCustomization.Names.description=Start at ID 0 regardless of tab order. Leave an entry blank to keep the original.
+CashShopCustomization.UseTooltips.label=Customize tab tooltips
+CashShopCustomization.Tooltips.label=Hover text by ID, starting at 0
+CashShopCustomization.UseImages.label=Customize tab images
+CashShopCustomization.UseImages.description=Choose 56 × 31 uncompressed 24-bit BMP files. Start at ID 0 in each list. Empty entries keep the original images.
+CashShopCustomization.NormalImages.label=Normal images by ID
+CashShopCustomization.SelectedImages.label=Selected images by ID
+CashShopCustomization.DisabledImages.label=Disabled images by ID
+CashShopCustomization.GlobalClass.label=Filter all tabs by class
+CashShopCustomization.GlobalClass.description=Uses the client’s equipment class list. Items without a known class code are excluded.
+CashShopCustomization.GlobalLevel.label=Filter all tabs by level
+CashShopCustomization.GlobalLevel.description=Shows items whose minimum level in a supported English tooltip is at or below your entry. Unknown levels are excluded. This does not check server eligibility.
+CashShopCustomization.TabSearch.label=Search the selected tab
+CashShopCustomization.TabClass.label=Filter the selected tab by class
+CashShopCustomization.TabClass.description=Uses the client’s equipment class list. Items without a known class code are excluded.
+CashShopCustomization.TabLevel.label=Filter the selected tab by level
+CashShopCustomization.TabLevel.description=Shows items whose minimum level in a supported English tooltip is at or below your entry. Unknown levels are excluded. This does not check server eligibility.
+
 # ClickArea
 ClickArea.description=Shrinks the minimum clickable rectangle the client forces on actors (40 px per 640 px of width), items and skill units (34), keeping its scaling with the window width.
 ClickArea.Shift.label=Shrink factor
