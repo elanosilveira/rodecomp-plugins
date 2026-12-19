@@ -55,6 +55,7 @@ Results results;
 std::string jobLabel;
 constexpr char levelCaption[] = "Min Lv";
 constexpr int rowY = 516, rowHeight = 18, gap = 6;
+constexpr int pointsLabelX = 550, pointsLabelY = 450, currencyRight = 708;
 constexpr int jobWidth = 108, scopeWidth = 90;
 int captionX;
 
@@ -268,7 +269,7 @@ struct ShopHook : UICashShopWnd {
     // Keep the amount aligned with the currency suffix and leave room for editing.
     if (!g_session.m_launchPassCommandLine) {
       const auto& box = m_pointsEdit->geometry;
-      const int labelEnd = 550 + TextWidth(LookupMessage(MSI_CASHSHOP_FREE_POINT_TO_USE), 0, 0, 12, 0, 0);
+      const int labelEnd = pointsLabelX + TextWidth(LookupMessage(MSI_CASHSHOP_FREE_POINT_TO_USE), 0, 0, 12, 0, 0);
       const int shift = std::min(labelEnd + 4 - box.x, box.width - 36);
       if (shift > 0) {
         m_pointsEdit->Move(box.x + shift, box.y);
@@ -324,14 +325,31 @@ struct ShopHook : UICashShopWnd {
     DrawTextAt(box.x + box.width - 13, rowY + 3, dropdown == id ? "^" : "v", 0, 0, 12, 0, 1, 0);
   }
 
+  void paintPointsRow(const BitmapImage& skin) {
+    const auto& box = m_pointsEdit->geometry;
+    constexpr int rowEnd = 711; // Exclusive right edge of the inset in both native skins.
+    if (!skin.pixels || skin.width < rowEnd || skin.height < box.y + box.height) return;
+
+    // The skin bakes a recessed amount box into the panel. Render this entire
+    // row as flat content, sharing the panel color with the native editable field.
+    const auto panel = skin.pixels[box.y * skin.width + pointsLabelX];
+    const int red = (panel >> 16) & 255, green = (panel >> 8) & 255, blue = panel & 255;
+    if (m_pointsEdit->red != red || m_pointsEdit->green != green || m_pointsEdit->blue != blue)
+      m_pointsEdit->Background(red, green, blue);
+    FillRegion(pointsLabelX, box.y, rowEnd - pointsLabelX, box.height, RGB(red, green, blue));
+    DrawTextAt(pointsLabelX, pointsLabelY, LookupMessage(MSI_CASHSHOP_FREE_POINT_TO_USE), 0, 0, 12, 0, 0, 0);
+    DrawRightAlignedText(currencyRight, pointsLabelY, "C", 0, 0, 12, 0, 0);
+  }
+
   void PaintDetour() {
     (this->*paintShop)();
-    if (!tabSearch && !options[0].enabled()) return;
-    // Replace only the bitmap's embedded search box with the adjacent skin stripes.
     static const std::string regular = std::string(g_uiTexturePathPrefix) + "cashshop\\img_shop_bg.bmp";
     static const std::string limited = std::string(g_uiTexturePathPrefix) + "cashshop\\img_shop_bg2.bmp";
     const auto& skin = m_selectedTab == CASHSHOP_TAB_ACCOUNT_LIMITED ? limited : regular;
     auto* bg = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(skin.c_str())));
+    if (bg && !g_session.m_launchPassCommandLine) paintPointsRow(bg->image);
+    if (!tabSearch && !options[0].enabled()) return;
+    // Replace only the bitmap's embedded search box with the adjacent skin stripes.
     for (int x = 90; x < 448; x += 88)
       DrawBitmapRegion(x, 515, bg, false, false, 2, 515, 2 + std::min(88, 448 - x), 538);
     if (tabSearch) drawSelector(ScopeButton, scopes[scope]);
@@ -561,7 +579,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
             options[1].byClass, options[1].byLevel);
   return ro::HookVirtual<&UICashShopWnd::OnCreate>(host, &ShopHook::CreateDetour, createShop, kName) &&
          (!(manage || searches) || ro::HookVirtual<&UICashShopWnd::SendMsg>(host, &ShopHook::MessageDetour, sendShop, kName)) &&
-         (!searches || ro::HookVirtual<&UICashShopWnd::Paint>(host, &ShopHook::PaintDetour, paintShop, kName)) &&
+         ro::HookVirtual<&UICashShopWnd::Paint>(host, &ShopHook::PaintDetour, paintShop, kName) &&
          (!searches || ro::HookVirtual<&UIEditCtrl::OnBeginEdit>(host, &EditHook::BeginEditDetour, beginEdit, kName)) &&
          (!searches || ro::HookVirtual<&UICashShopWnd::OnProcess>(host, &ShopHook::ProcessDetour, processShop, kName)) &&
          (!(images || order.size() == 10) || ro::HookVirtual<&UIBmpRadioBtn::Paint>(host, &RadioHook::PaintDetour, paintRadio, kName)) &&

@@ -1,6 +1,6 @@
 name = "CashShopCustomization"
 category = "Interface"
-version = "2.1.0"
+version = "2.1.2"
 libs = ["shlwapi.lib"]
 description = "Customize the native Cash Shop tabs and search by item name, class and level."
 
