@@ -31,6 +31,7 @@ namespace recorder {
     Quality quality = Quality::High;
     EncoderChoice encoder = EncoderChoice::Auto;
     int maxFps = 60;
+    bool audio = false;  // WASAPI process loopback only
     Area area;
     std::wstring folder;  // absolute
   };
@@ -51,7 +52,9 @@ namespace recorder {
   bool CreateFolders(const std::wstring& folder);
   bool Start(const Config& config, std::wstring& error);
   // Game thread. No more frames are accepted; the thread writes the queued ones and finishes the file.
-  void Stop();
+  void Stop(bool discard = false);
+  void SetPaused(bool paused);
+  bool Paused();
   // Waits for the encoder thread to finish the file (process exit).
   void Join(unsigned milliseconds);
   // Recording or still finishing a file.

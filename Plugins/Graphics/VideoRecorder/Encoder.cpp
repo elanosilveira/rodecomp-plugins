@@ -1,4 +1,5 @@
 #include "Encoder.h"
+#include "Audio.h"
 
 #include <mfapi.h>
 #include <mfidl.h>
@@ -20,6 +21,7 @@ namespace recorder {
     struct Slot {
       std::vector<std::uint8_t> pixels;  // BGRA, width * 4 bytes per row
       long long presented = 0;
+      long long skipped = 0, resumedAt = 0;
       bool filled = false;
     };
 
@@ -35,13 +37,17 @@ namespace recorder {
       unsigned width = 0, height = 0;  // the frame size of this recording, set by its first frame
       bool ready = false;              // the writer is open: until then only the first frame (its size) is kept
       bool stopping = false;
+      bool discard = false;
+      long long pausedAt = 0, skipped = 0, resumedAt = 0;
       long long interval = 0;          // QueryPerformanceCounter ticks between recorded frames
       long long due = 0;               // the capture side's next allowed frame time
       long long first = 0;             // the first frame's time
+      long long stopped = 0;           // last instant of game audio, before draining queued frames
     } g;
 
     // Read without the lock by Accepting, the capture side's per-frame test.
     volatile LONG g_accepting = 0;
+    volatile LONG g_paused = 0;
 
     template <class T>
     struct Com {
@@ -86,6 +92,8 @@ namespace recorder {
 
     struct Writer {
       Com<IMFSinkWriter> sink;
+      std::unique_ptr<Audio> audio;
+      const wchar_t* error = L"The video encoder could not start";
       DWORD stream = 0;
       bool hardware = false;
       LONGLONG duration = 0;  // 100 ns, one frame at MaxFps
@@ -139,17 +147,31 @@ namespace recorder {
 
         // Quality-based variable bit rate: the encoder spends bits where the picture needs them (busy scenes) and
         // almost none on a still interface. Encoders without that mode keep the average bit rate above. A key frame
-        // every two seconds keeps seeking quick; B-frames are left to encoders that accept them.
+        // every two seconds keeps seeking quick. Avoid B-frame reordering with sound: the software encoder
+        // otherwise offsets video presentation by a frame (up to 100 ms) relative to AAC.
         Com<IMFAttributes> encoding;
         hr = MFCreateAttributes(&encoding, 5);
         if (SUCCEEDED(hr)) hr = encoding->SetUINT32(CODECAPI_AVEncCommonRateControlMode, eAVEncCommonRateControlMode_Quality);
         if (SUCCEEDED(hr)) hr = encoding->SetUINT32(CODECAPI_AVEncCommonQuality, QualityLevel(config.quality));
         if (SUCCEEDED(hr)) hr = encoding->SetUINT32(CODECAPI_AVEncMPVGOPSize, static_cast<UINT32>(config.maxFps * 2));
-        if (SUCCEEDED(hr)) hr = encoding->SetUINT32(CODECAPI_AVEncMPVDefaultBPictureCount, 2);
+        if (SUCCEEDED(hr)) hr = encoding->SetUINT32(CODECAPI_AVEncMPVDefaultBPictureCount, config.audio ? 0 : 2);
         if (SUCCEEDED(hr)) hr = encoding->SetUINT32(CODECAPI_AVEncCommonQualityVsSpeed, useHardware ? 100 : 50);
         if (SUCCEEDED(hr)) hr = sink->SetInputMediaType(stream, input.p, encoding.p);
-        if (SUCCEEDED(hr)) hr = sink->BeginWriting();
         if (FAILED(hr)) return hr;
+        if (config.audio) {
+          audio = std::make_unique<Audio>();
+          error = L"The AAC audio encoder could not start";
+          hr = audio->Configure(sink.p);
+          if (FAILED(hr)) return hr;
+          error = L"The MP4 writer could not start with game audio";
+        }
+        hr = sink->BeginWriting();
+        if (FAILED(hr)) return hr;
+        if (audio) {
+          error = L"Game audio unavailable (requires Windows build 20348 or later). Turn sound off to record video only";
+          hr = audio->Start();
+          if (FAILED(hr)) return hr;
+        }
 
         // Which encoder the sink writer picked: a hardware MFT carries its device's URL.
         Com<IMFSinkWriterEx> ex;
@@ -250,19 +272,39 @@ namespace recorder {
 
       std::vector<std::uint8_t> frame;
       unsigned written = 0;
+      LONGLONG origin = 0;
+      bool failed = false;
       for (;;) {
         AcquireSRWLockExclusive(&g.lock);
-        while (!g.slots[g.oldest].filled && !g.stopping) SleepConditionVariableSRW(&g.wake, &g.lock, INFINITE, 0);
-        if (!g.slots[g.oldest].filled) {
+        // The MP4 sink throttles a stream that gets too far ahead of the other. During a loading screen, keep
+        // both moving by holding the last picture at 5 fps, well below even the lowest MaxFps setting.
+        Slot& slot = g.slots[g.oldest];
+        while (!slot.filled && !g.stopping) {
+          const DWORD timeout = written && writer->audio && !g.pausedAt ? 200 : INFINITE;
+          if (!SleepConditionVariableSRW(&g.wake, &g.lock, timeout, 0) && GetLastError() == ERROR_TIMEOUT) break;
+        }
+        if (g.discard) {
           ReleaseSRWLockExclusive(&g.lock);
           break;
         }
-        Slot& slot = g.slots[g.oldest];
-        frame.swap(slot.pixels);  // the slot gets the previous frame's buffer back, already the right size
-        const long long presented = slot.presented;
+        long long presented;
+        // Each queued frame keeps the pause offset in effect when it was captured.
+        const long long skipped = slot.filled ? slot.skipped : g.skipped;
+        const long long resumedAt = slot.filled ? slot.resumedAt : g.resumedAt;
+        if (slot.filled) {
+          frame.swap(slot.pixels);  // the slot gets the previous frame's buffer back, already the right size
+          presented = slot.presented;
+          slot.filled = false;
+          g.oldest = (g.oldest + 1) % kSlots;
+        } else if (g.stopping) {
+          ReleaseSRWLockExclusive(&g.lock);
+          break;
+        } else {
+          LARGE_INTEGER now;
+          QueryPerformanceCounter(&now);
+          presented = now.QuadPart - skipped;
+        }
         const unsigned width = g.width, height = g.height;
-        slot.filled = false;
-        g.oldest = (g.oldest + 1) % kSlots;
         ReleaseSRWLockExclusive(&g.lock);
 
         // Encoders need even dimensions: an odd last column or row is left out.
@@ -270,16 +312,16 @@ namespace recorder {
           writer = std::make_unique<Writer>();
           const bool tryHardware = config.encoder != EncoderChoice::Software;
           HRESULT hr = writer->Open(path, config, hevc, tryHardware, width & ~1u, height & ~1u);
-          if (FAILED(hr) && config.encoder == EncoderChoice::Auto) {
+          if (FAILED(hr) && config.encoder == EncoderChoice::Auto && !writer->audio) {
             Log("%s: hardware encoder unavailable for %s (0x%08X), encoding on the processor", path, hr);
             writer = std::make_unique<Writer>();
             DeleteFileW(path.c_str());
             hr = writer->Open(path, config, hevc, false, width & ~1u, height & ~1u);
           }
           if (FAILED(hr)) {
+            SetFailed(writer->error, hr);
             writer.reset();
             DeleteFileW(path.c_str());
-            SetFailed(L"The video encoder could not start", hr);
             return;
           }
           // Opening the writer takes a while (a quarter second on a graphics card encoder). The frame that gave the
@@ -295,9 +337,20 @@ namespace recorder {
           continue;
         }
         const LONGLONG time = static_cast<LONGLONG>((presented - g.first) * 10000000.0 / frequency.QuadPart);
+        if (writer->audio) {
+          origin = static_cast<LONGLONG>((g.first + skipped) * 10000000.0 / frequency.QuadPart);
+          const LONGLONG resume = static_cast<LONGLONG>(resumedAt * 10000000.0 / frequency.QuadPart);
+          const HRESULT hr = writer->audio->Write(writer->sink.p, origin, time, false, resume);
+          if (FAILED(hr)) {
+            SetFailed(L"Recording game audio failed", hr);
+            failed = true;
+            break;
+          }
+        }
         const HRESULT hr = writer->Write(frame.data(), width * 4, time);
         if (FAILED(hr)) {
           SetFailed(L"Writing the video failed", hr);
+          failed = true;
           break;
         }
         ++written;
@@ -309,17 +362,56 @@ namespace recorder {
         ReleaseSRWLockExclusive(&g.lock);
       }
 
+      if (g.discard) {
+        const bool opened = writer != nullptr;
+        writer.reset();
+        if (opened && !DeleteFileW(path.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND) {
+          SetFailed(L"Cannot discard the recording", HRESULT_FROM_WIN32(GetLastError()));
+        } else {
+          AcquireSRWLockExclusive(&g.lock);
+          g.status = Status{};
+          ReleaseSRWLockExclusive(&g.lock);
+        }
+        return;
+      }
       if (writer) {
+        if (writer->audio && written && !failed) {
+          const LONGLONG until = g.stopped ? static_cast<LONGLONG>((g.stopped - g.first) * 10000000.0 / frequency.QuadPart)
+                                          : writer->last + writer->duration;
+          origin = static_cast<LONGLONG>((g.first + g.skipped) * 10000000.0 / frequency.QuadPart);
+          const LONGLONG resume = static_cast<LONGLONG>(g.resumedAt * 10000000.0 / frequency.QuadPart);
+          const HRESULT hr = writer->audio->Write(writer->sink.p, origin, until, true, resume);
+          if (FAILED(hr)) {
+            SetFailed(L"Finishing game audio failed", hr);
+            failed = true;
+          } else if (until >= writer->last + 2 * writer->duration) {
+            // Stop can fall between holds. Extend the picture to the final audible instant as well.
+            const HRESULT held = writer->Write(frame.data(), g.width * 4, until - writer->duration);
+            if (FAILED(held)) {
+              SetFailed(L"Writing the last frame failed", held);
+              failed = true;
+            } else {
+              AcquireSRWLockExclusive(&g.lock);
+              ++g.status.frames;
+              g.status.seconds = static_cast<double>(until) / 1e7;
+              ReleaseSRWLockExclusive(&g.lock);
+            }
+          }
+        }
+        writer->audio.reset();
         const HRESULT hr = writer->sink->Finalize();
         writer.reset();
-        if (FAILED(hr)) Log("%s: finishing %s failed (0x%08X)", path, hr);
+        if (FAILED(hr) && written && !failed) {
+          SetFailed(L"Finishing the MP4 failed", hr);
+          failed = true;
+        }
       }
       const unsigned long long bytes = FileSize(path);
       AcquireSRWLockExclusive(&g.lock);
       g.status.bytes = bytes;
       ReleaseSRWLockExclusive(&g.lock);
       if (!written) DeleteFileW(path.c_str());
-      else Log("%s: saved %s", path, S_OK);
+      else if (!failed) Log("%s: saved %s", path, S_OK);
     }
 
     DWORD WINAPI Run(void*) {
@@ -356,12 +448,11 @@ namespace recorder {
   }
 
   bool Start(const Config& config, std::wstring& error) {
-    if (Busy()) {
+    if (Busy() || (g.thread && WaitForSingleObject(g.thread, 0) != WAIT_OBJECT_0)) {
       error = L"A recording is still being saved";
       return false;
     }
     if (g.thread) {
-      WaitForSingleObject(g.thread, INFINITE);
       CloseHandle(g.thread);
       g.thread = nullptr;
     }
@@ -376,6 +467,16 @@ namespace recorder {
     std::wstring path = config.folder;
     while (!path.empty() && (path.back() == L'\\' || path.back() == L'/')) path.pop_back();
     path += name;
+    // A quick restart within the same second must never overwrite or discard a previous clip.
+    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) {
+      path.resize(path.size() - 4);
+      const auto base = path.size();
+      for (unsigned n = 2; ; ++n) {
+        path.resize(base);
+        path += L"_" + std::to_wstring(n) + L".mp4";
+        if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) break;
+      }
+    }
 
     LARGE_INTEGER frequency;
     QueryPerformanceFrequency(&frequency);
@@ -388,25 +489,53 @@ namespace recorder {
     g.width = g.height = 0;
     g.ready = false;
     g.stopping = false;
+    g.discard = false;
+    g.pausedAt = g.skipped = g.resumedAt = 0;
+    InterlockedExchange(&g_paused, 0);
     g.interval = frequency.QuadPart / config.maxFps;
     g.due = 0;
-    g.first = 0;
-    ReleaseSRWLockExclusive(&g.lock);
+    g.first = g.stopped = 0;
     g.thread = CreateThread(nullptr, 0, Run, nullptr, 0, nullptr);
     if (!g.thread) {
-      AcquireSRWLockExclusive(&g.lock);
       g.status.state = State::Idle;
       ReleaseSRWLockExclusive(&g.lock);
       error = L"The recording thread could not start";
       return false;
     }
+    // Publish before SetFailed can acquire the lock, even if the worker fails immediately.
     InterlockedExchange(&g_accepting, 1);
+    ReleaseSRWLockExclusive(&g.lock);
     return true;
   }
 
-  void Stop() {
+  bool Paused() { return g_accepting && g_paused; }
+
+  void SetPaused(bool paused) {
+    AcquireSRWLockExclusive(&g.lock);
+    if (!g.stopping && paused != (g.pausedAt != 0)) {
+      LARGE_INTEGER now;
+      QueryPerformanceCounter(&now);
+      if (paused) g.pausedAt = now.QuadPart;
+      else {
+        if (g.first) g.skipped += now.QuadPart - g.pausedAt;
+        g.pausedAt = 0;
+        g.resumedAt = now.QuadPart;
+      }
+      InterlockedExchange(&g_paused, paused);
+    }
+    ReleaseSRWLockExclusive(&g.lock);
+    WakeConditionVariable(&g.wake);
+  }
+
+  void Stop(bool discard) {
     InterlockedExchange(&g_accepting, 0);
     AcquireSRWLockExclusive(&g.lock);
+    if (!g.stopping && g.config.audio) {
+      LARGE_INTEGER now;
+      QueryPerformanceCounter(&now);
+      g.stopped = (g.pausedAt ? g.pausedAt : now.QuadPart) - g.skipped;
+    }
+    if (!g.stopping) g.discard = discard;
     g.stopping = true;
     if (g.status.state == State::Recording) g.status.state = State::Saving;
     ReleaseSRWLockExclusive(&g.lock);
@@ -429,7 +558,7 @@ namespace recorder {
   }
 
   bool Due(long long now) {
-    if (!g_accepting) return false;
+    if (!g_accepting || g_paused) return false;
     // A frame within an eighth of the interval of its due time counts as on time, so a game running at exactly
     // MaxFps is not halved by timer jitter. Falling behind does not build up a burst of catch-up frames.
     if (now + g.interval / 8 < g.due) return false;
@@ -440,7 +569,7 @@ namespace recorder {
   void Submit(const void* pixels, unsigned pitch, unsigned width, unsigned height, long long presented) {
     if (width < 2 || height < 2) return;
     AcquireSRWLockExclusive(&g.lock);
-    if (g.stopping) {
+    if (g.stopping || g.pausedAt) {
       ReleaseSRWLockExclusive(&g.lock);
       return;
     }
@@ -494,8 +623,10 @@ namespace recorder {
     } else {
       for (unsigned y = 0; y < height; ++y) std::memcpy(&slot.pixels[y * row], source + static_cast<std::size_t>(y) * pitch, row);
     }
-    if (g.ready && !g.first) g.first = presented;
-    slot.presented = presented;
+    slot.skipped = g.skipped;
+    slot.resumedAt = g.resumedAt;
+    slot.presented = presented - g.skipped;
+    if (g.ready && !g.first) g.first = slot.presented;
     slot.filled = true;
     g.next = (g.next + 1) % kSlots;
     ReleaseSRWLockExclusive(&g.lock);

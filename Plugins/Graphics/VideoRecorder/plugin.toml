@@ -1,8 +1,8 @@
 name = "VideoRecorder"
 category = "Graphics"
-version = "2.2.2"
+version = "2.4.1"
 description = "Records the game window, interface included, to MP4 videos. Start and stop it from the in-game control panel or with a key of your choice. Nothing is recorded until you start it. With the DirectX 12, Vulkan or OpenGL renderer the game runs slower while recording."
-libs = ["mfplat.lib", "mfreadwrite.lib", "mfuuid.lib", "ole32.lib", "user32.lib", "gdi32.lib", "shell32.lib"]
+libs = ["mfplat.lib", "mfreadwrite.lib", "mfuuid.lib", "mmdevapi.lib", "ole32.lib", "user32.lib", "gdi32.lib", "gdiplus.lib", "shell32.lib"]
 
 [settings.Area]
 type = "string"

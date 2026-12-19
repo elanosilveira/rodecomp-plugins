@@ -13,12 +13,15 @@
 //   RendererCore offers no asynchronous readback yet, so that read waits for the frame on the GPU.
 // - Hotkey: polled in the same CMode::TakeScreenshot detour, only while the game window has the focus.
 // - GameControl discovers the panel and recording operations through optional exports (no dependency).
+// - The floating controls and selection outline are owned Windows popups, outside the recorded back buffer.
+//   With cursor capture off, CMode::DrawCursor is replaced for the clip by a desktop pointer, also outside the video.
 // - ShutdownManagers (hooked): a recording still running when the game closes is finished, so the file plays.
 #include "RoPlugin.h"
 
 #include "Capture.h"
 #include "Encoder.h"
 #include "Selector.h"
+#include "Toolbar.h"
 #include "../../System/GameControl/ExtensionApi.h"
 #include <jsoncons/json.hpp>
 
@@ -29,6 +32,7 @@
 
 #include <cstdio>
 #include <cwchar>
+#include <deque>
 #include <iterator>
 #include <string>
 
@@ -43,6 +47,15 @@ namespace recorder {
     Area g_clipArea;           // includes a possible one-clip override from GameControl
     Hotkey g_hotkey = Hotkey::None;
     bool g_keyHeld;
+    bool g_toolbarOpen, g_panelWasVisible;
+    bool g_captureCursor = true, g_wasRecording;
+    int g_delay;
+    ULONGLONG g_startAt;
+    struct Command { ToolbarAction action; int value; };
+    std::deque<Command> g_commands;
+    void (CMode::*g_drawCursor)();
+    bool g_showedPointer;
+    HCURSOR g_previousCursor;
     unsigned g_lastFrame;      // CRenderer::frame at the last plugin renderer read
     bool g_readbackAsked;      // RendererCore_RequestReadback was called for the frame being drawn
     std::wstring g_lastError;  // the last failure to start, for the panel
@@ -67,7 +80,8 @@ namespace recorder {
       return Accepting();
     }
 
-    bool StartRecording(const Config& config = g_config) {
+    bool StartRecording(const Config& config) {
+      g_startAt = 0;
       if (Selecting()) {
         g_lastError = L"Confirm or cancel the area selection first";
         return false;
@@ -93,9 +107,89 @@ namespace recorder {
 
     // The DirectX 9 copies still on the GPU are read first: they are the recording's last frames.
     void StopRecording() {
+      g_startAt = 0;
       if (!Recording()) return;
       FlushDX9();
       Stop();
+    }
+
+    void ShowSettings() {
+      const HMODULE module = GetModuleHandleW(L"GameControl.dll");
+      const auto show = module ? reinterpret_cast<decltype(&gamecontrol::GameControl_ShowPanel)>(
+          GetProcAddress(module, "GameControl_ShowPanel")) : nullptr;
+      if (!show || !show(&kPanel))
+        MessageBoxW(hWnd, L"Enable GameControl 2.3 or later to open recorder settings.", L"Video recorder", MB_ICONINFORMATION);
+    }
+
+    int Countdown(ULONGLONG now) {
+      return g_startAt > now ? static_cast<int>((g_startAt - now + 999) / 1000) : 0;
+    }
+
+    void StartInteractive() {
+      if (StartRecording(g_config)) g_toolbarOpen = true;
+      else if (g_toolbarOpen && !Selecting()) ShowSettings();
+    }
+
+    void ToggleRecording() {
+      if (Recording() || g_startAt) StopRecording();
+      else if (g_delay && !Selecting() && !Busy()) {
+        g_lastError.clear();
+        g_toolbarOpen = true;
+        g_startAt = GetTickCount64() + g_delay * 1000;
+      } else StartInteractive();
+    }
+
+    // Never flush the renderer or destroy the toolbar inside its own mouse handler.
+    void DispatchCommands() {
+      while (!g_commands.empty()) {
+        const auto [action, value] = g_commands.front();
+        g_commands.pop_front();
+        switch (action) {
+        case ToolbarAction::Record: ToggleRecording(); break;
+        case ToolbarAction::Pause:
+          if (Recording()) {
+            if (!Paused()) FlushDX9();
+            SetPaused(!Paused());
+          }
+          break;
+        case ToolbarAction::Cancel:
+          if (Recording()) {
+            const bool resume = !Paused();
+            if (resume) {
+              FlushDX9();
+              SetPaused(true);
+            }
+            if (MessageBoxW(hWnd, L"Discard this recording without saving?", L"Video recorder",
+                            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES) Stop(true);
+            else if (resume) SetPaused(false);
+          }
+          break;
+        case ToolbarAction::Select:
+          if (!Recording() && !g_startAt && g_renderer) {
+            SetArea({});
+            CloseToolbar();
+            SelectArea(hWnd, g_renderer->viewport.width, g_renderer->viewport.height, g_config.area);
+          }
+          break;
+        case ToolbarAction::Delay: g_delay = value; break;
+        case ToolbarAction::Audio: g_config.audio = value != 0; break;
+        case ToolbarAction::Cursor: g_captureCursor = value != 0; break;
+        case ToolbarAction::Settings: ShowSettings(); break;
+        case ToolbarAction::Close:
+          g_startAt = 0;
+          g_toolbarOpen = false;
+          CloseToolbar();
+          break;
+        }
+      }
+      if (g_startAt && GetTickCount64() >= g_startAt) StartInteractive();
+    }
+
+    void RestorePointer() {
+      if (!g_showedPointer) return;
+      ShowCursor(FALSE);
+      SetCursor(g_previousCursor);
+      g_showedPointer = false;
     }
 
     // A plugin renderer's frame, read right after it was presented.
@@ -123,7 +217,7 @@ namespace recorder {
         g_renderer->backBuffer.pixels = nullptr;
       }
       // The next frame stays readable after its Present (flip-discard swap chains drop the back buffer).
-      g_readbackAsked = Recording() && request();
+      g_readbackAsked = Recording() && !Paused() && request();
     }
 
     bool HotkeyDown() {
@@ -141,8 +235,7 @@ namespace recorder {
       if (g_hotkey == Hotkey::None) return;
       const bool down = HotkeyDown() && GetForegroundWindow() == hWnd;
       if (down && !g_keyHeld) {
-        if (Recording()) StopRecording();
-        else StartRecording();
+        ToggleRecording();
       }
       g_keyHeld = down;
     }
@@ -176,7 +269,8 @@ namespace recorder {
         {"start_error", Utf8(g_lastError)}, {"area", AreaInfo(g_config.area)}, {"selecting", Selecting()},
         {"codec", kCodecs[static_cast<int>(g_config.codec)]}, {"quality", kQualities[static_cast<int>(g_config.quality)]},
         {"encoder", kEncoders[static_cast<int>(g_config.encoder)]}, {"max_fps", g_config.maxFps},
-        {"folder", Utf8(g_config.folder)}, {"hotkey", kHotkeys[static_cast<int>(g_hotkey)]}});
+        {"folder", Utf8(g_config.folder)}, {"hotkey", kHotkeys[static_cast<int>(g_hotkey)]},
+        {"countdown", Countdown(GetTickCount64())}, {"paused", Paused()}, {"capture_cursor", g_captureCursor}});
       if (s.frames) {
         result["actual_codec"] = s.hevc ? "HEVC" : "H264";
         result["hardware"] = s.hardware;
@@ -212,6 +306,7 @@ namespace recorder {
           *success = true;
           return reply.c_str();
         }
+        if (g_startAt) return "Cancel the recording countdown first.";
         if (Recording()) {
           Read(status);
           reply = "Already recording to " + Utf8(status.path) + ".";
@@ -237,6 +332,7 @@ namespace recorder {
           return "{\"applied\":true}";
         }
         Config config = g_config;
+        config.audio = false;  // Automation remains video-only; the speaker is an interactive control.
         config.area = area;
         if (!StartRecording(config)) {
           reply = Utf8(g_lastError) + ".";
@@ -303,31 +399,69 @@ namespace recorder {
       kActions, unsigned(std::size(kActions)), kDatasets, unsigned(std::size(kDatasets)), RecorderStatus};
 
     struct ModeHook : CMode {
+      void DrawCursorDetour() {
+        if (g_captureCursor || !Recording()) {
+          RestorePointer();
+          (this->*g_drawCursor)();
+          return;
+        }
+        // The game also advances the cursor animation and notifies UI windows in DrawCursor.
+        // Move only its sprite off-screen, never the mouse used by hit tests.
+        const float offset = cursorOffsetX;
+        cursorOffsetX = -65536.0f;
+        (this->*g_drawCursor)();
+        cursorOffsetX = offset;
+        if (!g_showedPointer) {
+          g_previousCursor = GetCursor();
+          ShowCursor(TRUE);
+          g_showedPointer = true;
+        }
+        POINT p;
+        if (GetCursorPos(&p) && WindowFromPoint(p) == hWnd) {
+          static const HCURSOR arrow = LoadCursor(nullptr, IDC_ARROW);
+          SetCursor(arrow);
+        }
+      }
+
       void TakeScreenshotDetour() {
         (this->*g_takeScreenshot)();
-        PollHotkey();
         if (!g_nativePresented && (Recording() || g_readbackAsked)) CapturePluginFrame();
         g_nativePresented = false;
+        static const auto visible = [] {
+          const HMODULE module = GetModuleHandleW(L"GameControl.dll");
+          return module ? reinterpret_cast<decltype(&gamecontrol::GameControl_PanelVisible)>(
+              GetProcAddress(module, "GameControl_PanelVisible")) : nullptr;
+        }();
+        const bool panel = visible && visible(&kPanel);
+        if (panel && !g_panelWasVisible) g_toolbarOpen = true;
+        g_panelWasVisible = panel;
+        PollHotkey();
+        DispatchCommands();
         const bool recording = Recording();
+        if (g_wasRecording && !recording && g_toolbarOpen && !panel) {
+          Status status;
+          Read(status);
+          if (status.state == State::Failed) ShowSettings();
+        }
+        g_wasRecording = recording;
+        if (!recording || g_captureCursor) RestorePointer();
         const Area& area = recording ? g_clipArea : g_config.area;
-        // Don't frame ordinary gameplay when the recorder isn't in use.
-        if (area.Full() && !recording && !Selecting()) {
-          static const auto visible = [] {
-            const HMODULE module = GetModuleHandleW(L"GameControl.dll");
-            return module ? reinterpret_cast<decltype(&gamecontrol::GameControl_PanelVisible)>(
-                GetProcAddress(module, "GameControl_PanelVisible")) : nullptr;
-          }();
-          if (!visible || !visible(&kPanel)) {
-            CloseAreaOverlay();
-            return;
-          }
+        if (area.Full() && !g_toolbarOpen && !panel && !recording && !Selecting()) {
+          CloseAreaOverlay();
+          return;
         }
         SyncAreaOverlay(hWnd, g_renderer ? g_renderer->viewport.width : 0, g_renderer ? g_renderer->viewport.height : 0,
                         area, recording);
+        RECT bounds;
+        if (g_toolbarOpen && OutlineBounds(bounds)) {
+          SyncToolbar(hWnd, bounds, recording, Paused(), Countdown(GetTickCount64()), g_delay, g_config.audio, g_captureCursor);
+        } else CloseToolbar();
       }
     };
 
     void ShutdownManagersDetour() {
+      RestorePointer();
+      CloseToolbar();
       CloseAreaOverlay();
       if (Recording()) {
         StopRecording();
@@ -344,18 +478,20 @@ namespace recorder {
 
     const wchar_t* const kTransport[] = {L"Start recording", L"Stop recording"};
     const gamecontrol::PanelControl kControls[] = {
-      {L"Record", gamecontrol::ControlKind::Toggle, kTransport, 0, 1, [](CGameMode&) { return Recording() ? 1 : 0; },
+      {L"Record", gamecontrol::ControlKind::Toggle, kTransport, 0, 1, [](CGameMode&) { return Recording() || g_startAt ? 1 : 0; },
        [](CGameMode&, int on) {
-         if (on && !Recording()) StartRecording();
+         if (on && !Recording() && !g_startAt) ToggleRecording();
          else if (!on) StopRecording();
        }},
       {L"Select recording area", gamecontrol::ControlKind::Action, nullptr, 0, 0, nullptr, [](CGameMode&, int) {
-         if (Recording() || !g_renderer) return;
+         if (Recording() || g_startAt || !g_renderer) return;
+         CloseToolbar();
+         g_toolbarOpen = true;
          g_lastError.clear();
          SelectArea(hWnd, g_renderer->viewport.width, g_renderer->viewport.height, g_config.area);
        }},
       {L"Reset to full screen", gamecontrol::ControlKind::Action, nullptr, 0, 0, nullptr, [](CGameMode&, int) {
-         if (!Recording()) SetArea({});
+         if (!Recording() && !g_startAt) SetArea({});
        }},
       {L"Video format", gamecontrol::ControlKind::Choice, kCodecLabels, 0, 1, [](CGameMode&) { return static_cast<int>(g_config.codec); },
        [](CGameMode&, int v) { g_config.codec = static_cast<Codec>(v); }},
@@ -363,6 +499,11 @@ namespace recorder {
        [](CGameMode&, int v) { g_config.quality = static_cast<Quality>(v); }},
       {L"Maximum frames per second", gamecontrol::ControlKind::Range, nullptr, 10, 144, [](CGameMode&) { return g_config.maxFps; },
        [](CGameMode&, int v) { g_config.maxFps = v; }},
+      {L"Recording toolbar", gamecontrol::ControlKind::Toggle, nullptr, 0, 1, [](CGameMode&) { return int(g_toolbarOpen); },
+       [](CGameMode&, int on) {
+         g_toolbarOpen = on != 0;
+         if (!on) { g_startAt = 0; CloseToolbar(); }
+       }},
       {L"Open Folder", gamecontrol::ControlKind::Action, nullptr, 0, 0, nullptr, [](CGameMode&, int) {
          if (!CreateFolders(g_config.folder) ||
              reinterpret_cast<INT_PTR>(ShellExecuteW(hWnd, L"open", g_config.folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
@@ -371,6 +512,10 @@ namespace recorder {
     };
 
     void PanelStatus(CGameMode&, wchar_t* text, unsigned size) {
+      if (g_startAt) {
+        swprintf_s(text, size, L"Recording starts in %d s. Stop to cancel.", Countdown(GetTickCount64()));
+        return;
+      }
       Status status;
       Read(status);
       if (Selecting()) {
@@ -383,7 +528,8 @@ namespace recorder {
       const double megabytes = static_cast<double>(status.bytes) / (1024.0 * 1024.0);
       switch (status.state) {
       case State::Recording:
-        swprintf_s(text, size, L"Recording %u:%02u  |  %.1f MB  |  %u dropped  |  %s%s  |  %s", seconds / 60, seconds % 60, megabytes,
+        swprintf_s(text, size, L"%s %u:%02u  |  %.1f MB  |  %u dropped  |  %s%s  |  %s", Paused() ? L"Paused" : L"Recording",
+                   seconds / 60, seconds % 60, megabytes,
                    status.dropped, status.hevc ? L"HEVC" : L"H.264", status.frames ? (status.hardware ? L" (GPU)" : L" (CPU)") : L"", file);
         break;
       case State::Saving:
@@ -410,9 +556,15 @@ namespace recorder {
       kControls, static_cast<unsigned>(std::size(kControls)), PanelStatus};
   }
 
+  void ToolbarCommand(ToolbarAction action, int value) {
+    g_commands.push_back({action, value});
+  }
+
   void SetArea(Area area) {
+    g_startAt = 0;
     CloseAreaOverlay();
     g_config.area = area;
+    if (!area.Full()) g_toolbarOpen = true;
     g_lastError.clear();
   }
 }
@@ -447,6 +599,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_config.encoder = static_cast<EncoderChoice>(Index(kEncoders, host->SettingString(kName, "Encoder")));
   g_config.maxFps = static_cast<int>(std::clamp(host->SettingInt(kName, "MaxFps"), 10ll, 144ll));
   g_config.folder = host->SettingPath(kName, "Folder");
+  g_config.audio = true;
   const char* region = host->SettingString(kName, "Area");
   if (*region) {
     Area& a = g_config.area;
@@ -456,9 +609,11 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
       a = {-1, -1, 0, 0};  // Never silently record outside the requested area.
     }
   }
+  g_toolbarOpen = !g_config.area.Full();
   g_hotkey = static_cast<Hotkey>(Index(kHotkeys, host->SettingString(kName, "Hotkey")));
   host->Log("%s: videos go to %s, start/stop key %s", kName, host->SettingString(kName, "Folder"), kHotkeys[static_cast<int>(g_hotkey)]);
   return InstallCaptureDX9(host) && InstallCaptureDX7(host) &&
+         ro::Hook(host, &CMode::DrawCursor, &ModeHook::DrawCursorDetour, g_drawCursor, kName) &&
          ro::Hook(host, &CMode::TakeScreenshot, &ModeHook::TakeScreenshotDetour, g_takeScreenshot, kName) &&
          ro::Hook(host, &ShutdownManagers, &ShutdownManagersDetour, g_shutdownManagers, kName);
 }
