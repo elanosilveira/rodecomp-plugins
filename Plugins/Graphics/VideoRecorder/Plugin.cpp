@@ -38,6 +38,7 @@ namespace recorder {
   namespace {
     enum class Hotkey { None, ScrollLock, CtrlShiftF9 };
 
+    extern const gamecontrol::ExtensionPanel kPanel;
     Config g_config;           // the panel's values; the folder and encoder come from plugin.toml
     Area g_clipArea;           // includes a possible one-clip override from GameControl
     Hotkey g_hotkey = Hotkey::None;
@@ -308,8 +309,21 @@ namespace recorder {
         if (!g_nativePresented && (Recording() || g_readbackAsked)) CapturePluginFrame();
         g_nativePresented = false;
         const bool recording = Recording();
+        const Area& area = recording ? g_clipArea : g_config.area;
+        // Don't frame ordinary gameplay when the recorder isn't in use.
+        if (area.Full() && !recording && !Selecting()) {
+          static const auto visible = [] {
+            const HMODULE module = GetModuleHandleW(L"GameControl.dll");
+            return module ? reinterpret_cast<decltype(&gamecontrol::GameControl_PanelVisible)>(
+                GetProcAddress(module, "GameControl_PanelVisible")) : nullptr;
+          }();
+          if (!visible || !visible(&kPanel)) {
+            CloseAreaOverlay();
+            return;
+          }
+        }
         SyncAreaOverlay(hWnd, g_renderer ? g_renderer->viewport.width : 0, g_renderer ? g_renderer->viewport.height : 0,
-                        recording ? g_clipArea : g_config.area, recording);
+                        area, recording);
       }
     };
 
@@ -349,6 +363,11 @@ namespace recorder {
        [](CGameMode&, int v) { g_config.quality = static_cast<Quality>(v); }},
       {L"Maximum frames per second", gamecontrol::ControlKind::Range, nullptr, 10, 144, [](CGameMode&) { return g_config.maxFps; },
        [](CGameMode&, int v) { g_config.maxFps = v; }},
+      {L"Open Folder", gamecontrol::ControlKind::Action, nullptr, 0, 0, nullptr, [](CGameMode&, int) {
+         if (!CreateFolders(g_config.folder) ||
+             reinterpret_cast<INT_PTR>(ShellExecuteW(hWnd, L"open", g_config.folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
+           MessageBoxW(hWnd, g_config.folder.c_str(), L"Cannot open video folder", MB_ICONERROR);
+       }},
     };
 
     void PanelStatus(CGameMode&, wchar_t* text, unsigned size) {

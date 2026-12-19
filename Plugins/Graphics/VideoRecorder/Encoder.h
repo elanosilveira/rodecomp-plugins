@@ -48,6 +48,7 @@ namespace recorder {
   };
 
   // Game thread. Creates the folder, picks the file name and starts the encoder thread.
+  bool CreateFolders(const std::wstring& folder);
   bool Start(const Config& config, std::wstring& error);
   // Game thread. No more frames are accepted; the thread writes the queued ones and finishes the file.
   void Stop();

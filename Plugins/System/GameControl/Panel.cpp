@@ -326,8 +326,18 @@ void Extension(HDC dc) {
     return;
   }
   const int top=grouped?headY+80:bodyTop;
+  int folder=-1;
   if (!grouped) {
-    const RECT pill={contentL,headY+80,contentR,headY+106};
+    RECT pill={contentL,headY+80,contentR,headY+106};
+    for(int i=first.first;i<first.end;++i) {
+      const auto& c=*layout.controls[i];
+      if(c.kind!=ControlKind::Action || wcscmp(c.label,L"Open Folder")) continue;
+      folder=i;
+      const int left=contentR-TextWidth(dc,c.label,regular)-46;
+      ButtonAt(dc,{left,pill.top,contentR,pill.bottom},c.label,Action::Control,i,0,0xE8B7);
+      pill.right=left-8;
+      break;
+    }
     Round(dc,pill,field,8,fieldEdge);
     Glyph(dc,{pill.left+8,pill.top,pill.left+28,pill.bottom},0xE946,accent,iconsSmall);
     Label(dc,{pill.left+34,pill.top,pill.right-10,pill.bottom},first.status.empty()?L"Live preview":first.status.c_str(),ink,regular);
@@ -362,6 +372,7 @@ void Extension(HDC dc) {
       y+=26;
     }
     for (int i=section.first;i<section.end;++i) {
+    if (i==folder) continue;
     const auto& c=*layout.controls[i];
     const int current=values[i];
     if (c.kind==ControlKind::Choice) {
@@ -718,6 +729,12 @@ void LogAction(const char* tool,bool failed,ULONGLONG elapsed) {
   logRing[head]={now,tool,elapsed,failed};head=(head+1)%capacity;
   used=std::min(capacity,used+1);++revision;
   ReleaseSRWLockExclusive(&logLock);
+}
+extern "C" GAMECONTROL_API bool GameControl_PanelVisible(const ExtensionPanel* p) {
+  if(!visible || page<0) return false;
+  for(const auto& section:pages[page].sections)
+    if(!section.folded && panels[section.owner]==p) return true;
+  return false;
 }
 extern "C" GAMECONTROL_API bool GameControl_RegisterPanel(const ExtensionPanel* p) {
   if(!p || !p->title || !p->description || (p->count && !p->controls)) return false;

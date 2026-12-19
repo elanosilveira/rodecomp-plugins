@@ -36,6 +36,7 @@ namespace gamecontrol {
     void (*status)(CGameMode&, wchar_t* buffer, unsigned capacity);
   };
   extern "C" GAMECONTROL_API bool GameControl_RegisterPanel(const ExtensionPanel* panel);
+  extern "C" GAMECONTROL_API bool GameControl_PanelVisible(const ExtensionPanel* panel);
 
   // Optional providers export this getter instead of importing GameControl.
   // Called on first open, after plugin initialisation, regardless of load order.
