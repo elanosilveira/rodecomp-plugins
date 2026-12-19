@@ -37,7 +37,6 @@ namespace recorder {
       unsigned width = 0, height = 0;  // the frame size of this recording, set by its first frame
       bool ready = false;              // the writer is open: until then only the first frame (its size) is kept
       bool stopping = false;
-      bool discard = false;
       long long pausedAt = 0, skipped = 0, resumedAt = 0;
       long long interval = 0;          // QueryPerformanceCounter ticks between recorded frames
       long long due = 0;               // the capture side's next allowed frame time
@@ -283,10 +282,6 @@ namespace recorder {
           const DWORD timeout = written && writer->audio && !g.pausedAt ? 200 : INFINITE;
           if (!SleepConditionVariableSRW(&g.wake, &g.lock, timeout, 0) && GetLastError() == ERROR_TIMEOUT) break;
         }
-        if (g.discard) {
-          ReleaseSRWLockExclusive(&g.lock);
-          break;
-        }
         long long presented;
         // Each queued frame keeps the pause offset in effect when it was captured.
         const long long skipped = slot.filled ? slot.skipped : g.skipped;
@@ -362,18 +357,6 @@ namespace recorder {
         ReleaseSRWLockExclusive(&g.lock);
       }
 
-      if (g.discard) {
-        const bool opened = writer != nullptr;
-        writer.reset();
-        if (opened && !DeleteFileW(path.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND) {
-          SetFailed(L"Cannot discard the recording", HRESULT_FROM_WIN32(GetLastError()));
-        } else {
-          AcquireSRWLockExclusive(&g.lock);
-          g.status = Status{};
-          ReleaseSRWLockExclusive(&g.lock);
-        }
-        return;
-      }
       if (writer) {
         if (writer->audio && written && !failed) {
           const LONGLONG until = g.stopped ? static_cast<LONGLONG>((g.stopped - g.first) * 10000000.0 / frequency.QuadPart)
@@ -489,7 +472,6 @@ namespace recorder {
     g.width = g.height = 0;
     g.ready = false;
     g.stopping = false;
-    g.discard = false;
     g.pausedAt = g.skipped = g.resumedAt = 0;
     InterlockedExchange(&g_paused, 0);
     g.interval = frequency.QuadPart / config.maxFps;
@@ -527,7 +509,7 @@ namespace recorder {
     WakeConditionVariable(&g.wake);
   }
 
-  void Stop(bool discard) {
+  void Stop() {
     InterlockedExchange(&g_accepting, 0);
     AcquireSRWLockExclusive(&g.lock);
     if (!g.stopping && g.config.audio) {
@@ -535,7 +517,6 @@ namespace recorder {
       QueryPerformanceCounter(&now);
       g.stopped = (g.pausedAt ? g.pausedAt : now.QuadPart) - g.skipped;
     }
-    if (!g.stopping) g.discard = discard;
     g.stopping = true;
     if (g.status.state == State::Recording) g.status.state = State::Saving;
     ReleaseSRWLockExclusive(&g.lock);

@@ -52,7 +52,7 @@ namespace recorder {
   bool CreateFolders(const std::wstring& folder);
   bool Start(const Config& config, std::wstring& error);
   // Game thread. No more frames are accepted; the thread writes the queued ones and finishes the file.
-  void Stop(bool discard = false);
+  void Stop();
   void SetPaused(bool paused);
   bool Paused();
   // Waits for the encoder thread to finish the file (process exit).

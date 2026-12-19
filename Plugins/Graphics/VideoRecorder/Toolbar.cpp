@@ -5,25 +5,25 @@
 
 namespace recorder {
   namespace {
-    enum Button { None, Grip, Record, Pause, StopMenu, Select, Delay, Drop, Audio, Cursor, Settings, Close, Save, Cancel, FirstDelay };
+    enum Button { None, Grip, Record, Pause, StopClip, Select, Delay, Drop, Audio, Cursor, Close, FirstDelay };
     struct Item { Button button; int left, right; };
     constexpr Item kRecord{Record, 26, 122};
     constexpr int kHalf = (kRecord.right - kRecord.left - 8) / 2;
     constexpr Item kItems[] = {
-      {Grip, 2, 26}, kRecord, {Pause, kRecord.left, kRecord.left + kHalf}, {StopMenu, kRecord.right - kHalf, kRecord.right},
+      {Grip, 2, 26}, kRecord, {Pause, kRecord.left, kRecord.left + kHalf}, {StopClip, kRecord.right - kHalf, kRecord.right},
       {Select, 126, 166}, {Delay, 180, 236}, {Drop, 236, 262},
-      {Audio, 272, 312}, {Cursor, 314, 354}, {Settings, 368, 408}, {Close, 410, 448}
+      {Audio, 272, 312}, {Cursor, 314, 354}, {Close, 368, 406}
     };
-    constexpr int kWidth = 456, kHeight = 56, kMenuWidth = 148, kRow = 34, kMenuHeight = 5 * kRow + 12;
+    constexpr int kWidth = 414, kHeight = 56, kMenuWidth = 148, kRow = 34, kMenuHeight = 5 * kRow + 12;
     constexpr wchar_t kClass[] = L"RoVideoRecorderToolbar";
 
     struct Toolbar {
-      HWND game, bar, menu;
+      HWND game, bar, menu, tip;
+      int hint, tipWidth;
       RECT area, work;
       POINT offset, grab;
       int dpi, countdown, delay, lastDelay;
       bool recording, paused, audio, cursor, layoutDirty;
-      bool stopMenu;
       HWND tracking;
       int hover, pressed;
       HDC buffer;
@@ -33,10 +33,10 @@ namespace recorder {
     } s;
 
     int Px(int n) { return MulDiv(n, s.dpi, 96); }
+    int BarWidth() { return s.recording ? 364 : kWidth; }
     bool Locked() { return s.recording || s.countdown > 0; }
-    int MenuHeight() { return s.stopMenu ? 2 * kRow + 12 : kMenuHeight; }
     bool Visible(int button) {
-      if (button == Pause || button == StopMenu) return s.recording;
+      if (button == Pause || button == StopClip) return s.recording;
       if (button == Record || button == Close) return !s.recording;
       return true;
     }
@@ -48,6 +48,31 @@ namespace recorder {
 
     RECT Bounds(const Item& item) { return {Px(item.left), Px(7), Px(item.right), Px(kHeight - 7)}; }
     RECT Row(int i) { return {Px(6), Px(6 + i * kRow), Px(kMenuWidth - 6), Px(6 + (i + 1) * kRow)}; }
+
+    const wchar_t* Hint(Button button) {
+      switch (button) {
+      case Grip: return L"Drag to move the toolbar";
+      case Record: return s.countdown ? L"Stop countdown" : L"Start recording";
+      case Pause: return s.paused ? L"Resume recording" : L"Pause recording";
+      case StopClip: return L"Stop and save recording";
+      case Select: return Locked() ? L"Choose an area before recording" : L"Clear area and draw a new one";
+      case Delay: return Locked() ? L"Start timer" : s.delay ? L"Turn off timer" : L"Turn on timer";
+      case Drop: return L"Choose a delay (1–5 seconds)";
+      case Audio:
+        if (Locked()) return s.audio ? L"Game audio on" : L"Game audio off";
+        return s.audio ? L"Mute game audio in video" : L"Include game audio in video";
+      case Cursor: return s.cursor ? L"Hide cursor in video" : L"Show cursor in video";
+      case Close: return L"Hide toolbar";
+      default: return L"";
+      }
+    }
+
+    void HideHint() {
+      if (!s.hint) return;
+      KillTimer(s.bar, 1);
+      s.hint = None;
+      if (s.tip) ShowWindow(s.tip, SW_HIDE);
+    }
 
     void Redraw() {
       InvalidateRect(s.bar, nullptr, FALSE);
@@ -107,9 +132,10 @@ namespace recorder {
       }
 
       void Bar(Graphics& g, const Font& font) {
-        Round(g, {0.5f, 0.5f, kWidth - 1.f, kHeight - 1.f}, 21, surface, 0xff40516a);
+        Round(g, {0.5f, 0.5f, BarWidth() - 1.f, kHeight - 1.f}, 21, surface, 0xff40516a);
         Pen divider(0xff354259, 1.f);
-        for (int x : {173, 361}) g.DrawLine(&divider, x, 17, x, 39);
+        g.DrawLine(&divider, 173, 17, 173, 39);
+        if (!s.recording) g.DrawLine(&divider, 361, 17, 361, 39);
         for (const auto& item : kItems) {
           const int b = item.button;
           if (!Visible(b)) continue;
@@ -117,9 +143,9 @@ namespace recorder {
           const bool active = (b == Audio && s.audio) || (b == Cursor && s.cursor) || (b == Delay && s.delay);
           const ARGB color = !Enabled(b) ? disabled : hot || active ? ink : muted;
           const float x = (item.left + item.right) * .5f;
-          if (b == Pause || b == StopMenu) {
+          if (b == Pause || b == StopClip) {
             Round(g, {float(item.left), 10, float(kHalf), 36}, 12, down ? pressed : hot ? hover : raised);
-            if (b == StopMenu) {
+            if (b == StopClip) {
               Round(g, {x - 7, 21, 14, 14}, 3, red);
             } else if (s.paused) {
               const PointF play[] = {{x - 4,20},{x + 8,28},{x - 4,36}};
@@ -136,9 +162,9 @@ namespace recorder {
             SolidBrush brush(red);
             if (s.countdown) Round(g, {42, 23, 10, 10}, 2, red);
             else g.FillEllipse(&brush, 41, 22, 12, 12);
-            wchar_t cancel[] = L"Cancel 0";
-            cancel[7] = wchar_t(L'0' + s.countdown);
-            Text(g, font, s.countdown ? cancel : L"Record", 84, 27.5f, ink);
+            wchar_t countdown[] = L"In 0s";
+            countdown[3] = wchar_t(L'0' + s.countdown);
+            Text(g, font, s.countdown ? countdown : L"Record", 84, 27.5f, ink);
             continue;
           }
           if (hot && Enabled(b) && b != Grip)
@@ -194,14 +220,6 @@ namespace recorder {
             if (!s.cursor) g.DrawLine(&pen, -9,9,9,-9);
             break;
           }
-          case Settings:
-            for (int i : {-1, 1}) {
-              g.DrawLine(&pen, -9, i*4, 9, i*4);
-              SolidBrush back(surface);
-              g.FillEllipse(&back, -i*4-3, i*4-3, 6, 6);
-              g.DrawEllipse(&pen, -i*4-3, i*4-3, 6, 6);
-            }
-            break;
           case Close:
             g.DrawLine(&pen, -6,-6,6,6); g.DrawLine(&pen, -6,6,6,-6);
             break;
@@ -211,17 +229,7 @@ namespace recorder {
       }
 
       void Menu(Graphics& g, const Font& font) {
-        Round(g, {.5f, .5f, kMenuWidth - 1.f, MenuHeight() - 1.f}, 16, surface, 0xff40516a);
-        if (s.stopMenu) {
-          for (int i = 0; i < 2; ++i) {
-            const float top = 6.f + i * kRow;
-            if (s.hover == (i ? Cancel : Save))
-              Round(g, {6, top + 1, kMenuWidth - 12.f, kRow - 2.f}, 9, raised);
-            Text(g, font, i ? L"Discard clip" : L"Stop and save", kMenuWidth * .5f, top + kRow * .5f,
-                 i ? red : ink);
-          }
-          return;
-        }
+        Round(g, {.5f, .5f, kMenuWidth - 1.f, kMenuHeight - 1.f}, 16, surface, 0xff40516a);
         for (int i = 0; i < 5; ++i) {
           const int y = 6 + i * kRow;
           const bool selected = s.delay == i + 1;
@@ -243,7 +251,8 @@ namespace recorder {
       ValidateRect(hwnd, nullptr);
       if (!s.pixels) return;
       const bool menu = hwnd == s.menu;
-      SIZE size{Px(menu ? kMenuWidth : kWidth), Px(menu ? MenuHeight() : kHeight)};
+      const bool tip = hwnd == s.tip;
+      SIZE size{Px(tip ? s.tipWidth : menu ? kMenuWidth : BarWidth()), Px(tip ? 32 : menu ? kMenuHeight : kHeight)};
       {
         using namespace Gdiplus;
         Bitmap bitmap(size.cx, size.cy, Px(kWidth) * 4, PixelFormat32bppPARGB, s.pixels);
@@ -253,7 +262,10 @@ namespace recorder {
         g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
         g.ScaleTransform(s.dpi / 96.f, s.dpi / 96.f);
         Font font(L"Segoe UI Semibold", 14.f, FontStyleRegular, UnitPixel);
-        if (menu) ui::Menu(g, font);
+        if (tip) {
+          ui::Round(g, {.5f, .5f, s.tipWidth - 1.f, 31.f}, 9, ui::surface, 0xff40516a);
+          ui::Text(g, font, Hint(static_cast<Button>(s.hint)), s.tipWidth * .5f, 16, ui::ink);
+        } else if (menu) ui::Menu(g, font);
         else ui::Bar(g, font);
       }
       POINT origin{};
@@ -263,14 +275,14 @@ namespace recorder {
 
     // Keep the drag displacement relative to the selection, not the desktop. An edge clamp is temporary.
     void Place() {
-      const int w = Px(kWidth), h = Px(kHeight);
+      const int w = Px(BarWidth()), h = Px(kHeight);
       const LONG x = std::clamp(s.area.left + s.offset.x, s.work.left, std::max(s.work.left, s.work.right - w));
       const LONG y = std::clamp(s.area.top - h - Px(6) + s.offset.y, s.work.top, std::max(s.work.top, s.work.bottom - h));
       constexpr UINT flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER;
       SetWindowPos(s.bar, nullptr, x, y, w, h, flags);
       if (s.menu) {
-        const int mw = Px(kMenuWidth), mh = Px(MenuHeight());
-        const LONG mx = std::min(x + Px(s.stopMenu ? 26 : 180), s.work.right - mw);
+        const int mw = Px(kMenuWidth), mh = Px(kMenuHeight);
+        const LONG mx = std::min(x + Px(180), s.work.right - mw);
         const LONG my = y + h + mh <= s.work.bottom ? y + h : y - mh;
         SetWindowPos(s.menu, nullptr, mx, std::max(my, s.work.top), mw, mh, flags);
         if (!IsWindowVisible(s.menu)) {
@@ -285,6 +297,30 @@ namespace recorder {
                              owner, nullptr, GetModuleHandleW(L"VideoRecorder.dll"), nullptr);
     }
 
+    void ShowHint() {
+      KillTimer(s.bar, 1);
+      if (!s.hint || s.menu || s.pressed) return;
+      const auto button = static_cast<Button>(s.hint);
+      const auto text = Hint(button);
+      Gdiplus::Graphics graphics(s.buffer);
+      Gdiplus::Font font(L"Segoe UI Semibold", 14.f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+      Gdiplus::RectF bounds;
+      graphics.MeasureString(text, -1, &font, Gdiplus::PointF{}, &bounds);
+      s.tipWidth = std::min(kWidth, int(bounds.Width) + 24);
+      RECT bar;
+      GetWindowRect(s.bar, &bar);
+      int center = 0;
+      for (const auto& item : kItems) if (item.button == button) center = (item.left + item.right) / 2;
+      const LONG x = std::clamp(bar.left + Px(center) - Px(s.tipWidth) / 2, s.work.left, s.work.right - Px(s.tipWidth));
+      const LONG y = bar.top - Px(38) >= s.work.top ? bar.top - Px(38) : bar.bottom + Px(6);
+      if (!s.tip) s.tip = Popup(s.bar, text, {x, y});
+      if (!s.tip) return;
+      SetWindowTextW(s.tip, text);
+      SetWindowPos(s.tip, HWND_TOP, x, y, Px(s.tipWidth), Px(32), SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+      Paint(s.tip);
+      ShowWindow(s.tip, SW_SHOWNOACTIVATE);
+    }
+
     void Dismiss() {
       if (s.menu) DestroyWindow(s.menu);
       if (GetCapture() == s.bar) ReleaseCapture();
@@ -292,20 +328,18 @@ namespace recorder {
 
     void Click(int b) {
       switch (b) {
-      case Save: case Record: ToolbarCommand(ToolbarAction::Record); break;
+      case Record: ToolbarCommand(s.countdown ? ToolbarAction::Stop : ToolbarAction::Record); break;
       case Pause: ToolbarCommand(ToolbarAction::Pause); break;
-      case Cancel: ToolbarCommand(ToolbarAction::Cancel); break;
+      case StopClip: ToolbarCommand(ToolbarAction::Stop); break;
       case Select: ToolbarCommand(ToolbarAction::Select); break;
       case Delay: ToolbarCommand(ToolbarAction::Delay, s.delay ? 0 : s.lastDelay); break;
       case Audio: ToolbarCommand(ToolbarAction::Audio, !s.audio); break;
       case Cursor: ToolbarCommand(ToolbarAction::Cursor, !s.cursor); break;
-      case Settings: ToolbarCommand(ToolbarAction::Settings); break;
       case Close: ToolbarCommand(ToolbarAction::Close); break;
-      case StopMenu: case Drop: {
+      case Drop: {
         POINT p{};
         ClientToScreen(s.bar, &p);
-        s.stopMenu = b == StopMenu;
-        s.menu = Popup(s.bar, s.stopMenu ? L"Finish recording" : L"Recording delay", p);
+        s.menu = Popup(s.bar, L"Recording delay", p);
         if (s.menu) {
           Place();
           SetCapture(s.bar);
@@ -317,17 +351,17 @@ namespace recorder {
       }
     }
 
-    int Hit(POINT p) {
+    int Hit(POINT p, bool includeDisabled = false) {
       if (s.menu) {
         POINT m = p;
         MapWindowPoints(s.bar, s.menu, &m, 1);
-        for (int i = 0; i < (s.stopMenu ? 2 : 5); ++i) {
+        for (int i = 0; i < 5; ++i) {
           RECT row = Row(i);
-          if (PtInRect(&row, m)) return s.stopMenu ? (i ? Cancel : Save) : FirstDelay + i;
+          if (PtInRect(&row, m)) return FirstDelay + i;
         }
       }
       for (const auto& item : kItems) {
-        if (!Visible(item.button) || !Enabled(item.button)) continue;
+        if (!Visible(item.button) || (!includeDisabled && !Enabled(item.button))) continue;
         RECT r = Bounds(item);
         if (PtInRect(&r, p)) return item.button;
       }
@@ -335,6 +369,7 @@ namespace recorder {
     }
 
     void Leave() {
+      HideHint();
       if (s.tracking) ShowCursor(FALSE);
       s.tracking = nullptr;
       s.hover = None;
@@ -344,6 +379,12 @@ namespace recorder {
       POINT p = {short(LOWORD(lp)), short(HIWORD(lp))};
       switch (msg) {
       case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+      case WM_TIMER:
+        if (hwnd == s.bar && wp == 1) ShowHint();
+        return 0;
+      case WM_NCHITTEST:
+        if (hwnd == s.tip) return HTTRANSPARENT;
+        break;
       case WM_ERASEBKGND: return 1;
       case WM_PAINT: Paint(hwnd); return 0;
       case WM_DISPLAYCHANGE: case WM_SETTINGCHANGE: case WM_DPICHANGED:
@@ -366,7 +407,7 @@ namespace recorder {
         const int hit = Hit(p);
         if (msg == WM_MOUSEMOVE) {
           // Capture routes dropdown moves to the bar even while the cursor is over the menu.
-          HWND target = hit >= Save ? s.menu : hwnd;
+          HWND target = hit >= FirstDelay ? s.menu : hwnd;
           if (s.tracking != target) {
             Leave();
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, target, 0};
@@ -376,15 +417,22 @@ namespace recorder {
               s.tracking = target;
             }
           }
+          const int hint = s.menu || s.pressed ? None : Hit(p, true);
+          if (hint != s.hint) {
+            HideHint();
+            s.hint = hint;
+            if (hint) SetTimer(s.bar, 1, 400, nullptr);
+          }
           if (s.hover != hit) {
             s.hover = hit;
             SetCursor(LoadCursor(nullptr, hit == Grip ? IDC_SIZEALL : hit ? IDC_HAND : IDC_ARROW));
             Redraw();
           }
         } else if (msg == WM_LBUTTONDOWN) {
-          if (s.menu && hit < Save) {
+          HideHint();
+          if (s.menu && hit < FirstDelay) {
             Dismiss();
-            if (hit == Drop || hit == StopMenu) return 0;
+            if (hit == Drop) return 0;
           }
           if (hit) {
             s.pressed = s.hover = hit;
@@ -419,6 +467,7 @@ namespace recorder {
       case WM_NCDESTROY:
         if (hwnd == s.tracking) Leave();
         if (hwnd == s.menu) s.menu = nullptr;
+        if (hwnd == s.tip) s.tip = nullptr;
         if (hwnd == s.bar) {
           FreeGraphics();
           if (s.gdiplus) Gdiplus::GdiplusShutdown(s.gdiplus);
@@ -454,8 +503,10 @@ namespace recorder {
         return;
       }
     }
-    const bool changed = recording != s.recording || paused != s.paused || countdown != s.countdown ||
-                         delay != s.delay || audio != s.audio || cursor != s.cursor;
+    const bool controlsChanged = opening || recording != s.recording || paused != s.paused ||
+                                 (countdown > 0) != (s.countdown > 0) || delay != s.delay || audio != s.audio || cursor != s.cursor;
+    const bool changed = controlsChanged || countdown != s.countdown;
+    if (s.recording != recording) s.layoutDirty = true;
     s.paused = paused;
     s.recording = recording;
     s.countdown = countdown;
@@ -463,7 +514,7 @@ namespace recorder {
     if (delay) s.lastDelay = delay;
     s.audio = audio;
     s.cursor = cursor;
-    if (s.menu && (s.stopMenu ? !recording : Locked())) Dismiss();
+    if (s.menu && Locked()) Dismiss();
     if (opening || s.layoutDirty || !EqualRect(&screenArea, &s.area)) {
       MONITORINFO info{};
       info.cbSize = sizeof(info);
@@ -480,8 +531,12 @@ namespace recorder {
         }
       }
       Place();
+      HideHint();
       Redraw();
-    } else if (changed) Redraw();
+    } else if (changed) {
+      if (controlsChanged) HideHint();
+      Redraw();
+    }
     if (opening) {
       Paint(s.bar);
       ShowWindow(s.bar, SW_SHOWNOACTIVATE);

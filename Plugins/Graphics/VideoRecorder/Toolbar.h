@@ -3,7 +3,7 @@
 #include <windows.h>
 
 namespace recorder {
-  enum class ToolbarAction { Record, Pause, Cancel, Select, Delay, Audio, Cursor, Settings, Close };
+  enum class ToolbarAction { Record, Pause, Stop, Select, Delay, Audio, Cursor, Close };
   void ToolbarCommand(ToolbarAction action, int value = 0);
 
   // Game thread. screenArea is the capture rectangle in desktop coordinates.

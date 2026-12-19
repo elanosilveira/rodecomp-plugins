@@ -145,23 +145,14 @@ namespace recorder {
         const auto [action, value] = g_commands.front();
         g_commands.pop_front();
         switch (action) {
-        case ToolbarAction::Record: ToggleRecording(); break;
+        case ToolbarAction::Record:
+          if (!Recording() && !g_startAt) ToggleRecording();
+          break;
+        case ToolbarAction::Stop: StopRecording(); break;
         case ToolbarAction::Pause:
           if (Recording()) {
             if (!Paused()) FlushDX9();
             SetPaused(!Paused());
-          }
-          break;
-        case ToolbarAction::Cancel:
-          if (Recording()) {
-            const bool resume = !Paused();
-            if (resume) {
-              FlushDX9();
-              SetPaused(true);
-            }
-            if (MessageBoxW(hWnd, L"Discard this recording without saving?", L"Video recorder",
-                            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES) Stop(true);
-            else if (resume) SetPaused(false);
           }
           break;
         case ToolbarAction::Select:
@@ -174,7 +165,6 @@ namespace recorder {
         case ToolbarAction::Delay: g_delay = value; break;
         case ToolbarAction::Audio: g_config.audio = value != 0; break;
         case ToolbarAction::Cursor: g_captureCursor = value != 0; break;
-        case ToolbarAction::Settings: ShowSettings(); break;
         case ToolbarAction::Close:
           g_startAt = 0;
           g_toolbarOpen = false;
