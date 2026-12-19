@@ -1,81 +1,118 @@
 #pragma once
 
-#include "ItemDatabase.h"
+#include "Filters.h"
 #include <windows.h>
 #include <shlwapi.h>
+#include <optional>
+#include <string_view>
+#include <unordered_set>
 
 namespace shop {
-struct Query {
-  std::string name;
-  const Choice* choice;
-  int level;
-  bool ignoreCase;
-  int tab; // -1 combines the regular lists, 0..9 selects an individual list.
-
-  // Keep whole records so the native cart always receives the original tab,
-  // price, quantity, expiration and purchaseCount.
-  template<class Catalog, class List>
-  bool collect(const Catalog& catalog, const ItemDatabase& db, List& results, std::string& error) const {
-    std::set<unsigned> seen;
-    List matches;
-    if (tab < -1 || tab > 9) {
-      error = "No tab selected";
-      return false;
+// Descriptions also contain skill levels and conditional bonuses. Only accept
+// complete requirement lines, never an arbitrary number in the prose.
+inline int displayedMinimum(const std::vector<const char*>& lines) {
+  int result = -1;
+  bool heading = false;
+  for (const char* text : lines) {
+    std::string_view line(text);
+    if (line == "^0000CCRequirement:^000000" || line == "Requirement:") {
+      if (heading || result >= 0) return -1;
+      heading = true;
+      continue;
     }
-    for (int id = tab < 0 ? 0 : tab; id <= (tab < 0 ? 7 : tab); ++id) {
-      for (const auto& item : catalog[id]) {
-        if (!item.itemIndex || (id == 8 && item.bindOnEquip == 0xffff)) continue;
-        if (!name.empty() && !(ignoreCase ? StrStrIA(item.displayName.c_str(), name.c_str()) != nullptr
-                                         : item.displayName.find(name) != std::string::npos)) continue;
-        unsigned itemId;
-        if (!number(item.itemId, 0xffffffffu, itemId) || !itemId) {
-          error = "Invalid item ID in tab " + std::to_string(id);
-          return false;
-        }
-        if (choice || level >= 0) {
-          auto* info = db.find(itemId);
-          if (!info) {
-            error = "Missing or ambiguous requirements for item " + item.itemId;
-            return false;
-          }
-          if (!info->matches(choice, level)) continue;
-        }
-        if (tab >= 0 || seen.insert(itemId).second) matches.push_back(item);
+    if (heading) {
+      constexpr std::string_view prefix = "Base Level ";
+      if (line.substr(0, prefix.size()) != prefix) return -1;
+      line.remove_prefix(prefix.size());
+      heading = false;
+    } else {
+      constexpr std::string_view colored = "^0000CCLevel Requirement:^000000 ";
+      constexpr std::string_view plain = "Level Requirement: ";
+      if (line.substr(0, colored.size()) == colored) line.remove_prefix(colored.size());
+      else if (line.substr(0, plain.size()) == plain) line.remove_prefix(plain.size());
+      else {
+        if (result >= 0 && line.substr(0, 11) == "Base Level ") return -1;
+        continue;
       }
     }
-    results.swap(matches);
+    if (result >= 0) return -1;
+    if (line.size() >= 7 && line.substr(line.size() - 7) == "^000000") line.remove_suffix(7);
+    unsigned value;
+    if (!number(line, 65535, value)) return -1;
+    result = static_cast<int>(value);
+  }
+  return result;
+}
+
+struct Query {
+  std::string name;
+  int tab; // -1 searches all ordinary tabs, plus special offers if requested.
+  int job;
+  int level;
+  bool ignoreCase;
+  bool includeOffers;
+};
+
+// Catalog lists belong to the session and can be replaced by a server update.
+// Keep positions, never iterators or pointers. Only copy the displayed page.
+struct Match {
+  int tab;
+  unsigned position;
+  unsigned id;
+};
+struct Page {
+  int context;
+  size_t first;
+  size_t count;
+};
+struct Results {
+  std::vector<Match> matches;
+  std::vector<Page> pages;
+
+  template<class Catalog, class Eligible>
+  void collect(const Query& query, const Catalog& catalog, Eligible eligible) {
+    matches.clear();
+    pages.clear();
+    std::unordered_set<unsigned> seen;
+    const int last = query.tab >= 0 ? query.tab : query.includeOffers ? CASHSHOP_TAB_ACCOUNT_LIMITED : CASHSHOP_TAB_ETC;
+    for (int tab = std::max(query.tab, 0); tab <= last; ++tab) {
+      const bool ordinary = query.tab < 0 && tab <= CASHSHOP_TAB_ETC;
+      const int context = ordinary ? CASHSHOP_TAB_SEARCH : tab;
+      const size_t capacity = context == CASHSHOP_TAB_ACCOUNT_LIMITED ? 6 : 9;
+      unsigned pos = 0;
+      for (const auto& item : catalog[tab]) {
+        const unsigned index = pos++;
+        if (!item.itemIndex || (tab == CASHSHOP_TAB_BARGAIN && item.bindOnEquip == 0xffff)) continue;
+        if (!query.name.empty() && !(query.ignoreCase ? StrStrIA(item.displayName.c_str(), query.name.c_str()) != nullptr
+                                                      : item.displayName.find(query.name) != std::string::npos)) continue;
+        const auto id = static_cast<unsigned>(item.GetItemId());
+        if (!id || !eligible(id, item) || (ordinary && !seen.insert(id).second)) continue;
+        if (pages.empty() || pages.back().context != context || pages.back().count == capacity)
+          pages.push_back({context, matches.size(), 0});
+        matches.push_back({tab, index, id});
+        ++pages.back().count;
+      }
+    }
+  }
+
+  template<class Catalog, class List>
+  bool materialize(const Catalog& catalog, int index, List& items) const {
+    items.clear();
+    const auto& page = pages[index];
+    for (size_t n = page.first; n < page.first + page.count;) {
+      const int tab = matches[n].tab;
+      auto it = catalog[tab].begin();
+      unsigned pos = 0;
+      do {
+        const auto& match = matches[n++];
+        if (match.position >= catalog[tab].size()) return false;
+        std::advance(it, match.position - pos);
+        pos = match.position;
+        if (static_cast<unsigned>(it->GetItemId()) != match.id) return false;
+        items.push_back(*it);
+      } while (n < page.first + page.count && matches[n].tab == tab);
+    }
     return true;
   }
 };
-
-// LayoutPage and cart checks use the active tab, so each page must belong
-// to exactly one purchase context. Never merge an account offer with a
-// regular item of the same ID, or put account offers in the Search list.
-template<class List>
-struct Page {
-  int context;
-  List items;
-};
-
-template<class Catalog, class List>
-bool globalSearch(Query query, const Catalog& catalog, const ItemDatabase& db,
-                  std::vector<Page<List>>& pages, List& regular, std::string& error) {
-  std::vector<Page<List>> next;
-  List ordinary;
-  for (int context : {10, 8, 9}) {
-    query.tab = context == 10 ? -1 : context;
-    List matches;
-    if (!query.collect(catalog, db, matches, error)) return false;
-    const unsigned capacity = context == 9 ? 6 : 9;
-    for (const auto& item : matches) {
-      if (next.empty() || next.back().context != context || next.back().items.size() == capacity)
-        next.push_back({context, {}});
-      next.back().items.push_back(item);
-    }
-    if (context == 10) ordinary.swap(matches);
-  }
-  pages.swap(next);
-  regular.swap(ordinary);
-  return true;
-}
 } // namespace shop

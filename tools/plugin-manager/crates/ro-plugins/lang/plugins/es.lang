@@ -1099,12 +1099,14 @@ CashShopCustomization.NormalImages.label=Imágenes normales por ID
 CashShopCustomization.SelectedImages.label=Imágenes de selección por ID
 CashShopCustomization.DisabledImages.label=Imágenes de pestañas desactivadas por ID
 CashShopCustomization.GlobalClass.label=Filtrar todas las pestañas por clase
+CashShopCustomization.GlobalClass.description=Usa las clases de equipo del cliente. Se excluyen los objetos sin código de clase conocido.
 CashShopCustomization.GlobalLevel.label=Filtrar todas las pestañas por nivel
+CashShopCustomization.GlobalLevel.description=Muestra objetos cuyo nivel mínimo en descripciones compatibles en inglés no supera el valor indicado. Excluye niveles desconocidos. No comprueba los requisitos del servidor.
 CashShopCustomization.TabSearch.label=Buscar en la pestaña seleccionada
 CashShopCustomization.TabClass.label=Filtrar la pestaña seleccionada por clase
+CashShopCustomization.TabClass.description=Usa las clases de equipo del cliente. Se excluyen los objetos sin código de clase conocido.
 CashShopCustomization.TabLevel.label=Filtrar la pestaña seleccionada por nivel
-CashShopCustomization.Database.label=Carpeta local de la base de objetos
-CashShopCustomization.Database.description=Para filtrar por clase y nivel, elige la copia de la carpeta db de Renewal con item_db.yml, re e import.
+CashShopCustomization.TabLevel.description=Muestra objetos cuyo nivel mínimo en descripciones compatibles en inglés no supera el valor indicado. Excluye niveles desconocidos. No comprueba los requisitos del servidor.
 
 # ClickArea
 ClickArea.description=Reduce el rectángulo mínimo clicable que el cliente impone a los actores (40 px por cada 640 px de ancho), objetos y unidades de habilidad (34), manteniendo su escala con el ancho de la ventana.

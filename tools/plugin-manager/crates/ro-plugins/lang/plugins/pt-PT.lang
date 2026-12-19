@@ -1099,12 +1099,14 @@ CashShopCustomization.NormalImages.label=Imagens normais por ID
 CashShopCustomization.SelectedImages.label=Imagens de seleção por ID
 CashShopCustomization.DisabledImages.label=Imagens de separadores desativados por ID
 CashShopCustomization.GlobalClass.label=Filtrar todos os separadores por classe
+CashShopCustomization.GlobalClass.description=Usa as classes de equipamento do cliente. Exclui itens sem código de classe conhecido.
 CashShopCustomization.GlobalLevel.label=Filtrar todos os separadores por nível
+CashShopCustomization.GlobalLevel.description=Mostra itens cujo nível mínimo nas descrições compatíveis em inglês não excede o valor indicado. Exclui níveis desconhecidos. Não verifica os requisitos do servidor.
 CashShopCustomization.TabSearch.label=Pesquisar no separador selecionado
 CashShopCustomization.TabClass.label=Filtrar o separador selecionado por classe
+CashShopCustomization.TabClass.description=Usa as classes de equipamento do cliente. Exclui itens sem código de classe conhecido.
 CashShopCustomization.TabLevel.label=Filtrar o separador selecionado por nível
-CashShopCustomization.Database.label=Pasta local da base de dados de itens
-CashShopCustomization.Database.description=Para filtrar por classe e nível, selecione a cópia da pasta db do Renewal com item_db.yml, re e import.
+CashShopCustomization.TabLevel.description=Mostra itens cujo nível mínimo nas descrições compatíveis em inglês não excede o valor indicado. Exclui níveis desconhecidos. Não verifica os requisitos do servidor.
 
 # ClickArea
 ClickArea.description=Reduz o retângulo clicável mínimo que o cliente impõe aos atores (40 px por cada 640 px de largura), itens e unidades de habilidade (34), mantendo a escala com a largura da janela.

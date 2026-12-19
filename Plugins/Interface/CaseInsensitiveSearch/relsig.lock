@@ -12,7 +12,7 @@
 ?SendMsg@UICashShopWnd@@UAEHPAVUIWindow@@HHHHH@Z dc9958b581982e69
 ?Text@UIEditCtrl@@QAEPBDXZ 732e8d2572078e9d
 ?UpdateItemNames@UIItemStoreFindWnd@@QAE_NXZ 68407a693fc20348
-# source 8382e6fe2f8806ae
+# source 72a4caef4a8e711d
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0ABUITEM_INFO@@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@1@ABUITEM_INFO@@@Z fac77974c6dedd26
 @ ??$?0UITEM_INFO@@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@1@$$QAUITEM_INFO@@@Z fac77974c6dedd26
@@ -219,6 +219,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
+@ _CaseInsensitiveSearch_CashShopEnabled a6be2a05976f36f3
 @ _RoPlugin_Init 3aa67bfeb3d8730e
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8UIItemStoreFindWnd@@AE_NV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8FindWndHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8UIItemStoreFindWnd@@AE_NV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8FindWndHook@?A@@AE_N1@ZAAP82@AE_N1@ZPBD@Z bf1e15ab2fb76d08

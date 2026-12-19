@@ -5,7 +5,6 @@
 // UIEditCtrl::Synchronize rejects non-numeric input in the two Level fields.
 // Neither search modifies the item identity, cart, sale parameters or packets.
 #include "RoPlugin.h"
-#include "Search.h"
 #include "TabResources.h"
 #include "Client/Session/Session.h"
 #include "Contents/Tables/MessageTable.h"
@@ -17,6 +16,8 @@
 #include "UI/Lists/UIComboBoxEx.h"
 #include "UI/Window/UIEnums.h"
 #include "UI/Window/UIWindowMgr.h"
+#include "Jobs.h"
+#include "Search.h"
 
 namespace {
 using namespace shop;
@@ -24,10 +25,18 @@ constexpr const char* kName = "CashShopCustomization";
 const RoHostApi* api;
 Tab tabs[10];
 std::vector<long long> order;
-ItemDatabase database;
-const wchar_t* dbPath;
-bool manage, images, tabSearch, databaseTried;
-bool ignoreCase;
+bool manage, images, tabSearch;
+std::unordered_map<unsigned, int> minimums;
+
+bool ignoreCase() {
+  static const bool enabled = [] {
+    if (!api->PluginVersion("CaseInsensitiveSearch")) return false;
+    auto module = GetModuleHandleW(L"CaseInsensitiveSearch.dll");
+    auto active = reinterpret_cast<bool (*)()>(GetProcAddress(module, "CaseInsensitiveSearch_CashShopEnabled"));
+    return active && active();
+  }();
+  return enabled;
+}
 struct Options {
   bool byClass, byLevel;
   bool enabled() const { return byClass || byLevel; }
@@ -38,8 +47,9 @@ Options options[2];
 // numbers only and look up child windows on the live parent for each event.
 enum Control { Search = 30100, ClassButton = 30102, Level = 30104, TabName = 30106, ClassList = 30107 };
 int selected[2], dropdown = -1;
-bool tabFiltered;
-std::vector<Page<std::list<ITEM_INFO>>> globalPages;
+std::optional<Query> applied;
+Results results;
+std::string labels[2];
 
 decltype(&UICashShopWnd::OnCreate) createShop;
 decltype(&UICashShopWnd::SendMsg) sendShop;
@@ -170,7 +180,7 @@ struct ShopHook : UICashShopWnd {
 
   void selectTab(int id) {
     m_selectedTab = id;
-    tabFiltered = false;
+    applied.reset();
     state();
     SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
   }
@@ -190,11 +200,12 @@ struct ShopHook : UICashShopWnd {
       level->flat = 0;
       // Inspect the whole edit after paste before accepting up to five digits.
       level->preserveInput = 1;
-      level->SetTooltip("Level");
+      level->SetTooltip("Displayed minimum level (English tooltips only)");
       attach(level, Level + index, 341, y, 42, 18);
       right = 299;
     }
     if (opt.byClass) {
+      labels[index] = FitTextToWidth(LookupMessage(MSI_JOB), 127);
       attach(new UINoneVisibleButton(), ClassButton + index, right - 148, y, 148, 18);
       right -= 152;
     }
@@ -210,7 +221,7 @@ struct ShopHook : UICashShopWnd {
       name->preserveInput = 1;
       name->SetTooltip(LookupMessage(MSI_ITEM_SEARCH));
       attach(name, TabName, 42, y, right - 42, 18);
-      auto* native = static_cast<UIBitmapButton*>(child(*this, options[0].enabled() ? Search : ID_SEARCH));
+      auto* native = static_cast<UIBitmapButton*>(child(*this, Search));
       auto* button = new UIBitmapButton();
       button->SetBitmap(native->m_normalName.c_str(), 0, 0);
       button->SetBitmap(native->m_hoverName.c_str(), 1, 0);
@@ -220,14 +231,18 @@ struct ShopHook : UICashShopWnd {
   }
 
   void CreateDetour(int width, int height) {
-    globalPages.clear();
+    applied.reset();
     selected[0] = selected[1] = 0;
     dropdown = -1;
-    tabFiltered = false;
     (this->*createShop)(width, height);
     configureTabs(*this);
     if (manage) selectTab(static_cast<int>(order.front()));
+    if (options[0].byClass || options[1].byClass) {
+      initializeJobs(api, kName);
+      if (jobNames.empty()) options[0].byClass = options[1].byClass = false;
+    }
     if (options[0].enabled()) row(0, 516);
+    else if (manage || tabSearch) child(*this, ID_SEARCH)->SetId(Search);
     if (tabSearch) {
       Resize(width, height + 25);
       row(1, 543);
@@ -236,8 +251,8 @@ struct ShopHook : UICashShopWnd {
       auto* list = new UIComboBoxEx();
       attach(list, ClassList, 0, 0, 190, 160);
       list->Show(WINDOW_HIDDEN);
-      list->AddLine("Class (any)", 0);
-      for (auto& choice : choices) list->AddLine(choice.name, 0);
+      list->AddLine(LookupMessage(MSI_ALL), 0);
+      for (const auto& name : jobNames) list->AddLine(name.c_str(), 0);
     }
   }
 
@@ -248,14 +263,12 @@ struct ShopHook : UICashShopWnd {
       int y = i ? 543 : 516;
       FillRegion(i ? 0 : 5, y - 3, i ? geometry.width : 383, 24, 0xDDE5F2);
       DrawCenteredText(5, y + 3, i ? "Tab" : "All", 36, 0, 12, 0x233752, 1);
-      if (options[i].byLevel) DrawTextAt(302, y + 3, "Level", 0, 0, 12, 0x233752, 0, 0);
+      if (options[i].byLevel) DrawTextAt(302, y + 3, "Min Lv", 0, 0, 12, 0x233752, 0, 0);
       if (options[i].byClass) {
         int x = child(*this, ClassButton + i)->geometry.x;
         FillRegion(x, y, 148, 18, 0xffffff);
         DrawRectOutline(x, y, 148, 18, 0x8295AD);
-        auto label = selected[i] ? choices[selected[i] - 1].name : "Class";
-        auto fit = FitTextToWidth(label, 127);
-        DrawTextAt(x + 4, y + 3, fit.c_str(), 0, 0, 12, 0, 0, 0);
+        DrawTextAt(x + 4, y + 3, labels[i].c_str(), 0, 0, 12, 0, 0, 0);
         DrawTextAt(x + 135, y + 3, dropdown == i ? "^" : "v", 0, 0, 12, 0, 1, 0);
       }
     }
@@ -274,17 +287,38 @@ struct ShopHook : UICashShopWnd {
     Invalidate();
   }
 
-  void showGlobalPage(int index) {
-    if (index < 0 || index >= static_cast<int>(globalPages.size())) return;
-    const auto& page = globalPages[index];
-    m_selectedTab = page.context;
-    tabFiltered = page.context != CASHSHOP_TAB_SEARCH;
-    m_items = page.items;
+  void showPage(int index) {
+    m_pageCount = static_cast<int>(results.pages.size());
+    m_page = m_pageCount ? std::clamp(index, 0, m_pageCount - 1) : 0;
+    if (m_pageCount) {
+      m_selectedTab = results.pages[m_page].context;
+      if (!results.materialize(g_session.inventoryCategories, m_page, m_items)) {
+        refreshSearch(m_page);
+        return;
+      }
+    } else {
+      m_items.clear();
+      m_selectedTab = applied->tab < 0 ? CASHSHOP_TAB_SEARCH : applied->tab;
+    }
     state();
-    // LayoutPage indexes into just this page. Paint uses the overall index.
-    layout();
-    m_page = index;
-    m_pageCount = static_cast<int>(globalPages.size());
+    m_itemsPerPage = m_selectedTab == CASHSHOP_TAB_ACCOUNT_LIMITED ? 6 : 9;
+    // Native layout indexes into m_items, which contains only this page.
+    const int page = m_page;
+    m_page = 0;
+    LayoutPage();
+    m_page = page;
+  }
+
+  void refreshSearch(int page) {
+    const auto& q = *applied;
+    results.collect(q, g_session.inventoryCategories, [&q](unsigned id, const ITEM_INFO& item) {
+      if (q.job && !jobMatches(id, q.job)) return false;
+      if (q.level < 0) return true;
+      auto [it, inserted] = minimums.try_emplace(id, -1);
+      if (inserted) it->second = displayedMinimum(item.Description());
+      return it->second >= 0 && it->second <= q.level;
+    });
+    showPage(page);
   }
 
   void search(int rowIndex) {
@@ -308,69 +342,40 @@ struct ShopHook : UICashShopWnd {
         level = static_cast<int>(value);
       }
     }
-    const Choice* choice = selected[rowIndex] ? &choices[selected[rowIndex] - 1] : nullptr;
-    bool filtered = choice || level >= 0;
-    if (filtered && !databaseTried) {
-      databaseTried = true;
-      if (!*dbPath || !database.load(dbPath))
-        api->Log("%s: cannot load Renewal item requirements (%s), check Database", kName, database.error.c_str());
-      else api->Log("%s: read %u item requirements", kName, static_cast<unsigned>(database.size()));
-    }
-    if (filtered && !database.size()) {
-      notify("Item database unavailable. Check RoPluginHost.log.");
-      return;
-    }
-
-    std::list<ITEM_INFO> matches;
-    std::string error;
-    Query query{name, choice, level, ignoreCase, rowIndex ? category : -1};
-    auto& catalog = g_session.inventoryCategories;
-    bool ok = rowIndex ? query.collect(catalog, database, matches, error)
-                       : globalSearch(query, catalog, database, globalPages, matches, error);
-    if (!ok) {
-      api->Log("%s: %s", kName, error.c_str());
-      notify("Incomplete catalog data. Search cancelled. Check RoPluginHost.log.");
-      return;
-    }
-
-    if (rowIndex) {
-      globalPages.clear();
-    } else {
-      catalog[CASHSHOP_TAB_SEARCH] = matches;
-      if (!globalPages.empty() && globalPages.back().context != CASHSHOP_TAB_SEARCH) {
-        showGlobalPage(0);
-        return;
-      }
-      globalPages.clear();
-      m_selectedTab = CASHSHOP_TAB_SEARCH;
-    }
-    tabFiltered = rowIndex != 0;
-    m_items.swap(matches);
-    state();
-    layout();
+    if (!rowIndex && !options[0].enabled() && name.empty()) return;
+    applied = Query{std::move(name), rowIndex ? category : -1, selected[rowIndex], level,
+                    ignoreCase(), options[0].enabled()};
+    refreshSearch(0);
     if (m_items.empty()) notify(LookupMessage(MSI_NOTHING_SEARCH_ITEM));
   }
 
   int MessageDetour(UIWindow* sender, int message, std::intptr_t a, std::intptr_t b,
                     std::intptr_t c, std::intptr_t d) {
     if (message == UM_COMBOBOX_SELECTED && dropdown >= 0) {
-      if (a >= 0 && static_cast<unsigned>(a) <= std::size(choices)) selected[dropdown] = a;
+      if (a >= 0 && static_cast<unsigned>(a) <= jobNames.size()) {
+        selected[dropdown] = a;
+        labels[dropdown] = FitTextToWidth(a ? jobNames[a - 1].c_str() : LookupMessage(MSI_JOB), 127);
+      }
       toggle(-1);
       return 0;
     }
-    if (message == UM_DEFPUSH && ((options[0].enabled() && sender == m_searchEdit) ||
-        (sender && sender->parent == this && sender->geometry.id >= Level && sender->geometry.id <= TabName))) return 0;
+    if (message == UM_DEFPUSH && sender && sender->parent == this) {
+      const int id = sender->geometry.id;
+      if (sender == m_searchEdit || id == Level || id == Level + 1 || id == TabName) {
+        if (dropdown >= 0) toggle(-1);
+        search(id == Level + 1 || id == TabName);
+        return 0;
+      }
+    }
     if (message == UM_COMMAND) {
-      if (!globalPages.empty()) {
+      if (applied) {
         switch (a) {
-        case ID_FIRST_PAGE: showGlobalPage(0); return 0;
-        case ID_PREV_PAGE: showGlobalPage(m_page - 1); return 0;
-        case ID_NEXT_PAGE: showGlobalPage(m_page + 1); return 0;
-        case ID_LAST_PAGE: showGlobalPage(m_pageCount - 1); return 0;
+        case ID_FIRST_PAGE: showPage(0); return 0;
+        case ID_PREV_PAGE: showPage(m_page - 1); return 0;
+        case ID_NEXT_PAGE: showPage(m_page + 1); return 0;
+        case ID_LAST_PAGE: showPage(m_pageCount - 1); return 0;
         }
       }
-      if ((tabFiltered || m_selectedTab == CASHSHOP_TAB_SEARCH) && !m_pageCount &&
-          (a == ID_NEXT_PAGE || a == ID_LAST_PAGE)) return 0;
       if ((a == ClassButton || a == ClassButton + 1) && sender && sender->geometry.id == a) {
         toggle(a - ClassButton);
         return 0;
@@ -385,7 +390,7 @@ struct ShopHook : UICashShopWnd {
           if (sender != tab.second) continue;
           if (manage && !visible(tab.first)) return 0;
           if ((manage && tab.first == CASHSHOP_TAB_BARGAIN) ||
-              (tabFiltered && tab.first == m_selectedTab)) {
+              (applied && tab.first == m_selectedTab)) {
             selectTab(tab.first);
             return 0;
           }
@@ -396,12 +401,12 @@ struct ShopHook : UICashShopWnd {
 
     if (manage && message == UM_SELECT_CASHSHOP_TAB && a && !visible(a)) return 0;
     if (message == UM_REFRESHITEM) {
-      if (!globalPages.empty()) {
-        // A fresh catalog invalidates the snapshot and its page numbers.
-        globalPages.clear();
-        a = 0;
+      // Account updates preserve the page; tab navigation explicitly resets it.
+      if (applied && a) {
+        refreshSearch(m_page);
+        return 0;
       }
-      tabFiltered = false;
+      applied.reset();
       if ((manage || options[0].enabled()) && m_selectedTab == CASHSHOP_TAB_BARGAIN) {
         m_items.clear();
         for (const auto& item : g_session.inventoryCategories[CASHSHOP_TAB_BARGAIN])
@@ -415,7 +420,7 @@ struct ShopHook : UICashShopWnd {
     }
     const int before = m_selectedTab;
     int result = (this->*sendShop)(sender, message, a, b, c, d);
-    if ((manage || tabFiltered || (options[0].enabled() && before == CASHSHOP_TAB_SEARCH)) &&
+    if ((manage || applied) &&
         (message == UM_SET_CASHSHOP_BALANCE || message == UM_UPDATE_CASHSHOP_BALANCE)) {
       // The stock balance handler reads a registry ID without changing the displayed list.
       // Keep the displayed tab so account-limited drag checks retain their context.
@@ -484,15 +489,9 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     host->Log("%s: no active customizations, nothing to do", kName);
     return true;
   }
-  if (options[0].enabled() || options[1].enabled()) dbPath = host->SettingPath(kName, "Database");
-  // CaseInsensitiveSearch 1.0.2 consumes ID_SEARCH without forwarding it.
-  // The host already has its validated switch. Never require or change it.
-  if (searches && host->PluginVersion("CaseInsensitiveSearch"))
-    ignoreCase = host->SettingBool("CaseInsensitiveSearch", "CashShop");
-
-  host->Log("%s: tab order %d, names %d, tips %d, images %d, global Class/Level %d/%d, tab search %d Class/Level %d/%d, ignore case %d",
+  host->Log("%s: tab order %d, names %d, tips %d, images %d, global class/minimum %d/%d, tab search %d class/minimum %d/%d",
             kName, manage, names, tips, images, options[0].byClass, options[0].byLevel, tabSearch,
-            options[1].byClass, options[1].byLevel, ignoreCase);
+            options[1].byClass, options[1].byLevel);
   return ro::HookVirtual<&UICashShopWnd::OnCreate>(host, &ShopHook::CreateDetour, createShop, kName) &&
          (!(manage || searches) || ro::HookVirtual<&UICashShopWnd::SendMsg>(host, &ShopHook::MessageDetour, sendShop, kName)) &&
          (!searches || ro::HookVirtual<&UICashShopWnd::Paint>(host, &ShopHook::PaintDetour, paintShop, kName)) &&

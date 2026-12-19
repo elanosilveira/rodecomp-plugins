@@ -1099,12 +1099,14 @@ CashShopCustomization.NormalImages.label=Normal images by ID
 CashShopCustomization.SelectedImages.label=Selected images by ID
 CashShopCustomization.DisabledImages.label=Disabled images by ID
 CashShopCustomization.GlobalClass.label=Filter all tabs by class
+CashShopCustomization.GlobalClass.description=Uses the client’s equipment class list. Items without a known class code are excluded.
 CashShopCustomization.GlobalLevel.label=Filter all tabs by level
+CashShopCustomization.GlobalLevel.description=Shows items whose minimum level in a supported English tooltip is at or below your entry. Unknown levels are excluded. This does not check server eligibility.
 CashShopCustomization.TabSearch.label=Search the selected tab
 CashShopCustomization.TabClass.label=Filter the selected tab by class
+CashShopCustomization.TabClass.description=Uses the client’s equipment class list. Items without a known class code are excluded.
 CashShopCustomization.TabLevel.label=Filter the selected tab by level
-CashShopCustomization.Database.label=Local item database folder
-CashShopCustomization.Database.description=For class and level filters, select the copied Renewal db folder containing item_db.yml, re and import.
+CashShopCustomization.TabLevel.description=Shows items whose minimum level in a supported English tooltip is at or below your entry. Unknown levels are excluded. This does not check server eligibility.
 
 # ClickArea
 ClickArea.description=Shrinks the minimum clickable rectangle the client forces on actors (40 px per 640 px of width), items and skill units (34), keeping its scaling with the window width.
