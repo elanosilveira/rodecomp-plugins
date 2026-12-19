@@ -1,8 +1,10 @@
 // UICashShopWnd::OnCreate applies TabOrder, Names, Tooltips and BMPs by
-// original ID and attaches the enabled search rows. SendMsg keeps selection
-// valid and handles only our controls. Paint draws the search row backgrounds.
+// original ID and attaches the enabled search controls. SendMsg keeps selection
+// valid and handles only our controls. Paint draws the shared search bar.
 // UIBmpRadioBtn::Paint draws custom bitmaps and fits ten tabs in the catalog.
-// UIEditCtrl::Synchronize rejects non-numeric input in the two Level fields.
+// UIEditCtrl::Synchronize rejects non-numeric input in the level field.
+// OnBeginEdit clears the shop prompt before native selection. OnProcess keeps
+// the stock shop from putting it back while the player edits an empty query.
 // Neither search modifies the item identity, cart, sale parameters or packets.
 #include "RoPlugin.h"
 #include "TabResources.h"
@@ -13,6 +15,7 @@
 #include "UI/Buttons/UINoneVisibleButton.h"
 #include "UI/CashShop/UICashShopWnd.h"
 #include "UI/Edit/UIEditCtrl.h"
+#include "UI/Edit/UIEditCtrl_Currency.h"
 #include "UI/Lists/UIComboBoxEx.h"
 #include "UI/Window/UIEnums.h"
 #include "UI/Window/UIWindowMgr.h"
@@ -43,19 +46,25 @@ struct Options {
 };
 Options options[2];
 
-// Local child IDs. The native shop has one instance. Store selected option
-// numbers only and look up child windows on the live parent for each event.
-enum Control { Search = 30100, ClassButton = 30102, Level = 30104, TabName = 30106, ClassList = 30107 };
-int selected[2], dropdown = -1;
+// The shop is a singleton. Keep IDs, not pointers into the window tree.
+enum Control { Search = 30100, ClassButton, ScopeButton, Level, ClassList, ScopeList };
+constexpr const char* scopes[] = {"All tabs", "Current tab"};
+int scope, selectedJob, dropdown, currentTab;
 std::optional<Query> applied;
 Results results;
-std::string labels[2];
+std::string jobLabel;
+constexpr char levelCaption[] = "Min Lv";
+constexpr int rowY = 516, rowHeight = 18, gap = 6;
+constexpr int jobWidth = 108, scopeWidth = 90;
+int captionX;
 
 decltype(&UICashShopWnd::OnCreate) createShop;
 decltype(&UICashShopWnd::SendMsg) sendShop;
 decltype(&UICashShopWnd::Paint) paintShop;
 decltype(&UIBmpRadioBtn::Paint) paintRadio;
 decltype(&UIEditCtrl::Synchronize) syncEdit;
+decltype(&UIEditCtrl::OnBeginEdit) beginEdit;
+decltype(&UICashShopWnd::OnProcess) processShop;
 
 UIWindow* child(UIWindow& window, int id) {
   for (auto* control : window.m_children)
@@ -89,8 +98,18 @@ struct RadioHook : UIBmpRadioBtn {
 };
 
 struct EditHook : UIEditCtrl {
+  void BeginEditDetour() {
+    auto* shop = g_windowMgr.cashShopWnd;
+    if (shop && this == shop->m_searchEdit && text == LookupMessage(MSI_ITEM_SEARCH)) {
+      text.clear();
+      firstVisible = 0;
+      TextColor(0, 0, 0, 0xFFFFFFFFu);
+    }
+    (this->*beginEdit)();
+  }
+
   void SyncDetour() {
-    if ((geometry.id != Level && geometry.id != Level + 1) || !parent || parent != g_windowMgr.cashShopWnd) {
+    if (geometry.id != Level || !parent || parent != g_windowMgr.cashShopWnd) {
       (this->*syncEdit)();
       return;
     }
@@ -163,6 +182,18 @@ void notify(const char* text) {
 }
 
 struct ShopHook : UICashShopWnd {
+  void ProcessDetour() {
+    if (g_windowMgr.GetHoverWindow() != m_searchEdit || *m_searchEdit->Text()) {
+      (this->*processShop)();
+      return;
+    }
+    // The native empty-text branch writes the hint into the IME buffer.
+    // Only the points field and banner timers still need processing here.
+    if (!*m_pointsEdit->Text()) m_pointsEdit->SetText("0");
+    m_banner->OnProcess();
+    if (m_secondBanner) m_secondBanner->OnProcess();
+  }
+
   void state() {
     for (auto& pair : m_tabButtons) {
       if (pair.second) pair.second->SendMsg(this, UM_SETSTATE, pair.first == m_selectedTab, 0, 0, 0);
@@ -192,98 +223,132 @@ struct ShopHook : UICashShopWnd {
     AddChild(control);
   }
 
-  void row(int index, int y) {
-    const auto& opt = options[index];
-    int right = 383;
-    if (opt.byLevel) {
-      auto* level = new UIEditCtrl();
-      level->flat = 0;
-      // Inspect the whole edit after paste before accepting up to five digits.
-      level->preserveInput = 1;
-      level->SetTooltip("Displayed minimum level (English tooltips only)");
-      attach(level, Level + index, 341, y, 42, 18);
-      right = 299;
+  void prepareSearchButton(UIBitmapButton& button) {
+    // The Cash Shop sprite is an open-ended search bar cap. RODEX supplies a
+    // standalone magnifier in the same skin, including hover and pressed states.
+    const int searchRight = button.geometry.x + button.geometry.width;
+    const std::string prefix = std::string(g_uiTexturePathPrefix) + "basic_interface\\rodexsystem\\renewal\\btn_search_";
+    const std::string states[] = {prefix + "out.bmp", prefix + "over.bmp", prefix + "press.bmp"};
+    for (const auto& path : states) {
+      if (!ResourceMgr::Instance().Load(Resolve(path.c_str()))) {
+        api->Log("%s: missing search button artwork, retaining Cash Shop skin", kName);
+        return;
+      }
     }
-    if (opt.byClass) {
-      labels[index] = FitTextToWidth(LookupMessage(MSI_JOB), 127);
-      attach(new UINoneVisibleButton(), ClassButton + index, right - 148, y, 148, 18);
-      right -= 152;
+    for (int i = 0; i < 3; ++i) button.SetBitmap(states[i].c_str(), i, i == 0);
+    button.Resize(button.BitmapWidth(), button.BitmapHeight());
+    button.Move(searchRight - button.geometry.width, button.geometry.y);
+  }
+
+  void layoutSearch() {
+    const auto& opt = options[scope];
+    int right = child(*this, Search)->geometry.x - gap;
+    if (auto* level = child(*this, Level)) {
+      level->Show(opt.byLevel ? WINDOW_VISIBLE : WINDOW_HIDDEN);
+      if (opt.byLevel) right = captionX - gap;
     }
-    if (!index) {
-      m_searchEdit->Move(42, y);
-      m_searchEdit->Resize(right - 42, 18);
-      m_searchEdit->flat = 0;
-      // A separate command lets the two plugins coexist in either hook order.
-      child(*this, ID_SEARCH)->SetId(Search);
-    } else {
-      auto* name = new UIEditCtrl();
-      name->flat = 0;
-      name->preserveInput = 1;
-      name->SetTooltip(LookupMessage(MSI_ITEM_SEARCH));
-      attach(name, TabName, 42, y, right - 42, 18);
-      auto* native = static_cast<UIBitmapButton*>(child(*this, Search));
-      auto* button = new UIBitmapButton();
-      button->SetBitmap(native->m_normalName.c_str(), 0, 0);
-      button->SetBitmap(native->m_hoverName.c_str(), 1, 0);
-      button->SetBitmap(native->m_pressedName.c_str(), 2, 0);
-      attach(button, Search + 1, 392, y, native->geometry.width, native->geometry.height);
+    if (auto* job = child(*this, ClassButton)) {
+      job->Show(opt.byClass ? WINDOW_VISIBLE : WINDOW_HIDDEN);
+      if (opt.byClass) {
+        job->Move(right - jobWidth, rowY);
+        right -= jobWidth + gap;
+      }
     }
+    const int left = gap + (tabSearch ? scopeWidth + gap : 0);
+    m_searchEdit->Move(left, rowY);
+    m_searchEdit->Resize(right - left, rowHeight);
+    Invalidate();
   }
 
   void CreateDetour(int width, int height) {
     applied.reset();
-    selected[0] = selected[1] = 0;
-    dropdown = -1;
+    scope = selectedJob = dropdown = 0;
     (this->*createShop)(width, height);
+    // Native Paint draws the translated caption at x=550 in 12px regular text.
+    // Keep the amount aligned with the currency suffix and leave room for editing.
+    if (!g_session.m_launchPassCommandLine) {
+      const auto& box = m_pointsEdit->geometry;
+      const int labelEnd = 550 + TextWidth(LookupMessage(MSI_CASHSHOP_FREE_POINT_TO_USE), 0, 0, 12, 0, 0);
+      const int shift = std::min(labelEnd + 4 - box.x, box.width - 36);
+      if (shift > 0) {
+        m_pointsEdit->Move(box.x + shift, box.y);
+        m_pointsEdit->Resize(box.width - shift, box.height);
+      }
+    }
     configureTabs(*this);
     if (manage) selectTab(static_cast<int>(order.front()));
     if (options[0].byClass || options[1].byClass) {
       initializeJobs(api, kName);
       if (jobNames.empty()) options[0].byClass = options[1].byClass = false;
     }
-    if (options[0].enabled()) row(0, 516);
-    else if (manage || tabSearch) child(*this, ID_SEARCH)->SetId(Search);
+    if (!manage && !options[0].enabled() && !tabSearch) return;
+    auto* button = static_cast<UIBitmapButton*>(child(*this, ID_SEARCH));
+    button->SetId(Search);
+    if (!options[0].enabled() && !tabSearch) return;
+    currentTab = m_selectedTab;
+    prepareSearchButton(*button);
+    m_searchEdit->flat = 0;
     if (tabSearch) {
-      Resize(width, height + 25);
-      row(1, 543);
+      attach(new UINoneVisibleButton(), ScopeButton, gap, rowY, scopeWidth, rowHeight);
+      auto* list = new UIComboBoxEx();
+      attach(list, ScopeList, gap, 0, scopeWidth, 36);
+      list->Show(WINDOW_HIDDEN);
+      for (auto label : scopes) list->AddLine(label, 0);
+    }
+    if (options[0].byLevel || options[1].byLevel) {
+      auto* level = new UIEditCtrl();
+      level->flat = 0;
+      level->preserveInput = 1;
+      level->SetTooltip("Displayed minimum level (English tooltips only)");
+      const int x = button->geometry.x - gap - 42;
+      attach(level, Level, x, rowY, 42, rowHeight);
+      captionX = x - gap - TextWidth(levelCaption, 0, 0, 12, 0, 0);
     }
     if (options[0].byClass || options[1].byClass) {
+      jobLabel = FitTextToWidth(LookupMessage(MSI_JOB), jobWidth - 21);
+      attach(new UINoneVisibleButton(), ClassButton, 0, rowY, jobWidth, rowHeight);
       auto* list = new UIComboBoxEx();
       attach(list, ClassList, 0, 0, 190, 160);
       list->Show(WINDOW_HIDDEN);
-      list->AddLine(LookupMessage(MSI_ALL), 0);
+      list->AddLine("All", 0);
       for (const auto& name : jobNames) list->AddLine(name.c_str(), 0);
     }
+    layoutSearch();
+  }
+
+  void drawSelector(int id, const char* label) {
+    const auto& box = child(*this, id)->geometry;
+    FillRegion(box.x, rowY, box.width, rowHeight, 0xffffff);
+    DrawRectOutline(box.x, rowY, box.width, rowHeight, 0);
+    DrawTextAt(box.x + 4, rowY + 3, label, 0, 0, 12, 0, 0, 0);
+    DrawTextAt(box.x + box.width - 13, rowY + 3, dropdown == id ? "^" : "v", 0, 0, 12, 0, 1, 0);
   }
 
   void PaintDetour() {
     (this->*paintShop)();
-    for (int i = 0; i < 2; ++i) {
-      if (!(i ? tabSearch : options[0].enabled())) continue;
-      int y = i ? 543 : 516;
-      FillRegion(i ? 0 : 5, y - 3, i ? geometry.width : 383, 24, 0xDDE5F2);
-      DrawCenteredText(5, y + 3, i ? "Tab" : "All", 36, 0, 12, 0x233752, 1);
-      if (options[i].byLevel) DrawTextAt(302, y + 3, "Min Lv", 0, 0, 12, 0x233752, 0, 0);
-      if (options[i].byClass) {
-        int x = child(*this, ClassButton + i)->geometry.x;
-        FillRegion(x, y, 148, 18, 0xffffff);
-        DrawRectOutline(x, y, 148, 18, 0x8295AD);
-        DrawTextAt(x + 4, y + 3, labels[i].c_str(), 0, 0, 12, 0, 0, 0);
-        DrawTextAt(x + 135, y + 3, dropdown == i ? "^" : "v", 0, 0, 12, 0, 1, 0);
-      }
-    }
+    if (!tabSearch && !options[0].enabled()) return;
+    // Replace only the bitmap's embedded search box with the adjacent skin stripes.
+    static const std::string regular = std::string(g_uiTexturePathPrefix) + "cashshop\\img_shop_bg.bmp";
+    static const std::string limited = std::string(g_uiTexturePathPrefix) + "cashshop\\img_shop_bg2.bmp";
+    const auto& skin = m_selectedTab == CASHSHOP_TAB_ACCOUNT_LIMITED ? limited : regular;
+    auto* bg = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(skin.c_str())));
+    for (int x = 90; x < 448; x += 88)
+      DrawBitmapRegion(x, 515, bg, false, false, 2, 515, 2 + std::min(88, 448 - x), 538);
+    if (tabSearch) drawSelector(ScopeButton, scopes[scope]);
+    if (options[scope].byClass) drawSelector(ClassButton, jobLabel.c_str());
+    if (options[scope].byLevel) DrawTextAt(captionX, rowY + 3, levelCaption, 0, 0, 12, 0x233752, 0, 0);
   }
 
-  void toggle(int i) {
-    auto* list = static_cast<UIComboBoxEx*>(child(*this, ClassList));
-    if (!list) return;
-    dropdown = dropdown == i ? -1 : i;
-    if (dropdown >= 0) {
-      auto* control = child(*this, ClassButton + i);
-      list->Move(control->geometry.x, control->geometry.y - list->geometry.height);
-      list->SendMsg(this, UM_SETCURITEM, selected[i], 0, 0, 0);
+  void toggle(int id) {
+    if (dropdown) child(*this, dropdown == ScopeButton ? ScopeList : ClassList)->Show(WINDOW_HIDDEN);
+    dropdown = dropdown == id ? 0 : id;
+    if (dropdown) {
+      const bool choosingScope = id == ScopeButton;
+      auto* list = child(*this, choosingScope ? ScopeList : ClassList);
+      list->Move(child(*this, id)->geometry.x, rowY - list->geometry.height);
+      list->SendMsg(this, UM_SETCURITEM, choosingScope ? scope : selectedJob, 0, 0, 0);
+      list->Show(WINDOW_VISIBLE);
     }
-    list->Show(dropdown >= 0 ? WINDOW_VISIBLE : WINDOW_HIDDEN);
     Invalidate();
   }
 
@@ -321,18 +386,18 @@ struct ShopHook : UICashShopWnd {
     showPage(page);
   }
 
-  void search(int rowIndex) {
-    const int category = m_selectedTab;
-    if (rowIndex && (category < 0 || category >= CASHSHOP_TAB_SEARCH)) {
+  void search() {
+    // Global results use a synthetic tab. Keep the last browsed category for a scope change.
+    if (!applied || applied->tab >= 0) currentTab = m_selectedTab;
+    if (scope && (currentTab < 0 || currentTab >= CASHSHOP_TAB_SEARCH)) {
       notify("Select a tab before searching it.");
       return;
     }
-    auto* edit = rowIndex ? static_cast<UIEditCtrl*>(child(*this, TabName)) : m_searchEdit;
-    std::string name(edit->Text());
-    if (!rowIndex && name == LookupMessage(MSI_ITEM_SEARCH)) name.clear();
+    std::string name(m_searchEdit->Text());
+    if (name == LookupMessage(MSI_ITEM_SEARCH)) name.clear();
     int level = -1;
-    if (options[rowIndex].byLevel) {
-      std::string text(static_cast<UIEditCtrl*>(child(*this, Level + rowIndex))->Text());
+    if (options[scope].byLevel) {
+      std::string_view text(static_cast<UIEditCtrl*>(child(*this, Level))->Text());
       unsigned value;
       if (!text.empty()) {
         if (!number(text, 65535, value)) {
@@ -342,8 +407,8 @@ struct ShopHook : UICashShopWnd {
         level = static_cast<int>(value);
       }
     }
-    if (!rowIndex && !options[0].enabled() && name.empty()) return;
-    applied = Query{std::move(name), rowIndex ? category : -1, selected[rowIndex], level,
+    if (!scope && !options[0].enabled() && name.empty()) return;
+    applied = Query{std::move(name), scope ? currentTab : -1, options[scope].byClass ? selectedJob : 0, level,
                     ignoreCase(), options[0].enabled()};
     refreshSearch(0);
     if (m_items.empty()) notify(LookupMessage(MSI_NOTHING_SEARCH_ITEM));
@@ -351,23 +416,30 @@ struct ShopHook : UICashShopWnd {
 
   int MessageDetour(UIWindow* sender, int message, std::intptr_t a, std::intptr_t b,
                     std::intptr_t c, std::intptr_t d) {
-    if (message == UM_COMBOBOX_SELECTED && dropdown >= 0) {
-      if (a >= 0 && static_cast<unsigned>(a) <= jobNames.size()) {
-        selected[dropdown] = a;
-        labels[dropdown] = FitTextToWidth(a ? jobNames[a - 1].c_str() : LookupMessage(MSI_JOB), 127);
+    if (message == UM_COMBOBOX_SELECTED && dropdown) {
+      const int control = dropdown;
+      toggle(0);
+      if (control == ScopeButton && (a == 0 || a == 1)) {
+        scope = a;
+        layoutSearch();
+      } else if (control == ClassButton && a >= 0 && static_cast<unsigned>(a) <= jobNames.size()) {
+        selectedJob = a;
+        jobLabel = FitTextToWidth(a ? jobNames[a - 1].c_str() : LookupMessage(MSI_JOB), jobWidth - 21);
       }
-      toggle(-1);
       return 0;
     }
-    if (message == UM_DEFPUSH && sender && sender->parent == this) {
-      const int id = sender->geometry.id;
-      if (sender == m_searchEdit || id == Level || id == Level + 1 || id == TabName) {
-        if (dropdown >= 0) toggle(-1);
-        search(id == Level + 1 || id == TabName);
-        return 0;
-      }
+    if (message == UM_DEFPUSH && sender && sender->parent == this &&
+        (sender == m_searchEdit || sender->geometry.id == Level)) {
+      if (dropdown) toggle(0);
+      search();
+      return 0;
     }
     if (message == UM_COMMAND) {
+      if ((a == ClassButton || a == ScopeButton) && sender && sender->geometry.id == a) {
+        toggle(a);
+        return 0;
+      }
+      if (dropdown) toggle(0);
       if (applied) {
         switch (a) {
         case ID_FIRST_PAGE: showPage(0); return 0;
@@ -376,13 +448,8 @@ struct ShopHook : UICashShopWnd {
         case ID_LAST_PAGE: showPage(m_pageCount - 1); return 0;
         }
       }
-      if ((a == ClassButton || a == ClassButton + 1) && sender && sender->geometry.id == a) {
-        toggle(a - ClassButton);
-        return 0;
-      }
-      if (dropdown >= 0) toggle(-1);
-      if ((a == Search || a == Search + 1) && sender && sender->geometry.id == a) {
-        search(a - Search);
+      if (a == Search && sender && sender->geometry.id == a) {
+        search();
         return 0;
       }
       if (a == ID_RADIOBTN && sender) {
@@ -495,6 +562,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   return ro::HookVirtual<&UICashShopWnd::OnCreate>(host, &ShopHook::CreateDetour, createShop, kName) &&
          (!(manage || searches) || ro::HookVirtual<&UICashShopWnd::SendMsg>(host, &ShopHook::MessageDetour, sendShop, kName)) &&
          (!searches || ro::HookVirtual<&UICashShopWnd::Paint>(host, &ShopHook::PaintDetour, paintShop, kName)) &&
+         (!searches || ro::HookVirtual<&UIEditCtrl::OnBeginEdit>(host, &EditHook::BeginEditDetour, beginEdit, kName)) &&
+         (!searches || ro::HookVirtual<&UICashShopWnd::OnProcess>(host, &ShopHook::ProcessDetour, processShop, kName)) &&
          (!(images || order.size() == 10) || ro::HookVirtual<&UIBmpRadioBtn::Paint>(host, &RadioHook::PaintDetour, paintRadio, kName)) &&
          (!(options[0].byLevel || options[1].byLevel) || ro::HookVirtual<&UIEditCtrl::Synchronize>(host, &EditHook::SyncDetour, syncEdit, kName));
 }

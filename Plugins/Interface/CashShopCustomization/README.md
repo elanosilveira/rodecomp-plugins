@@ -18,10 +18,10 @@ Names, Tooltips and the three image lists are indexed by original ID, not displa
 
 ## Search
 
-Press Enter or click the magnifying glass in the desired row. Blank fields omit that criterion. Select a tab again to return to its full list. CaseInsensitiveSearch 1.1 or later supplies its Cash Shop comparison setting when enabled.
+Press Enter or click the magnifying glass to search. Blank fields omit that criterion. Select a tab again to return to its full list. CaseInsensitiveSearch 1.1 or later supplies its Cash Shop comparison setting when enabled.
 
 - GlobalClass or GlobalLevel extends global search to include active promotions and account-limited offers on separate pages. Hidden categories remain searchable. Ordinary results keep the first offer per item ID. Without either option, global name search covers tabs 0–7.
-- TabSearch adds a second row and increases window height by 25 pixels. TabClass and TabLevel apply only to that row.
+- TabSearch adds an All tabs / Current tab selector to the search bar. All tabs is the default. Current tab searches the last category you opened, even after a global search. TabClass and TabLevel apply only to Current tab.
 - Class uses the client's equipment job codes and job names. Unknown and zero codes are excluded when a class is selected. This can exclude consumables and custom items.
 - **Min Lv** shows items whose explicitly displayed minimum is at most the entered character level. It recognizes English `Requirement:` followed immediately by `Base Level N`, or `Level Requirement: N`, including the standard blue heading. Missing, unsupported or ambiguous requirements are excluded while filtering. For example, a displayed minimum of 130 matches 130 but not 129. Clear the field to see items with unknown requirements.
 
