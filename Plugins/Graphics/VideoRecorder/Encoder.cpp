@@ -342,11 +342,15 @@ namespace recorder {
       return 0;
     }
 
-    bool CreateFolders(const std::wstring& folder) {
-      for (std::size_t at = folder.find_first_of(L"\\/", 3); ; at = folder.find_first_of(L"\\/", at + 1)) {
-        const std::wstring part = folder.substr(0, at);
-        if (!part.empty() && !CreateDirectoryW(part.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
-        if (at == std::wstring::npos) return true;
+  }
+
+  bool CreateFolders(const std::wstring& folder) {
+    for (std::size_t at = folder.find_first_of(L"\\/", 3); ; at = folder.find_first_of(L"\\/", at + 1)) {
+      const std::wstring part = folder.substr(0, at);
+      if (!part.empty() && !CreateDirectoryW(part.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
+      if (at == std::wstring::npos) {
+        const DWORD attributes = GetFileAttributesW(folder.c_str());
+        return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
       }
     }
   }

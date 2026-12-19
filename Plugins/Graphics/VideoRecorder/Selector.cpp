@@ -31,6 +31,12 @@ namespace recorder {
     int Px(int n) { return MulDiv(n, s.dpi, 96); }
     void Redraw() { InvalidateRect(s.overlay, nullptr, FALSE); }
 
+    bool CoversWindow() {
+      return !s.box.x && !s.box.y && s.box.width == (s.width & ~1) && s.box.height == (s.height & ~1);
+    }
+
+    void ApplySelection() { SetArea(CoversWindow() ? Area{} : s.box); }
+
     int Even(int n, int limit) { return std::clamp(n & ~1, 64, limit & ~1); }
 
     void Place(int x, int y) {
@@ -52,6 +58,7 @@ namespace recorder {
 
     RECT Frame() {
       const Area& a = s.box;
+      if (a.Full()) return {0, 0, s.cx, s.cy};
       return {MulDiv(a.x, s.cx, s.width), MulDiv(a.y, s.cy, s.height),
               MulDiv(a.x + a.width, s.cx, s.width), MulDiv(a.y + a.height, s.cy, s.height)};
     }
@@ -63,6 +70,7 @@ namespace recorder {
     }
 
     int Hit(POINT p) {
+      if (CoversWindow()) return Draw;
       const RECT r = Frame();
       for (int grip : kGrips) {
         const RECT handle = Handle(r, grip, Px(9));
@@ -107,7 +115,7 @@ namespace recorder {
 
     void Key(WPARAM key) {
       if (key == VK_ESCAPE) { CloseAreaOverlay(); return; }
-      if (key == VK_RETURN) { SetArea(s.box); return; }
+      if (key == VK_RETURN) { ApplySelection(); return; }
       if (!s.grip && key >= VK_LEFT && key <= VK_DOWN) {
         Place(s.box.x + (key == VK_RIGHT) - (key == VK_LEFT), s.box.y + (key == VK_DOWN) - (key == VK_UP));
         Redraw();
@@ -136,10 +144,14 @@ namespace recorder {
       return {x, bar.top + Px(6), x + Px(88), bar.bottom - Px(6)};
     }
 
+    bool CanClear() {
+      return !s.recording && !s.box.Full() && !CoversWindow();
+    }
+
     Button ButtonAt(POINT p) {
       if (!s.editing) {
         const RECT clear = ButtonRect(Button::Clear);
-        return !s.recording && PtInRect(&clear, p) ? Button::Clear : Button::None;
+        return CanClear() && PtInRect(&clear, p) ? Button::Clear : Button::None;
       }
       for (Button button : {Button::Apply, Button::Cancel}) {
         const RECT r = ButtonRect(button);
@@ -172,10 +184,10 @@ namespace recorder {
       RECT client;
       GetClientRect(hwnd, &client);
       Fill(dc, client, RGB(0, 0, 0));
-      const int dot = std::max(2, Px(3)), step = dot * 2;
+      const int dot = std::max(1, Px(2)), step = dot * 2;
+      const COLORREF color = s.recording ? RGB(255, 48, 48) : RGB(255, 230, 0);
       auto mark = [&](int x, int y) {
-        Fill(dc, {x - 1, y - 1, x + dot + 1, y + dot + 1}, RGB(17, 32, 42));
-        Fill(dc, {x, y, x + dot, y + dot}, RGB(57, 197, 255));
+        Fill(dc, {x, y, x + dot, y + dot}, color);
       };
       for (int x = 1; x < client.right; x += step) {
         mark(x, 1);
@@ -185,7 +197,7 @@ namespace recorder {
         mark(1, y);
         mark(client.right - dot - 1, y);
       }
-      if (!s.recording) {
+      if (CanClear()) {
         const RECT r = ButtonRect(Button::Clear);
         Fill(dc, r, RGB(26, 30, 37));
         const int inset = r.bottom / 4;
@@ -219,15 +231,17 @@ namespace recorder {
         for (int y = std::max<int>(0, rect.top); y < std::min<int>(s.cy, rect.bottom); ++y)
           std::fill(s.pixels + y * s.cx + x, s.pixels + y * s.cx + end, color);
       };
-      constexpr std::uint32_t accent = 0xff39c5ff;
-      const int edge = Px(2);
-      strip({r.left, r.top, r.right, r.top + edge}, accent);
-      strip({r.left, r.bottom - edge, r.right, r.bottom}, accent);
-      strip({r.left, r.top, r.left + edge, r.bottom}, accent);
-      strip({r.right - edge, r.top, r.right, r.bottom}, accent);
-      for (int grip : kGrips) {
-        strip(Handle(r, grip, Px(6)), 0xff11202a);
-        strip(Handle(r, grip, Px(5)), accent);
+      if (!CoversWindow()) {
+        constexpr std::uint32_t accent = 0xff39c5ff;
+        const int edge = Px(2);
+        strip({r.left, r.top, r.right, r.top + edge}, accent);
+        strip({r.left, r.bottom - edge, r.right, r.bottom}, accent);
+        strip({r.left, r.top, r.left + edge, r.bottom}, accent);
+        strip({r.right - edge, r.top, r.right, r.bottom}, accent);
+        for (int grip : kGrips) {
+          strip(Handle(r, grip, Px(6)), 0xff11202a);
+          strip(Handle(r, grip, Px(5)), accent);
+        }
       }
       Toolbar();
       // GDI does not preserve the DIB's alpha byte. Only the toolbar uses GDI text and needs opacity restored.
@@ -299,7 +313,7 @@ namespace recorder {
           const Button pressed = s.pressed;
           ReleaseCapture();
           if (ButtonAt(point) != pressed) return 0;
-          if (pressed == Button::Apply) SetArea(s.box);
+          if (pressed == Button::Apply) ApplySelection();
           else if (pressed == Button::Cancel) CloseAreaOverlay();
           else if (!s.recording && !Accepting()) SetArea({});
         } else if (s.grip) {
@@ -312,7 +326,7 @@ namespace recorder {
         RECT rect;
         POINT origin{};
         if (!GetClientRect(s.game, &rect) || rect.right != s.cx || rect.bottom != s.cy || IsIconic(s.game) ||
-            !IsWindowVisible(s.game) || GetForegroundWindow() != s.game || !ClientToScreen(s.game, &origin)) {
+            !IsWindowVisible(s.game) || !ClientToScreen(s.game, &origin)) {
           CloseAreaOverlay();
           return 0;
         }
@@ -360,7 +374,7 @@ namespace recorder {
     bool OpenOverlay(HWND game, int width, int height, const Area& area, bool editing, bool recording) {
       RECT client;
       POINT origin{};
-      if (!game || GetForegroundWindow() != game || IsIconic(game) || !IsWindowVisible(game) ||
+      if (!game || IsIconic(game) || !IsWindowVisible(game) ||
           !GetClientRect(game, &client) || !ClientToScreen(game, &origin)) return false;
       WNDCLASSW cls{};
       cls.hInstance = GetModuleHandleW(L"VideoRecorder.dll");
@@ -383,7 +397,7 @@ namespace recorder {
       if (s.dpi <= 0) return false;
       s.box = area;
       if (editing && !area.Fits(width, height)) {
-        const int w = Even(width * 3 / 4, width), h = Even(height * 3 / 4, height);
+        const int w = Even(width, width), h = Even(height, height);
         s.box = {(width - w) / 2, (height - h) / 2, w, h};
       }
       RECT bounds = editing ? client : Frame();
@@ -414,7 +428,8 @@ namespace recorder {
       if (s.game == game && s.width == width && s.height == height && s.recording == recording && sameArea) return;
       CloseAreaOverlay();
     }
-    if (!area.Fits(width, height) || !OpenOverlay(game, width, height, area, false, recording)) return;
+    if (width < 64 || height < 64 || (!area.Full() && !area.Fits(width, height)) ||
+        !OpenOverlay(game, width, height, area, false, recording)) return;
     // Keep the palette above the outline, including when a crop was applied from the palette itself.
     if (!SetLayeredWindowAttributes(s.overlay, RGB(0, 0, 0), 0, LWA_COLORKEY) ||
         !SetWindowPos(s.overlay, s.panel, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW)) {

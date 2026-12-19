@@ -329,8 +329,11 @@ Each control appears once. Page names do not affect MCP property paths.
 `game_describe` includes the player-facing `page` for each property. Colour grade and weather choices
 blend from the current picture, including when a second preset is selected during a transition.
 
-In Video recorder, select the area by dragging its corners, then choose **Apply** or **Cancel**. The X on
-the dotted outline returns to full screen. In Scene Inspector drag the hierarchy scrollbar to browse models,
+In Video recorder, the dotted outline is yellow when idle and red while recording. It defaults to the whole game
+window. Choose **Select recording area** and drag to
+draw a rectangle. Move it or resize its edges, then choose **Apply** or **Cancel**. The X on a cropped outline
+returns to full screen. **Open Folder** beside the
+status bar opens the video directory. In Scene Inspector drag the hierarchy scrollbar to browse models,
 click a texture for a preview, or toggle vertices and triangle edges independently on the selected model.
 
 GameControl 2 replaces `game_panels`, `game_panel_set` and plugin-specific tool registrations. Reconnect MCP
