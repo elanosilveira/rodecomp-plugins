@@ -264,7 +264,7 @@
 ?WorldCell@CGameMode@@QBEXMMAAH0@Z ac7d8db4dd1ee394
 ?WriteChatToFile@UIChatRoomWnd@@QAEXXZ 81f95128cc817c11
 ?WriteChatToFile@UIWhisperWnd@@QAEXXZ 8d652eb65fdee3ea
-# source 2e5bd3053a919af9
+# source 2ebd5185609e37f7
 @ ??$?0$$CBV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@@?$key_value@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@@jsoncons@@QAE@$$QAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@$$QBV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@1@@Z adb3ac68e183e96f
 @ ??$?0$$CBV?$basic_string_view@DU?$char_traits@D@std@@@std@@@?$key_value@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@@jsoncons@@QAE@$$QAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@$$QBV?$basic_string_view@DU?$char_traits@D@std@@@3@@Z eb11191694e91eae
 @ ??$?0$$QAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@$$Z$$V@?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@1@V?$tuple@$$V@1@@Z eb0fbca3e53da888
@@ -8962,7 +8962,7 @@
 @ ?xsputn@?$basic_filebuf@DU?$char_traits@D@std@@@std@@MAE_JPBD_J@Z 739971a5adc471fb
 @ _GameControl_PanelVisible b019e339d89b8931
 @ _GameControl_RegisterPanel 8ab118c378437444
-@ _GameControl_ShowPanel d373c6471c9d0a6d
+@ _GameControl_ShowPanel 84c1c41bff4713cc
 @ _RoPlugin_Init a38cf95f41809088
 @ _RtlSecureZeroMemory 6e3beda188c0c49e
 @ ___local_stdio_printf_options a431d737766799e3
@@ -9533,7 +9533,7 @@
 @ static:??_GRequest@?A@gamecontrol@@QAEPAXI@Z 1dbcda0187e5a6a3
 @ static:??_GSection@?A@gamecontrol@@QAEPAXI@Z b04d98eecf9d925b
 @ static:??_GStatusLine@?A@gamecontrol@@QAEPAXI@Z 2974cd252bc59991
-@ static:??__Efolded@?A@gamecontrol@@YAXXZ 89f911448c5ea5e1
+@ static:??__EexpandedCategories@?A@gamecontrol@@YAXXZ 91c300b7d5dab034
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:??__Eg_commandLine@?A@gamecontrol@@YAXXZ 86dff6108c88c04f
 @ static:??__Eg_credentials@?A@gamecontrol@@YAXXZ 8540c35f84b8e3a1
@@ -9546,7 +9546,7 @@
 @ static:??__Eui@?A@gamecontrol@@YAXXZ d1be460d745709e1
 @ static:??__Fbuttons@?A@gamecontrol@@YAXXZ 70d488548c3ccc0b
 @ static:??__Fentries@?P@??DiscoverPanels@?A@gamecontrol@@YAXXZ@YAXXZ 19d20ed136bd0bbb
-@ static:??__Ffolded@?A@gamecontrol@@YAXXZ 3047db4b59595fd0
+@ static:??__FexpandedCategories@?A@gamecontrol@@YAXXZ fbd7ecb315e32382
 @ static:??__Fg_commandLine@?A@gamecontrol@@YAXXZ 95cb6cb20d001f83
 @ static:??__Fg_credentials@?A@gamecontrol@@YAXXZ b30050136b0411b0
 @ static:??__Fg_cwd@?A@gamecontrol@@YAXXZ 69844d0c32db3b68
@@ -9569,7 +9569,7 @@
 @ static:?AchievementEntry@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@HABUAchievementInfo@@ABUSessionRecord6144@@_N@Z 2c875898af4e1f9a
 @ static:?AchievementsDb@?A@gamecontrol@@YAAAVCAchievementMgr@@XZ ce7d68e47ed4a15d
 @ static:?Activate@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@HABV34@@Z b1d1f0281547cdb9
-@ static:?Activate@?A@gamecontrol@@YAXUButton@12@@Z bcdbda961f9952e7
+@ static:?Activate@?A@gamecontrol@@YAXUButton@12@@Z 2b9e9496a5163e79
 @ static:?ActivateSlot@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@AAVUIWindow@@HI_NPBUNormalItemSlot@@@Z 6eefea94a1005f78
 @ static:?Activated@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@ABVCSkillInfo@@@Z cf68b2de29020a97
 @ static:?ActivePet@?A@gamecontrol@@YA_NAAVCGameMode@@@Z 1e1a3577d2cd33a5
@@ -9821,8 +9821,8 @@
 @ static:?Owned@?A@gamecontrol@@YAABUITEM_INFO@@I@Z 2fa94d8d88911ff8
 @ static:?OwnerSkill@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@HABV34@@Z b9c71c09f4f2df8f
 @ static:?Paging@?A@gamecontrol@@YAXXZ 7d1cf8591f7c1bb9
-@ static:?Paint@?A@gamecontrol@@YAXPAUHDC__@@@Z c48fdfae4ed4db1d
-@ static:?PaletteProc@?A@gamecontrol@@YGJPAUHWND__@@IIJ@Z b9b0a3053d23ddb9
+@ static:?Paint@?A@gamecontrol@@YAXPAUHDC__@@@Z 58a636a3aabe0712
+@ static:?PaletteProc@?A@gamecontrol@@YGJPAUHWND__@@IIJ@Z 1f93ea69953cb94f
 @ static:?Part@?A@gamecontrol@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAV?$basic_string_view@DU?$char_traits@D@std@@@4@@Z 9b31f0d40f4294c0
 @ static:?PartnerAI@?A@gamecontrol@@YAAAVCGameActor@@AAVCGameMode@@W4Partner@12@@Z 2fdb4feb0f9a00b4
 @ static:?PartnerSkill@?A@gamecontrol@@YAABVCSkillInfo@@W4Partner@12@ABV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@@Z fa24a81df41d7011
@@ -9971,7 +9971,7 @@
 @ static:?ShortcutBar@?A@gamecontrol@@YAAAVUIShortCutWnd@@XZ a85f1851acc819e1
 @ static:?ShowFileTime@?A@gamecontrol@@YAXPAU_FILETIME@@PBX@Z fc5b34949518694e
 @ static:?ShowRows@?A@gamecontrol@@YAXV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@@Z 31bd658a019404a8
-@ static:?Sidebar@?A@gamecontrol@@YAXPAUHDC__@@@Z f8ebf64880425d8f
+@ static:?Sidebar@?A@gamecontrol@@YAXPAUHDC__@@@Z 4dec2b96d0128465
 @ static:?Sit@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@ABV34@@Z 3455a7a69f04282f
 @ static:?SkillList@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@W4Partner@12@@Z cab6df33d8ab4652
 @ static:?Skills@?A@gamecontrol@@YA@W4Partner@12@@Z 3bdf4b2ecf54f264
@@ -11791,11 +11791,11 @@
 @ static:__ehhandler$??_Gruntime_error@std@@UAEPAXI@Z 1e676d94890876ae
 @ static:__ehhandler$??_Gser_error@jsoncons@@UAEPAXI@Z 3daacec01c880d3b
 @ static:__ehhandler$??_Gsystem_error@std@@UAEPAXI@Z 208c13a8da540755
-@ static:__ehhandler$??__Efolded@?A@gamecontrol@@YAXXZ 1eb85525e7ccbd9c
+@ static:__ehhandler$??__EexpandedCategories@?A@gamecontrol@@YAXXZ 35b97539374e89dc
 @ static:__ehhandler$??__Eg_credentials@?A@gamecontrol@@YAXXZ 1ad92c3c2f7c63fd
 @ static:__ehhandler$??__Eui@?A@gamecontrol@@YAXXZ 4e9caba99100d0f3
 @ static:__ehhandler$??__Fentries@?P@??DiscoverPanels@?A@gamecontrol@@YAXXZ@YAXXZ 1c5d90f7b26299c0
-@ static:__ehhandler$??__Ffolded@?A@gamecontrol@@YAXXZ 1eb85525e7ccbd9c
+@ static:__ehhandler$??__FexpandedCategories@?A@gamecontrol@@YAXXZ 35b97539374e89dc
 @ static:__ehhandler$??__Fg_credentials@?A@gamecontrol@@YAXXZ 1ad92c3c2f7c63fd
 @ static:__ehhandler$??__Fg_registry@?A@gamecontrol@@YAXXZ 7764f59c68eeb56d
 @ static:__ehhandler$??__Fg_registryCleanup@?A@gamecontrol@@YAXXZ 5eaf25ff1434d131
@@ -11808,7 +11808,6 @@
 @ static:__ehhandler$?AchievementWindow@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@ABV23@@Z c0cd5344bb2c5689
 @ static:__ehhandler$?Achievements@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@ABV23@@Z 3dc511e9718bba88
 @ static:__ehhandler$?Activate@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@HABV34@@Z ed800eca9dc2f037
-@ static:__ehhandler$?Activate@?A@gamecontrol@@YAXUButton@12@@Z c50955b5ffefd5a6
 @ static:__ehhandler$?ActivateSlot@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@AAVUIWindow@@HI_NPBUNormalItemSlot@@@Z 5bcd05fc27f7b63d
 @ static:__ehhandler$?Activated@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@ABVCSkillInfo@@@Z 6b2af43fe1c786f5
 @ static:__ehhandler$?Actors@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@ABV34@@Z 22cf96a61addd62e
@@ -16099,7 +16098,7 @@
 @ static:__unwindfunclet$??_Gsystem_error@std@@UAEPAXI@Z$0 208c13a8da540755
 @ static:__unwindfunclet$??_Gsystem_error@std@@UAEPAXI@Z$1 208c13a8da540755
 @ static:__unwindfunclet$??_Gsystem_error@std@@UAEPAXI@Z$2 208c13a8da540755
-@ static:__unwindfunclet$??__Efolded@?A@gamecontrol@@YAXXZ$0 1eb85525e7ccbd9c
+@ static:__unwindfunclet$??__EexpandedCategories@?A@gamecontrol@@YAXXZ$0 35b97539374e89dc
 @ static:__unwindfunclet$??__Eg_credentials@?A@gamecontrol@@YAXXZ$0 1ad92c3c2f7c63fd
 @ static:__unwindfunclet$??__Eg_credentials@?A@gamecontrol@@YAXXZ$1 1ad92c3c2f7c63fd
 @ static:__unwindfunclet$??__Eui@?A@gamecontrol@@YAXXZ$0 4e9caba99100d0f3
@@ -16112,7 +16111,7 @@
 @ static:__unwindfunclet$??__Eui@?A@gamecontrol@@YAXXZ$7 4e9caba99100d0f3
 @ static:__unwindfunclet$??__Eui@?A@gamecontrol@@YAXXZ$8 4e9caba99100d0f3
 @ static:__unwindfunclet$??__Fentries@?P@??DiscoverPanels@?A@gamecontrol@@YAXXZ@YAXXZ$0 1c5d90f7b26299c0
-@ static:__unwindfunclet$??__Ffolded@?A@gamecontrol@@YAXXZ$0 1eb85525e7ccbd9c
+@ static:__unwindfunclet$??__FexpandedCategories@?A@gamecontrol@@YAXXZ$0 35b97539374e89dc
 @ static:__unwindfunclet$??__Fg_credentials@?A@gamecontrol@@YAXXZ$0 1ad92c3c2f7c63fd
 @ static:__unwindfunclet$??__Fg_credentials@?A@gamecontrol@@YAXXZ$1 1ad92c3c2f7c63fd
 @ static:__unwindfunclet$??__Fg_registry@?A@gamecontrol@@YAXXZ$0 7764f59c68eeb56d
@@ -16260,11 +16259,6 @@
 @ static:__unwindfunclet$?Achievements@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@ABV23@@Z$7 3dc511e9718bba88
 @ static:__unwindfunclet$?Activate@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@HABV34@@Z$0 ed800eca9dc2f037
 @ static:__unwindfunclet$?Activate@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@HABV34@@Z$1 ed800eca9dc2f037
-@ static:__unwindfunclet$?Activate@?A@gamecontrol@@YAXUButton@12@@Z$0 c50955b5ffefd5a6
-@ static:__unwindfunclet$?Activate@?A@gamecontrol@@YAXUButton@12@@Z$1 c50955b5ffefd5a6
-@ static:__unwindfunclet$?Activate@?A@gamecontrol@@YAXUButton@12@@Z$2 c50955b5ffefd5a6
-@ static:__unwindfunclet$?Activate@?A@gamecontrol@@YAXUButton@12@@Z$3 c50955b5ffefd5a6
-@ static:__unwindfunclet$?Activate@?A@gamecontrol@@YAXUButton@12@@Z$4 c50955b5ffefd5a6
 @ static:__unwindfunclet$?ActivateSlot@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@AAVUIWindow@@HI_NPBUNormalItemSlot@@@Z$0 5bcd05fc27f7b63d
 @ static:__unwindfunclet$?ActivateSlot@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@AAVUIWindow@@HI_NPBUNormalItemSlot@@@Z$1 5bcd05fc27f7b63d
 @ static:__unwindfunclet$?ActivateSlot@?A@gamecontrol@@YA?AV?$basic_json@DUorder_preserving_policy@jsoncons@@V?$allocator@D@std@@@jsoncons@@AAVCGameMode@@AAVUIWindow@@HI_NPBUNormalItemSlot@@@Z$10 5bcd05fc27f7b63d

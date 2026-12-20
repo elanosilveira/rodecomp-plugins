@@ -1,6 +1,6 @@
 name = "GameControl"
 category = "System"
-version = "2.3.0"
+version = "2.3.3"
 description = "Development tool for automated testing. Lets local tools control the game without clicking or typing. Off by default."
 libs = ["ws2_32.lib", "crypt32.lib", "winmm.lib", "user32.lib", "gdi32.lib", "comctl32.lib", "dwmapi.lib"]
 

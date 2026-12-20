@@ -72,7 +72,7 @@ std::wstring notice;
 ULONGLONG noticeUntil;
 
 enum class Action { None, Hide, Page, Pause, Errors, Copy, Clear, Control, Save, Fold, SectionFold, Restore };
-std::set<std::string> folded; // categories collapsed in the sidebar, for this session
+std::set<std::string> expandedCategories; // sidebar categories opened this session
 struct Button { RECT box; Action action; int id, value; bool slider=false; };
 std::vector<Button> buttons;
 int hover = -1;
@@ -233,7 +233,7 @@ void Sidebar(HDC dc) {
   const std::string* group=nullptr;
   for (int i=0;i<int(pages.size());++i) {
     const std::string& category=pages[i].category;
-    const bool closed=folded.count(category)!=0;
+    const bool closed=expandedCategories.count(category)==0;
     if (!group || *group!=category) {
       group=&category;
       std::wstring name(category.begin(),category.end());
@@ -491,7 +491,7 @@ void Activate(Button button) {
   }
   case Action::Fold: {
     const std::string& category=pages[button.id].category;
-    if (!folded.erase(category)) folded.insert(category);
+    if (!expandedCategories.erase(category)) expandedCategories.insert(category);
     break;
   }
   case Action::Pause: paused=!paused; break;
@@ -744,7 +744,7 @@ extern "C" GAMECONTROL_API bool GameControl_ShowPanel(const ExtensionPanel* p) {
       if(panels[section.owner]!=p) continue;
       if(!visible) Toggle(hWnd);
       if(!palette) return false;
-      folded.erase(pages[i].category);
+      expandedCategories.insert(pages[i].category);
       section.folded=false;
       Activate({{},Action::Page,i,0});
       SetWindowPos(palette,HWND_TOP,0,0,0,0,SWP_NOACTIVATE|SWP_NOMOVE|SWP_NOSIZE|SWP_SHOWWINDOW);
