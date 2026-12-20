@@ -310,6 +310,7 @@ struct App {
     files: FileWatch,
     toast: Option<Toast>,
     selected: Option<String>,
+    reset_settings_scroll: bool,
     search: String,
     focus_search: bool,
     /// Expanded categories of the plugin list, by title; all collapsed at start-up.
@@ -494,6 +495,7 @@ impl App {
             files,
             toast: None,
             selected: None,
+            reset_settings_scroll: false,
             search: String::new(),
             focus_search: false,
             expanded: BTreeSet::new(),
@@ -590,6 +592,7 @@ impl App {
         if let Some(category) = self.snapshot.as_ref().and_then(|s| s.found.get(&name)).map(|m| m.category.clone()) {
             self.expanded.insert(category);
         }
+        self.reset_settings_scroll |= self.selected.as_ref() != Some(&name);
         self.selected = Some(name);
     }
 
@@ -974,7 +977,9 @@ impl App {
                     (Some(index), true) => (index + 1).min(names.len() - 1),
                     (Some(index), false) => index.saturating_sub(1),
                 };
-                self.selected = Some(names[next].clone());
+                if current != Some(next) {
+                    self.select(names[next].clone());
+                }
             }
         }
         if !typing && !self.locked() && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Space)) {
@@ -2408,7 +2413,11 @@ impl eframe::App for App {
                 .show(ui, |ui| self.plugin_list(ui));
         }
         egui::CentralPanel::no_frame().frame(egui::Frame::new().fill(theme::BG)).show(ui, |ui| {
-            ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            let mut settings = ScrollArea::vertical().id_salt(("plugin-settings", &self.selected)).auto_shrink([false, false]);
+            if std::mem::take(&mut self.reset_settings_scroll) {
+                settings = settings.vertical_scroll_offset(0.0);
+            }
+            settings.show(ui, |ui| {
                 egui::Frame::new().inner_margin(Margin { left: 36, right: 36, top: 28, bottom: 32 }).show(ui, |ui| {
                     if self.snapshot.is_none() {
                         // No plugin list beside it: centred in the whole window, not in the detail column.
