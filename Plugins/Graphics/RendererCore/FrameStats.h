@@ -1,4 +1,5 @@
 #pragma once
+#include "RendererCoreApi.h"
 #include <cstddef>
 #include <cstdint>
 
@@ -20,6 +21,8 @@ enum RendererStage : unsigned {
   RendererStageOther,      // outside DrawQueues: render-to-texture, screenshots, frame callbacks
   RendererStageCount
 };
+// Drawing thread only, including when profiling is disabled.
+extern "C" RENDERERCORE_API RendererStage RendererCore_CurrentStage();
 struct RendererStageTotals {
   unsigned long long draws, vertices, triangles;
   double cpuUs;

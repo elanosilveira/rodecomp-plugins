@@ -52,7 +52,7 @@
 ?Width@CTexture@@UAEIXZ 14f7f5722e261c4a
 ?Write@CFile@@QAE_NPBXI@Z 87fefc0dddbbcd29
 ?WriteOptionInteger@CSession@@QAEXAAVCFile@@PBDH@Z f4467a057e133eba
-# source 54f7607c7db56b31
+# source 090eb6f96c5f17e4
 @ ??$?0$$V@?$_Compressed_pair@U?$default_delete@UPluginFrameQueues@@@std@@PAUPluginFrameQueues@@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 6c36e2d8d3aa11d5
 @ ??$?0$$V@?$_Compressed_pair@U?$default_delete@VPluginTexture@@@std@@PAVPluginTexture@@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 6c36e2d8d3aa11d5
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
@@ -2416,6 +2416,7 @@
 @ ?wcsrchr@@YAPA_WPA_W_W@Z c0523fb5a0f95a4a
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _RendererCore_BeginWorldCapture 0540af4276eb21fc
+@ _RendererCore_CurrentStage 1e8213ea5e184ce6
 @ _RendererCore_DrawingSequence 13526bc4f4f57c86
 @ _RendererCore_DropWorldSnapshot 71d27e858a9ff1fe
 @ _RendererCore_EffectVertices cb172be9def79052

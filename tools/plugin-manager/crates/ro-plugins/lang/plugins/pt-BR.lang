@@ -921,6 +921,20 @@ Trees.Seasons.description=As copas seguem o clima de cada região pelo calendár
 Trees.Blossom.label=Floração na primavera
 Trees.Blossom.description=Na primavera algumas copas florescem por inteiro, do branco ao rosa, conforme a região: Payon, Alberta e Amatsu em março e abril, Prontera, Geffen e Juno em abril e maio, Rachel em maio. Requer Estações por região.
 
+# Upscaler
+Upscaler.description=Melhora os sprites e cenários ampliados no DirectX 12. Você pode alterar os dois ajustes enquanto joga com o GameControl.
+Upscaler.Sprites.label=Sprites
+Upscaler.Sprites.description=Preserva a nitidez da pixel art e suaviza as bordas dos personagens e efeitos ampliados. Ativado por padrão.
+Upscaler.Algorithm.label=Algoritmo para sprites
+Upscaler.Algorithm.Sharp.label=Bilinear nítido
+Upscaler.Algorithm.Sharp.description=Mantém as bordas dos pixels nítidas sem usar memória extra para texturas.
+Upscaler.Algorithm.xBRZ.label=xBRZ
+Upscaler.Algorithm.xBRZ.description=Suaviza as bordas diagonais e arredonda os cantos. Usa mais memória de vídeo.
+Upscaler.Algorithm.ScaleFX.label=ScaleFX
+Upscaler.Algorithm.ScaleFX.description=Suaviza contornos longos com as cores originais do sprite. Usa mais memória de vídeo.
+Upscaler.World.label=Cenário
+Upscaler.World.description=Suaviza as texturas ampliadas do terreno e dos edifícios. Pode reduzir o FPS ao aproximar a câmera. Ativado por padrão.
+
 # VideoRecorder
 VideoRecorder.description=Grava a janela do jogo, com a interface, em vídeos MP4. Inicie e pare pelo painel de controle do jogo ou com uma tecla à sua escolha. Nada é gravado até você iniciar. Com o renderizador DirectX 12, Vulkan ou OpenGL o jogo fica mais lento durante a gravação.
 VideoRecorder.Area.label=Área de gravação

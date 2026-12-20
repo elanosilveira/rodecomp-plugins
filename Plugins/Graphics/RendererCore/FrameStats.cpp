@@ -6,6 +6,7 @@
 
 StageTotals g_stages{0, 0, 0, 0, 0, 0, 0, RendererStageOther};
 BuildTotals g_build{};
+RendererStage RendererCore_CurrentStage() { return g_stages.current; }
 namespace {
   SRWLOCK lock = SRWLOCK_INIT;
   RendererFrameStatsV2 published{};

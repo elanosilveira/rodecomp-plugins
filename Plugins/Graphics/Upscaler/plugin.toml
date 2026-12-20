@@ -1,0 +1,30 @@
+name = "Upscaler"
+category = "Graphics"
+version = "1.1.1"
+description = "Improves enlarged sprites and scenery in DirectX 12. Change either setting while playing with GameControl."
+
+[dependencies]
+RendererDX12 = "^5.6.0"
+
+[settings.Sprites]
+type = "bool"
+label = "Sprites"
+description = "Keeps pixel art crisp while smoothing the edges of enlarged characters and effects. On by default."
+default = true
+
+[settings.Algorithm]
+type = "enum"
+label = "Sprite algorithm"
+values = ["Sharp", "xBRZ", "ScaleFX"]
+default = "xBRZ"
+
+[settings.Algorithm.choices]
+Sharp = { label = "Sharp bilinear", description = "Keeps pixel edges crisp without extra texture memory." }
+xBRZ = { label = "xBRZ", description = "Blends diagonal edges and rounds corners. Uses extra video memory." }
+ScaleFX = { label = "ScaleFX", description = "Smooths long outlines using the original sprite colors. Uses extra video memory." }
+
+[settings.World]
+type = "bool"
+label = "Scenery"
+description = "Smooths enlarged terrain and building textures. May lower frame rates when zoomed in. On by default."
+default = true

@@ -11,6 +11,10 @@
 #define RENDERERDX12_API __declspec(dllimport)
 #endif
 
+// Applied together at the next scene boundary, not between sprite depth and colour passes.
+extern "C" RENDERERDX12_API void RendererDX12_SetMagnification(bool sprites, bool world);
+enum class SpriteScaler : unsigned { Sharp, Xbrz, ScaleFX };
+extern "C" RENDERERDX12_API void RendererDX12_SetSpriteScaler(SpriteScaler scaler);
 class DeviceDX12;
 struct DeviceStateDX12;
 

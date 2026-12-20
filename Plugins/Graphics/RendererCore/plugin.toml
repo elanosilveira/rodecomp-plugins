@@ -1,6 +1,6 @@
 name = "RendererCore"
 category = "Graphics"
-version = "4.1.0"
+version = "4.3.0"
 description = "Adds enabled renderer plugins to Settings > Graphics > Graphics API. If the selected renderer cannot start, the game uses DirectX 9."
 libs = ["gdi32.lib", "user32.lib", "winmm.lib"]
 

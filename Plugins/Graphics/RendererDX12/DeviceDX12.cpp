@@ -8,6 +8,7 @@
 #include <dxgi1_5.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -18,6 +19,20 @@
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d3dcompiler.lib")
+
+namespace {
+  constexpr unsigned spriteFilter = 1, worldFilter = 2;
+  std::atomic<unsigned> magnification{0};
+  std::atomic<SpriteScaler> spriteScaler{SpriteScaler::Sharp};
+}
+
+void RendererDX12_SetSpriteScaler(SpriteScaler scaler) {
+  spriteScaler.store(scaler, std::memory_order_relaxed);
+}
+
+void RendererDX12_SetMagnification(bool sprites, bool world) {
+  magnification.store((sprites ? spriteFilter : 0u) | (world ? worldFilter : 0u), std::memory_order_relaxed);
+}
 
 namespace {
   bool Diagnostics(unsigned flag = DiagActive) {
@@ -192,6 +207,68 @@ float4 SampleStage(TEXTURE_ARG source, uint address, float2 uv) {
   return linearFilter ? TEXTURE(source).Sample(linearWrap, uv) : TEXTURE(source).Sample(pointWrap, uv);
 }
 
+// Explicit LOD inside the footprint-dependent branch. Preserve wrap, clamp and transparent border.
+float4 Tap(TEXTURE_ARG source, uint mode, float2 uv) {
+  if (mode == 3) return TEXTURE(source).SampleLevel(linearClamp, uv, 0);
+  if (mode == 4) return TEXTURE(source).SampleLevel(linearBorder, uv, 0);
+  return TEXTURE(source).SampleLevel(linearWrap, uv, 0);
+}
+
+float4 Associated(float4 c) { return float4(c.rgb * c.a, c.a); }
+
+float4 Magnify(TEXTURE_ARG source, TEXTURE_ARG scaled, uint address, float2 uv) {
+  uint filterId = address >> 16;
+  [branch] if (!filterId) return SampleStage(source, address, uv);
+  uint w, h;
+  TEXTURE(source).GetDimensions(w, h);
+  float2 size = float2(w, h);
+  float2 dx = ddx(uv) * size, dy = ddy(uv) * size;
+  float footprint = max(dot(dx, dx), dot(dy, dy));
+  // Fade into the game's own sampler near 1:1, without sampling it at high magnification.
+  float amount = 1 - smoothstep(0.444444, 1.0, footprint);
+  float4 nativeColor = 0;
+  [branch] if (amount < 1) {
+    // Game resources have one mip; explicit LOD avoids undefined derivatives in divergent quads.
+    uint m = address & 255;
+    if (address & 256) nativeColor = Tap(source, m, uv);
+    else if (m == 3) nativeColor = TEXTURE(source).SampleLevel(pointClamp, uv, 0);
+    else if (m == 4) nativeColor = TEXTURE(source).SampleLevel(pointBorder, uv, 0);
+    else nativeColor = TEXTURE(source).SampleLevel(pointWrap, uv, 0);
+    if (amount == 0) return nativeColor;
+  }
+  uint mode = address & 255;
+  // Sprite draws have a spare second slot. An uncached page repeats the original slot.
+  [branch] if (filterId == 3) {
+    uint sw, sh;
+    TEXTURE(scaled).GetDimensions(sw, sh);
+    if (sw == w * 3 && sh == h * 3) return lerp(nativeColor, Tap(scaled, mode, uv), amount);
+    filterId = 1;
+  }
+  float2 p = uv * size - 0.5, f = frac(p), stepUV = 1 / size;
+  float2 a = (floor(p) + 0.5) * stepUV, b = a + stepUV;
+  float4 result;
+  [branch] if (filterId == 1) {
+    // Sharp bilinear: restrict each pixel transition to one screen pixel. Interpolate coverage
+    // separately so invisible palette entries cannot colour a silhouette.
+    float2 t = saturate((f - 0.5) / max(abs(dx) + abs(dy), 0.00001) + 0.5);
+    float4 top = lerp(Associated(Tap(source, mode, a)), Associated(Tap(source, mode, float2(b.x,a.y))), t.x);
+    float4 bottom = lerp(Associated(Tap(source, mode, float2(a.x,b.y))), Associated(Tap(source, mode, b)), t.x);
+    result = lerp(top, bottom, t.y);
+    result.rgb /= max(result.a, 0.00001);
+  } else {
+    // Catmull-Rom: combine the two positive central weights per axis in hardware (9 taps, not 16).
+    float2 lo = -0.5 * f * (1-f) * (1-f), hi = -0.5 * f * f * (1-f);
+    float2 mid = 1 - lo - hi;
+    float2 right = f * (0.5 + f * (2 - 1.5*f));
+    float2 x0 = a - stepUV, x1 = a + stepUV * right / mid, x2 = b + stepUV;
+    float4 row0 = lo.x*Tap(source,mode,x0) + mid.x*Tap(source,mode,float2(x1.x,x0.y)) + hi.x*Tap(source,mode,float2(x2.x,x0.y));
+    float4 row1 = lo.x*Tap(source,mode,float2(x0.x,x1.y)) + mid.x*Tap(source,mode,x1) + hi.x*Tap(source,mode,float2(x2.x,x1.y));
+    float4 row2 = lo.x*Tap(source,mode,float2(x0.x,x2.y)) + mid.x*Tap(source,mode,float2(x1.x,x2.y)) + hi.x*Tap(source,mode,x2);
+    result = saturate(lo.y*row0 + mid.y*row1 + hi.y*row2);
+  }
+  return lerp(nativeColor, result, amount);
+}
+
 float4 Unpack(uint c) {
   return float4((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, c >> 24) / 255.0;
 }
@@ -261,7 +338,7 @@ float4 Shade(PSIn input, TEXTURE_ARG first, TEXTURE_ARG second) {
   float4 factor = Unpack(misc1.w);
   float4 current = input.diffuse;
   if (stage0a.x > 1) {
-    float4 tex0 = SampleStage(first, stage1b.z, misc0.x == 1 ? input.uv1 : input.uv0);
+    float4 tex0 = Magnify(first, second, stage1b.z, misc0.x == 1 ? input.uv1 : input.uv0);
     // Uniform branches bypass the general DX9 operation interpreter for the game's
     // common texture * diffuse and unmodified texture passes.
     [branch] if (all(stage0a == uint2(4, 2)) && all(stage0b == uint4(0, 4, 2, 0)))
@@ -921,6 +998,11 @@ void DeviceDX12::Close() {
   m_pixelShader.Reset();
   m_vertexShaderLightmapped.Reset();
   m_vertexShader.Reset();
+  m_scaledPages.clear();
+  m_scaledBytes = 0;
+  for (auto& work : m_scaleWork) work = {};
+  for (auto& pso : m_scalePso) pso.Reset();
+  m_scaleFailed = false;
   m_rootSignature.Reset();
   m_pipeline = nullptr;
   m_tableTextures[0] = m_tableTextures[1] = nullptr;
@@ -1074,6 +1156,8 @@ HRESULT DeviceDX12::Resize(UINT targetWidth, UINT targetHeight) {
 }
 
 void DeviceDX12::BeginSceneFrame() {
+  m_magnification = magnification.load(std::memory_order_relaxed);
+  BeginScaling();
   DiagStageDX12("Runtime:BeginFrame", m_backBuffer, m_fenceValue);
   if (m_directEnabled < 0) {
     char flag[2] = {};
@@ -2507,6 +2591,21 @@ void DeviceDX12::DrawRaw(D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void
   }
   Rebind();
 
+  unsigned filter = 0;
+  if (m_magnification && !(key & keyTextureTarget) && texture0->rtv == UINT(-1)) {
+    const auto stage = RendererCore_CurrentStage();
+    if (stage == RendererStageOpaque || stage == RendererStageGround || stage == RendererStageAuxiliary)
+      filter = m_magnification & worldFilter;
+    else if (stage == RendererStageSorted || (stage == RendererStageAlpha && (key & keyZEnable))) {
+      filter = m_magnification & spriteFilter;
+      if (filter && m_spriteScaler != SpriteScaler::Sharp && constants.stage[1][0] <= 1) {
+        if (auto* scaled = ScaledSprite(*texture0)) {
+          texture1 = scaled;
+          filter = 3;
+        }
+      }
+    }
+  }
   // Descriptors first: running out flushes, which recycles this frame's upload memory.
   if (m_fastReady) {
     // Use the same immutable texture views as the sprite paths: the two indices go to b1.
@@ -2566,7 +2665,7 @@ tableBound:
     m_pipeline = pipeline;
   }
   // Only what changed is recorded: most consecutive draws share their constants, topology and upload page.
-  BindConstants(constants);
+  BindConstants(constants, filter);
   if (topology != m_boundTopology) {
     Record(OpTopology{OpType::Topology, topology});
     m_boundTopology = topology;
@@ -2721,11 +2820,14 @@ void DeviceDX12::Rebind() {
   ForgetInputBindings();
 }
 
-void DeviceDX12::BindConstants(const DrawConstants& constants) {
-  if (m_constantsBound && std::memcmp(&constants, &m_boundConstants, sizeof(DrawConstants)) == 0) return;
+void DeviceDX12::BindConstants(const DrawConstants& constants, unsigned filter) {
+  if (m_constantsBound && filter == m_boundFilter && std::memcmp(&constants, &m_boundConstants, sizeof(DrawConstants)) == 0) return;
   OpConstants op;
   static_assert(sizeof(op.values) == sizeof(DrawConstants));
   std::memcpy(op.values, &constants, sizeof(DrawConstants));
+  // address[0] uses bits 0..8. Tag only the recorded copy; preserve the caller's cached state.
+  op.values[offsetof(DrawConstants, address) / 4] |= filter << 16;
+  m_boundFilter = filter;
   Record(op);
   m_boundConstants = constants;
   m_constantsBound = true;
@@ -2910,6 +3012,7 @@ bool DeviceDX12::CreateTextureResource(UINT textureWidth, UINT textureHeight, bo
 
 void DeviceDX12::ReleaseTexture(DX12Texture& texture) {
   const std::lock_guard<RenderLock> lock(m_lock);
+  InvalidateScale(texture);
   if (&texture == m_target) {
     SetRenderTarget(nullptr);
   }
@@ -3216,6 +3319,7 @@ void DeviceDX12::UploadTexture(GpuResource& output, const std::uint32_t* pixels,
   if (!texture.resource || copyWidth == 0 || copyHeight == 0) {
     return;
   }
+  InvalidateScale(texture);
   UINT glyph = UINT(-1);
   if (fastEnabled && m_optimized && x == 0 && y == 0 && copyWidth == 32 && copyHeight == 32 &&
       IsReserveTexture(texture) && CopyGlyphTile(texture, pixels, pitchPixels, glyph)) return;
@@ -3257,6 +3361,7 @@ void DeviceDX12::CopyTexture(DX12Texture& destination, DX12Texture& source) {
     DemoteDirect(&source == &m_scene || destination.width > source.width || destination.height > source.height);
   }
   Transition(source, D3D12_RESOURCE_STATE_COPY_SOURCE);
+  InvalidateScale(destination);
   Transition(destination, D3D12_RESOURCE_STATE_COPY_DEST);
   if (destination.width == source.width && destination.height == source.height) {
     Record(OpCopyResource{OpType::CopyResource, destination.resource.Get(), source.resource.Get()});
@@ -3336,6 +3441,8 @@ void DeviceDX12::WriteScene(const std::uint32_t* pixels) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+#include "SpriteScaling.inc"
+
 // FastDraw
 
 ID3D12PipelineState* DeviceDX12::FastPipeline(std::uint32_t key, PsoCacheDX12::Kind kind) {
@@ -3382,12 +3489,11 @@ bool DeviceDX12::SubmitSprites(const Sprite* quads, UINT count, std::uint32_t ke
   // Sized for full sprites, so a batch that turns out not to be all billboards is rewritten in place.
   const Allocation memory = Allocate(UINT64(count) * kSpriteStride, 16);
   if (!memory.cpu) return false;
-  BindTarget();
-  BindFastTable();
   const UINT white = FrameSlot(m_white);
+  const bool scale = m_spriteScaler != SpriteScaler::Sharp && constants.stage[1][0] <= 1 && !(key & keyTextureTarget);
   // Sorted actors repeat a sprite page: its state and slot are looked up once per run of one texture.
   const GpuResource* lastTexture = nullptr;
-  UINT lastSlot = white;
+  UINT lastSlot = white, secondSlot = white;
   const auto slotOf = [&](GpuResource* resource) {
     if (resource == lastTexture) return lastSlot;
     lastTexture = resource;
@@ -3395,6 +3501,10 @@ bool DeviceDX12::SubmitSprites(const Sprite* quads, UINT count, std::uint32_t ke
     if (!texture || !texture->resource) texture = &m_white;
     Transition(*texture, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     lastSlot = texture == &m_white ? white : FrameSlot(*texture);
+    if (scale) {
+      auto* page = ScaledSprite(*texture);
+      secondSlot = page ? FrameSlot(*page) : lastSlot;
+    }
     return lastSlot;
   };
   // Sprites read in place lie scattered over the frame's pools: each is tested and written in one pass over its
@@ -3409,7 +3519,7 @@ bool DeviceDX12::SubmitSprites(const Sprite* quads, UINT count, std::uint32_t ke
       compact = false;
       break;
     }
-    const BillboardInstance item{vertices[0], vertices[3], slotOf(SpriteTexture(quads[i])), white};
+    const BillboardInstance item{vertices[0], vertices[3], slotOf(SpriteTexture(quads[i])), secondSlot};
     std::memcpy(billboards + i, &item, sizeof(item));
   }
   if (!compact) {
@@ -3419,19 +3529,21 @@ bool DeviceDX12::SubmitSprites(const Sprite* quads, UINT count, std::uint32_t ke
       auto& instance = instances[i];
       std::memcpy(instance.vertices, SpriteVertices(quads[i]), sizeof(instance.vertices));
       instance.textures[0] = slotOf(SpriteTexture(quads[i]));
-      instance.textures[1] = white;
+      instance.textures[1] = secondSlot;
     }
   }
   const UINT stride = compact ? sizeof(BillboardInstance) : kSpriteStride;
   ID3D12PipelineState* const pipeline = compact ? billboardPipeline : spritePipeline;
   ID3D12PipelineState* const translucent = compact ? billboardTranslucent : spriteTranslucent;
   // The target may have changed state through a texture transition (the scene sampled by nothing here): bound again.
+  BindFastTable();
   BindTarget();
   if (pipeline != m_pipeline) {
     Record(OpPipeline{OpType::Pipeline, pipeline});
     m_pipeline = pipeline;
   }
-  BindConstants(constants);
+  const unsigned filter = scale ? 3u : (key & keyTextureTarget) ? 0u : (m_magnification & spriteFilter);
+  BindConstants(constants, filter);
   if (m_boundTopology != D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP) {
     Record(OpTopology{OpType::Topology, D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP});
     m_boundTopology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
@@ -3448,7 +3560,7 @@ bool DeviceDX12::SubmitSprites(const Sprite* quads, UINT count, std::uint32_t ke
     }
     DrawConstants alpha = constants;
     alpha.alphaFunction = D3DCMP_LESS;
-    BindConstants(alpha);
+    BindConstants(alpha, filter);
     Record(OpDrawInstances{OpType::DrawInstances, 4, count, 0});
   }
   if (m_counts) {

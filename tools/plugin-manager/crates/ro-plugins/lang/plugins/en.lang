@@ -921,6 +921,20 @@ Trees.Seasons.description=The crowns follow each region's climate by your comput
 Trees.Blossom.label=Blossom in spring
 Trees.Blossom.description=In spring some of the crowns bloom whole, white to pink, by the land: Payon, Alberta and Amatsu in March and April, Prontera, Geffen and Juno in April and May, Rachel in May. Needs Seasons by the land.
 
+# Upscaler
+Upscaler.description=Improves enlarged sprites and scenery in DirectX 12. Change either setting while playing with GameControl.
+Upscaler.Sprites.label=Sprites
+Upscaler.Sprites.description=Keeps pixel art crisp while smoothing the edges of enlarged characters and effects. On by default.
+Upscaler.Algorithm.label=Sprite algorithm
+Upscaler.Algorithm.Sharp.label=Sharp bilinear
+Upscaler.Algorithm.Sharp.description=Keeps pixel edges crisp without extra texture memory.
+Upscaler.Algorithm.xBRZ.label=xBRZ
+Upscaler.Algorithm.xBRZ.description=Blends diagonal edges and rounds corners. Uses extra video memory.
+Upscaler.Algorithm.ScaleFX.label=ScaleFX
+Upscaler.Algorithm.ScaleFX.description=Smooths long outlines using the original sprite colors. Uses extra video memory.
+Upscaler.World.label=Scenery
+Upscaler.World.description=Smooths enlarged terrain and building textures. May lower frame rates when zoomed in. On by default.
+
 # VideoRecorder
 VideoRecorder.description=Records the game window, interface included, to MP4 videos. Start and stop it from the in-game control panel or with a key of your choice. Nothing is recorded until you start it. With the DirectX 12, Vulkan or OpenGL renderer the game runs slower while recording.
 VideoRecorder.Area.label=Recording area

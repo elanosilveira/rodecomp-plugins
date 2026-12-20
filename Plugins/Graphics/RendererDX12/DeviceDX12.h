@@ -187,7 +187,7 @@ private:
   // The index of `texture` in the bindless table: its persistent shader-visible descriptor, written with its view.
   UINT FrameSlot(const DX12Texture& texture);
   // Records `constants` as root parameter 0 unless they are what is bound already.
-  void BindConstants(const DrawConstants& constants);
+  void BindConstants(const DrawConstants& constants, unsigned filter);
   bool m_fastReady = false;
   // fastEnabled, RENDERERDX12_FAST is not 0 and resource binding tier 2 or better: the root signature then has the
   // draw's texture indices (parameter 2) and the bindless table (parameter 3), shared with the device's own draws.
@@ -316,6 +316,25 @@ public:
 
 private:
   DrawConstants m_boundConstants = {};
+  unsigned m_magnification = 0;
+  SpriteScaler m_spriteScaler = SpriteScaler::Sharp;
+  struct ScaledPage {
+    DX12Texture image;
+    UINT64 lastFrame = 0;
+    bool dirty = true;
+  };
+  std::unordered_map<UINT, ScaledPage> m_scaledPages;
+  UINT64 m_scaledBytes = 0, m_scaleFrame = 0;
+  DX12Texture m_scaleWork[3];
+  enum ScalePass { Corners, Xbr, Metric, Strength, Junctions, Tags, Output, PassCount };
+  ComPtr<ID3D12PipelineState> m_scalePso[PassCount];
+  bool m_scaleFailed = false;
+  bool PrepareScaler();
+  void BeginScaling();
+  void InvalidateScale(const DX12Texture& source);
+  DX12Texture* ScaledSprite(DX12Texture& source);
+  void ScaleDraw(ScalePass pass, DX12Texture& input, DX12Texture& aux, DX12Texture& output, UINT w, UINT h);
+  unsigned m_boundFilter = 0;
   bool m_constantsBound = false;
   std::uint32_t m_lastPipelineKey = ~0u;
   ID3D12PipelineState* m_lastPipeline = nullptr;
