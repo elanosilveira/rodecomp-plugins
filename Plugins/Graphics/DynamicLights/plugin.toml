@@ -1,0 +1,27 @@
+name = "DynamicLights"
+category = "Graphics"
+version = "1.0.8"
+description = "Highlights players and monsters from the direction of the light. Selected spells cast coloured light on nearby surfaces. Both effects are on by default."
+
+[dependencies]
+RenderLayer = "^0.8.11"
+GraphicsCore = "^1.10.0"
+
+[vendor]
+includes = ["ThirdParty/reshade/include"]
+
+[settings.Rim]
+type = "int"
+label = "Edge lighting (%)"
+description = "Brightness along edges facing the sun, moon or a spell. Set to 0 to turn it off."
+min = 0
+max = 100
+default = 32
+
+[settings.SpellLight]
+type = "int"
+label = "Spell light (%)"
+description = "Light from spells such as Fire Wall and Storm Gust. Set to 0 to keep only the original spell effects."
+min = 0
+max = 100
+default = 45
