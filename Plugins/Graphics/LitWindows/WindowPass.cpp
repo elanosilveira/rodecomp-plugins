@@ -69,7 +69,7 @@ technique Glass {
   pass { VertexShader = VSPane; PixelShader = PSKeep; }
   pass {
     VertexShader = VSPane; PixelShader = PSFirefly;
-    BlendEnable = true; SrcBlend = ONE; DestBlend = ONE; RenderTargetWriteMask = 7;
+    BlendEnable = true; SrcBlend = INVDESTCOLOR; DestBlend = ONE; RenderTargetWriteMask = 7;
   }
 }
 
@@ -81,9 +81,10 @@ struct LightOut {
   float4 b : TEXCOORD2;      // up, warmth
   float4 n : TEXCOORD3;      // normal, history u
   float4 data : TEXCOORD4;   // signed corner, reach, easing
+  float2 span : TEXCOORD5;   // pane width and height in world units
 };
 LightOut VSLight(float2 corner : TEXCOORD0, float4 origin : TEXCOORD1, float4 t : TEXCOORD2,
-                 float4 b : TEXCOORD3, float4 n : TEXCOORD4, float2 extra : TEXCOORD5) {
+                 float4 b : TEXCOORD3, float4 n : TEXCOORD4, float4 extra : TEXCOORD5) {
   float2 xy = corner;
   if (k[2].x == 0.0) {
     // Bound a view-space box by the more extreme projection of its near and far corners.
@@ -101,7 +102,8 @@ LightOut VSLight(float2 corner : TEXCOORD0, float4 origin : TEXCOORD1, float4 t 
   }
   LightOut o;
   o.position = float4(xy, 0.0, 1.0);
-  o.origin = origin; o.t = t; o.b = b; o.n = n; o.data = float4(corner, extra);
+  o.origin = origin; o.t = t; o.b = b; o.n = n; o.data = float4(corner, extra.xy);
+  o.span = max(extra.zw, 0.15 * origin.w);
   return o;
 }
 float3 LightColor(LightOut i) { return i.t.w * float3(1.0, 0.78 + 0.06 * i.b.w, 0.30 + 0.08 * i.b.w); }
@@ -147,11 +149,15 @@ float4 PSPool(LightOut i) : SV_Target {
   float3 local = float3(dot(v, i.t.xyz), dot(v, i.b.xyz), dot(v, i.n.xyz));
   float3 facing = float3(dot(normal, i.t.xyz), dot(normal, i.b.xyz), dot(normal, i.n.xyz));
   float cone = saturate(1.4 * local.z / d + 0.05);
-  float pool = fall * cone * saturate(-dot(normal, v) / d);
+  // A finite opening throws a widening fan down the street. Keep diffuse bounce outside
+  // the fan, but let the same occlusion tile shadow both components.
+  float forward = max(local.z, 0.0);
+  float2 aperture = (local.xy + float2(0.0, 0.43 * forward)) / (0.55 * i.span + float2(0.48, 0.82) * forward);
+  float2 edge = 1.0 - smoothstep(float2(0.62, 0.62), float2(1.52, 1.52), abs(aperture));
+  float pool = fall * cone * saturate(-dot(normal, v) / d) * (0.58 + 0.66 * edge.x * edge.y);
   if (pool > 0.0) pool *= Reached(local + 0.3 * facing, i.origin.w);
   // The wall itself is one unit behind the origin. Restrict its glow to the flush facade, below the sill.
-  float2 wall = local.xy / (1.2 * i.origin.w);
-  wall.y = (wall.y + 0.4) * 1.35;
+  float2 wall = (local.xy + float2(0.0, 0.48 * i.span.y)) / (0.76 * i.span + 0.29 * i.origin.w);
   float glow = exp(-2.8 * dot(wall, wall)) * saturate(1.0 - abs(local.z + 1.0)) * smoothstep(0.90, 0.99, facing.z);
   // Accumulate incident light, not already tone-mapped stone. Red-weighted depth lets the final
   // pass reject a foreground sprite even where several lights overlap.
@@ -166,8 +172,7 @@ float Visible(float3 p) {
 }
 float WindowSeen(LightOut i) {
   float3 pane = i.origin.xyz - i.n.xyz;
-  float radius = 0.4 * i.origin.w;
-  float3 t = i.t.xyz * radius, b = i.b.xyz * radius;
+  float3 t = i.t.xyz * (0.4 * i.span.x), b = i.b.xyz * (0.4 * i.span.y);
   float ring = Visible(pane + t * 0.5) + Visible(pane - t * 0.5) + Visible(pane + b * 0.5) + Visible(pane - b * 0.5);
   for (int j = 0; j < 7; ++j) {
     float angle = j * (6.2831853 / 7.0);
@@ -182,8 +187,14 @@ float4 PSSeen(LightOut i) : SV_Target {
 }
 float4 Halo(LightOut i, float visibility) {
   float r2 = dot(i.data.xy, i.data.xy);
-  float glow = 0.22 * exp(-4.5 * r2) * saturate(1.0 - r2);
-  return float4(LightColor(i) * (glow * visibility), 1.0);
+  float3 pane = i.origin.xyz - i.n.xyz;
+  float2 uv = (i.position.xy + RENDERLAYER_PIXEL_OFFSET) * k[1].xy;
+  float gap = Decode(DepthAt(uv)) - pane.z;
+  // Fade on intervening geometry, allowing for the depth slope across an oblique pane.
+  float slope = dot(abs(float2(i.t.z, i.b.z)), i.span) * 0.5;
+  float air = smoothstep(-0.55 * i.origin.w, 0.0, gap + slope);
+  float glow = (0.14 * exp(-7.0 * r2) + 0.068 * exp(-2.2 * r2)) * saturate(1.0 - r2);
+  return float4(saturate(LightColor(i) * (glow * visibility * air)), 1.0);
 }
 float4 PSHalo(LightOut i) : SV_Target { return Halo(i, Prior(i.n.w)); }
 float4 PSDirect(LightOut i) : SV_Target { return Halo(i, WindowSeen(i)); }
@@ -196,11 +207,11 @@ technique Lights {
   pass { VertexShader = VSLight; PixelShader = PSSeen; }
   pass {
     VertexShader = VSLight; PixelShader = PSHalo;
-    BlendEnable = true; SrcBlend = ONE; DestBlend = ONE; RenderTargetWriteMask = 7;
+    BlendEnable = true; SrcBlend = INVDESTCOLOR; DestBlend = ONE; RenderTargetWriteMask = 7;
   }
   pass {
     VertexShader = VSLight; PixelShader = PSDirect;
-    BlendEnable = true; SrcBlend = ONE; DestBlend = ONE; RenderTargetWriteMask = 7;
+    BlendEnable = true; SrcBlend = INVDESTCOLOR; DestBlend = ONE; RenderTargetWriteMask = 7;
   }
 }
 )";
@@ -219,7 +230,7 @@ technique Lights {
       float warmth;
       Vec n;
       float historyU;
-      float reach, ease;
+      float reach, ease, width, height;
     };
     const input_element kPaneInputs[] = {
       {0, "TEXCOORD", 0, format::r32g32b32_float, 0, offsetof(PaneVertex, vertex)},
@@ -232,7 +243,7 @@ technique Lights {
       {2, "TEXCOORD", 2, format::r32g32b32a32_float, 0, offsetof(LightVertex, t)},
       {3, "TEXCOORD", 3, format::r32g32b32a32_float, 0, offsetof(LightVertex, b)},
       {4, "TEXCOORD", 4, format::r32g32b32a32_float, 0, offsetof(LightVertex, n)},
-      {5, "TEXCOORD", 5, format::r32g32_float, 0, offsetof(LightVertex, reach)},
+      {5, "TEXCOORD", 5, format::r32g32b32a32_float, 0, offsetof(LightVertex, reach)},
     };
     enum GlassPass : unsigned { kGlass, kKeep, kFlies };
     enum LightPass : unsigned { kPool, kCopy, kSeen, kHalo, kDirect };
@@ -540,7 +551,7 @@ technique Lights {
       const Vec tangent = Rotate(view.view, w.t), up = Rotate(view.view, w.b);
       for (unsigned j = 0; j < 6; ++j) {
         quad[j] = {corners[j][0], corners[j][1], origin, w.size, tangent, w.level, up, w.warmth, normal,
-                   (w.slot + 0.5f) / kSlots, reach, fresh ? 1.0f : ease};
+                   (w.slot + 0.5f) / kSlots, reach, fresh ? 1.0f : ease, w.width, w.height};
       }
       if (s.irradiance && origin.z + reach > view.offset && w.level > 0.0f) {
         p.views[p.planes] = Planes(frame, w, *windows.atlas[w.slot].planes);

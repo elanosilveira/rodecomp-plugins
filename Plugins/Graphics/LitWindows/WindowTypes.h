@@ -51,7 +51,7 @@ namespace litwindows {
   };
   struct Window {
     Vec origin, t, b, n;
-    float size, level, warmth, on;
+    float size, width, height, level, warmth, on;
     unsigned swarmSeed;
     unsigned mapRevision = 0;
     int slot = -1;

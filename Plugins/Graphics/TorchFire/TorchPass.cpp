@@ -99,21 +99,27 @@ float LightAmount(LightOut i, float2 px, out float3 p) {
   float3 u = ViewAt(px - float2(0.0, 1.0)), d = ViewAt(px + float2(0.0, 1.0));
   float3 dx = abs(r.z - p.z) < abs(p.z - l.z) ? r - p : p - l;
   float3 dy = abs(d.z - p.z) < abs(p.z - u.z) ? d - p : p - u;
-  float3 n = normalize(cross(dy, dx));
+  float3 n = cross(dy, dx);
+  n *= rsqrt(max(dot(n, n), 1e-20));
   if (dot(n, p) > 0.0) n = -n;
   float strength = i.colour.w;
   float f = 1.0 - d2 / reach2;
   float facing = saturate(dot(n, v * rsqrt(max(d2, 0.0001))) * 0.7 + 0.3);
-  float a = strength * f * f / (1.0 + d2 / (0.2 * reach2)) * facing;
+  float falloff = strength * f * f / (1.0 + d2 / (0.2 * reach2));
   if (k[2].w > 0.0) {
     float2 sd = float2(k[0].x * (v.x * p.z - p.x * v.z), k[0].y * (v.y * p.z - p.y * v.z));
     float sl = length(sd);
     if (sl > 0.0001) {
-      float gap = ViewZ(DepthAt(px + round(sd / sl * 3.0 * k[2].x))) - p.z;
-      a += strength * f * smoothstep(3.0, 12.0, gap) * k[2].w;
+      // Match the narrow, feathered silhouette of dynamic lights. A rim replaces
+      // missing diffuse response on a sprite, not a second light on a lit edge.
+      float2 stepPx = sd / sl * 3.0 * k[2].x;
+      float outer = ViewZ(DepthAt(px + round(stepPx))) - p.z;
+      float inner = ViewZ(DepthAt(px + round(stepPx * 0.5))) - p.z;
+      float rim = 0.4 * smoothstep(3.0, 10.0, outer) + 0.6 * smoothstep(3.0, 10.0, inner);
+      facing = max(facing, rim * k[2].w);
     }
   }
-  return a;
+  return falloff * facing;
 }
 float4 PSAccum(LightOut i) : SV_Target {
   float3 p;
@@ -239,18 +245,25 @@ float4 PSFire(FireOut i) : SV_Target {
   float midSeen = saturate((ViewZ(DepthAt(mid)) - midZ + 3.0) / 3.0);
   float r2 = dot(pos - mid, pos - mid) / (h * h);
   float fade = saturate(1.0 - r2 / 4.84);  // none at 2.2 heights, the edge of its quad
-  float glow = (0.105 * exp(-r2 / 0.16) + 0.045 / (1.0 + r2 / 0.5)) * fade * fade;
+  // The compact hot core follows the rising flame; the broader amber veil stays
+  // centred on the brazier. Both live inside the original depth-tested quad.
+  float rise = dot(pos - mid, up) / h;
+  float axial = rise - 0.14 - 0.18 * (flick - 1.0);
+  float plume = max(0.0, r2 - rise * rise) * 7.0 + axial * axial * 3.2;
+  float glow = (0.18 * exp(-plume) + 0.085 / (1.0 + r2 / 0.55)) * fade * fade;
   glow *= (1.0 + (flick - 1.0) * 0.5) * k[2].z * i.look.z * midSeen * saturate((z - midZ + 6.0) / 6.0);
-  float under = dot(tex2Dlod(Scene, float4(pos * k[1].xy, 0.0, 0.0)).rgb, kLuma);
-  glow *= 1.0 - 0.6 * smoothstep(0.3, 0.9, under);  // on bright ground the glow only washes it out
+  float3 under = tex2Dlod(Scene, float4(pos * k[1].xy, 0.0, 0.0)).rgb;
   float4 fl = i.look.w > 0.0 ? torchFlame(q, k[2].y, i.look.x, flick) : float4(0.0, 0.0, 0.0, 0.0);
   float b = seen * i.look.z;
   float3 sparks = i.look.w > 0.0 ? torchSparks(q, k[2].y, i.look.x, i.shape.x, h) : float3(0.0, 0.0, 0.0);
   float3 f = (fl.rgb + sparks) * (b * i.look.w / 0.65);  // look.w: 0.65 at brightness 100 %
   float a = fl.a * b * saturate(i.look.w / 0.65);
-  float3 c = float3(1.0, 0.5, 0.18) * glow * (1.0 - a) + f;
-  // As the game's two effects of a torch over each other (premultiplied: c + (1 - a) c, 1 - (1 - a)^2).
-  return i.shape.w > 1.5 ? float4(c * (2.0 - a), a * (2.0 - a)) : float4(c, a);
+  // Only the flame has two overlapping sprite layers. Screen the air once against
+  // the scene (INVDESTCOLOR), retaining premultiplied coverage for the flame.
+  float layers = i.shape.w > 1.5 ? 2.0 - a : 1.0;
+  float coverage = a * layers;
+  float3 haze = float3(1.0, 0.51, 0.19) * glow * (1.0 - saturate(under));
+  return float4(f * layers + haze * (1.0 - coverage), coverage);
 }
 technique Fire {
   pass { VertexShader = VSFire; PixelShader = PSFire; BlendEnable = true; SrcBlend = ONE; DestBlend = INVSRCALPHA; RenderTargetWriteMask = 7; }
@@ -445,8 +458,12 @@ technique Fire {
         view[2] = vz;
       }
       if (strength > 0.0f && lit < kMaxLights) {
-        const float calm = Flicker(t.time * 0.5, seed ^ 0x5BD1E995u, amount * 0.35f / share);
-        LightVertex v{0, 0, {view[0], view[1], view[2]}, kReach, {kLightColor[0], kLightColor[1], kLightColor[2]},
+        // The slow component keeps the pool steady, while the actual flame drives
+        // the faster change in brightness and colour temperature.
+        const float slow = Flicker(t.time * 0.5, seed ^ 0x5BD1E995u, amount);
+        const float calm = 1.0f + (0.23f * (slow - 1.0f) + 0.12f * (flick - 1.0f)) / share;
+        LightVertex v{0, 0, {view[0], view[1], view[2]}, kReach,
+                      {kLightColor[0], kLightColor[1] + 0.12f * (flick - 1.0f), kLightColor[2] + 0.09f * (flick - 1.0f)},
                       strength * calm * f.alpha * kGameEffects};
         float x0 = w, y0 = h, x1 = 0.0f, y1 = 0.0f;
         for (int corner = 0; corner < 8; ++corner) {

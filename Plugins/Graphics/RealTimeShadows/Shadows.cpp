@@ -26,6 +26,7 @@
 //   for GroundLightmapSet::Build; its first 64 bytes are the shadow mask (255 lit, 0 shadowed), which is cleared. The
 //   tile's coloured lighting is untouched. Decided per map load: a map loaded without these shadows keeps its own.
 #include "Shadows.h"
+#include "GraphicsCoreApi.h"
 #include "../../System/GameControl/GameControlApi.h"
 
 #include "ModelTriangles.h"
@@ -517,9 +518,11 @@ namespace enhanced {
     if (!caster || command->vertexCount != 4 || !command->texture || (flags & RSF_NO_DEPTH)) return;
     Card card;
     card.texture = command->texture;
-    card.pivot[0] = caster->placement.position.x;
-    card.pivot[1] = caster->placement.position.y;
-    card.pivot[2] = caster->placement.position.z;
+    if (!GraphicsCore_GetSpriteContact(card.pivot)) {
+      card.pivot[0] = caster->placement.position.x;
+      card.pivot[1] = caster->placement.position.y;
+      card.pivot[2] = caster->placement.position.z;
+    }
     for (int i = 0; i < 4; ++i) {
       const RenderVertex& v = command->vertices[i];
       card.corner[i] = {v.x, v.y, v.z, v.rhw, v.u, v.v};
@@ -643,7 +646,7 @@ namespace enhanced {
 
     ShadowView& out = s.frame.view;
     // Panel edits fade in over about half a second instead of jumping.
-    static gamecontrol::Eased opacity, softness, radius;
+    static gamecontrol::Eased opacity, softness, radius, contact;
     const ULONGLONG now = GetTickCount64();
     out.normalRadius = s.smoothTerrain ? ground.cellSize * radius.Step(g_radius, now, 0.18f) : 0.0f;
     std::copy_n(view.frame.view.values, 12, out.view);
@@ -663,6 +666,17 @@ namespace enhanced {
     FitDepthMap(out, viewport, target);
     // The setting's 75% default draws what 50% used to: darkness scales by 2/3.
     out.opacity = opacity.Step(g_opacity * (2.0f / 3.0f), now, 0.18f) * strength;
+    out.contact = contact.Step(g_contact, now, 0.18f);
+    // Capture the same sky as the light direction, before the render thread consumes the frame.
+    // The neutral map sky keeps the original cool fill. Subtract the direct light's tint so
+    // warm sunlight leaves cooler shade, even as the horizon itself turns orange.
+    const DayLook& look = GraphicsCore_SkyLook();
+    constexpr float base[] = {0.26f, 0.30f, 0.42f};
+    constexpr float neutral[] = {0.62f, 0.78f, 0.95f};
+    constexpr float sun[] = {1.0f, 0.95f, 0.85f};
+    for (int i = 0; i < 3; ++i) {
+      out.shade[i] = base[i] + 0.18f * (look.sky[i] - neutral[i]) - 0.28f * (look.sun[i] - sun[i]);
+    }
     out.softness = softness.Step(g_softness, now, 0.18f);
 
     if (!s.fixedBatches || s.selectedGeometry != s.fixed->revision || s.batchesTarget[0] != out.focus[0] || s.batchesTarget[1] != out.focus[2] ||

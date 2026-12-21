@@ -66,6 +66,8 @@ namespace enhanced {
     float focus[3];         // world point the depth map is centred on
     float radius;           // world half-size of the area that receives shadows
     float opacity;          // 0..1
+    float shade[3];         // ambient light left when the direct light is blocked
+    float contact;          // reduce receiver bias on faces toward the light
     float softness;         // penumbra scale; 1 is natural
     float normalRadius;     // terrain receiver normal footprint, zero without SmoothTerrain
   };

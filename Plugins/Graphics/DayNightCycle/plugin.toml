@@ -1,10 +1,10 @@
 name = "DayNightCycle"
 category = "Graphics"
-version = "2.3.1"
+version = "2.4.2"
 description = "Moves the sun across outdoor maps, changing the light, shadows and water from dawn to night. Choose Real time, Fast cycle or Fixed time to start."
 
 [dependencies]
-GraphicsCore = "^1.0.0"
+GraphicsCore = "^1.10.0"
 
 [settings.TimeOfDay]
 type = "enum"
@@ -27,6 +27,15 @@ default = 720
 min = 0
 max = 1439
 when = { TimeOfDay = "Fixed" }
+
+[settings.Skylight]
+type = "float"
+label = "Atmospheric light"
+description = "Adds cool skylight, warm horizon glow and distant haze. Clouds soften the sunlight. Zero keeps the usual colours."
+default = 0.0
+min = 0.0
+max = 1.0
+step = 0.05
 
 [settings.ManualSun]
 type = "bool"

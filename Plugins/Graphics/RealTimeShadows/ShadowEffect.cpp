@@ -41,7 +41,7 @@ uniform float4 Decode;   // depth decode offset, scale; opacity; penumbra (map u
 uniform float4 MapU;     // view -> map u
 uniform float4 MapV;     // view -> map v
 uniform float4 MapZ;     // view -> map depth
-uniform float4 Map;      // one map texel (uv), depth bias, blocker search radius (uv), largest depth slope per uv
+uniform float4 Map;      // one map texel (uv), depth bias, blocker search radius (uv), contact strength
 uniform float4 Shade;    // the colour of the shade
 uniform float4 History; // previous visibility weight, maximum retained difference, terrain normal radius in world units
 texture PreviousTexture { Format = R32F; };
@@ -141,7 +141,6 @@ float4 PSReceive(float4 pixelPosition : SV_Position, float2 uv : TEXCOORD0) : SV
   // How the receiver's depth changes across the map, from its neighbours on screen: each sample is compared with
   // the receiver's own plane, so a slope does not shadow itself (receiver-plane depth bias).
   float3 dx = ddx(light), dy = ddy(light);
-  float det = dx.x * dy.y - dx.y * dy.x;
   // Use the same footprint for blocker bias and grazing visibility. Mixing a triangle-local
   // slope with a filtered incidence leaves triangular steps along low-angle shore shadows.
   if (History.z > 0.0) {
@@ -165,11 +164,18 @@ float4 PSReceive(float4 pixelPosition : SV_Position, float2 uv : TEXCOORD0) : SV
     float3 ty = lerp((south-north)*2.5, down-up, wide.y * 0.75);
     dx = lerp(dx, tx * (0.5 * Screen.x / radius.x), valid.x);
     dy = lerp(dy, ty * (0.5 * Screen.y / radius.y), valid.y);
-    det = dx.x * dy.y - dx.y * dy.x;
   }
-  float2 slope = abs(det) > 1e-12 ? float2(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det : float2(0.0, 0.0);
-  slope = clamp(slope, -Map.w, Map.w);
-  float reference = light.z - Map.y;
+  float3 plane = cross(dx, dy);
+  float2 slope = abs(plane.z) > 1e-12 ? -plane.xy / plane.z : float2(0.0, 0.0);
+  float slopeLimit = 6.0 * Map.y / Map.x;
+  slope = clamp(slope, -slopeLimit, slopeLimit);
+  // Plane correction already compensates for texel offsets. Keep the full safety margin on
+  // grazing faces, where a small error in the slope becomes a large error in depth.
+  plane.xy *= Shade.w;
+  float incidence = abs(plane.z) * rsqrt(max(dot(plane, plane), 1e-30));
+  float contact = Map.w * smoothstep(0.18, 0.65, incidence);
+  float bias = Map.y * (1.0 - 0.78 * contact);
+  float reference = light.z - bias;
 
   // Filter the blocker decision, not raw depths: interpolating across a silhouette would invent
   // a caster between the feet and the ground. A moving texel now changes the penumbra gradually.
@@ -185,23 +191,21 @@ float4 PSReceive(float4 pixelPosition : SV_Position, float2 uv : TEXCOORD0) : SV
       float2 tap = base + corner * Map.x;
       float2 w = lerp(1.0 - f, f, corner);
       float gap = reference + dot(slope, tap - light.xy) - d[j];
-      float weight = w.x * w.y * saturate(gap / Map.y);
+      float weight = w.x * w.y * saturate(gap / bias);
       blockers += weight;
-      separation += weight * (gap + Map.y);
+      separation += weight * (gap + bias);
     }
   }
   float radius = clamp(separation * Decode.w / max(blockers, 1.0), Map.x, Map.z);
   // A blocker only just inside the search is far from the pixel: the filter grows with how many were found, so the
   // shadow's outer edge fades in instead of starting where the search first meets it.
   radius = lerp(Map.x, radius, saturate(blockers / 4.0));
+  radius -= Map.x * 0.42 * contact * (1.0 - smoothstep(Map.x, 2.0 * Map.x, radius));
   float lit = 0.0;
   for (int j = 0; j < SHADOW_TAPS; ++j) lit += Lit(light.xy + Disc(j, SHADOW_TAPS) * radius, light.xy, reference, slope);
   float shadow = 1.0 - lit / SHADOW_TAPS;
   // Edge-on faces cover less than a texel and their depth slope changes sign at grazing incidence.
   // Fade the unreliable comparison into partial shade there. Shade.w converts depth to UV units.
-  float3 plane = cross(dx, dy);
-  plane.xy *= Shade.w;
-  float incidence = abs(plane.z) * rsqrt(max(dot(plane, plane), 1e-30));
   shadow = lerp(0.5, shadow, smoothstep(0.02, 0.16, incidence));
 
   // Nothing beyond the map's edge, on the sky, or outside the map's depth.
@@ -519,8 +523,8 @@ technique Sprites {
       r[kMap][1] = bias;
       // The widest penumbra: 5 world units, and no more texels than the filter's samples cover without gaps.
       r[kMap][2] = std::min(5.0f / (2.0f * view.radius), 7.0f * 2048.0f / kMapSize * texelUv);
-      r[kMap][3] = 6.0f * bias / texelUv;  // a slope steeper than this is an edge between two surfaces, not a plane
-      r[kShade][0] = 0.26f, r[kShade][1] = 0.30f, r[kShade][2] = 0.42f;  // the sky's light is left in the shade: cool, not black
+      r[kMap][3] = view.contact;
+      std::copy_n(view.shade, 3, r[kShade]);
       r[kShade][3] = kDepthRange / view.radius;
       return true;
     }
@@ -750,6 +754,18 @@ technique Sprites {
     textures[p.textures[kPrevious]] = RenderLayer_TargetTexture(frame, g_state.history[0]);
     RenderLayer_BindPass(p.program, frame, 1, p.uniforms.data(), textures);
     RenderLayer_Draw(frame, quad, 4, 2 * sizeof(float));
+    // Grass samples precisely the mask used by the scene.
+    const float* shade = rows.r[kShade];
+    const float opacity = rows.r[kDecode][2];
+    RenderLayer_SetShadowMask(frame, {textures[p.textures[kPrevious]],
+                                      {(1 - shade[0]) * opacity, (1 - shade[1]) * opacity, (1 - shade[2]) * opacity}});
+    // Light shafts test points in the air against the same map the receivers used.
+    RenderLayerShadowMap map{RenderLayer_TargetTexture(frame, g_state.map)};
+    std::copy_n(rows.r[kMapU], 4, map.mapU);
+    std::copy_n(rows.r[kMapV], 4, map.mapV);
+    std::copy_n(rows.r[kMapZ], 4, map.mapZ);
+    map.bias = rows.r[kMap][1];
+    RenderLayer_SetShadowMap(frame, map);
     RenderLayer_MarkGpu(frame, "shadow receive");
     return true;
   }

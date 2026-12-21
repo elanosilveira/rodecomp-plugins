@@ -180,7 +180,9 @@ namespace litwindows {
         lamp.t = Unit(Cross({0, -1, 0}, lamp.n));
         lamp.b = Cross(lamp.n, lamp.t);
         const Vec ext = g.box.hi - g.box.lo;
-        lamp.size = std::max(ext.y, std::fabs(ext.x * lamp.t.x) + std::fabs(ext.z * lamp.t.z));
+        lamp.width = std::fabs(ext.x * lamp.t.x) + std::fabs(ext.z * lamp.t.z);
+        lamp.height = ext.y;
+        lamp.size = std::max(lamp.height, lamp.width);
         if (lamp.size < 5)
           continue;
         lamp.origin = (g.box.lo + g.box.hi) * .5f + lamp.n;

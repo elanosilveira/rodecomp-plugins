@@ -16,7 +16,7 @@
 ?RenderSegmentSprites2@CEffectPrim@@QAEXAAUmatrix@@@Z 216f41a04ffa2802
 ?ScaleByMaster@CEffectPrim@@QBEXAAM@Z 602dc0c9ad0d55c0
 ?ScaleDistance@CRenderer@@QBEMM@Z 9022ab13d91e79e0
-# source a2b6ea3d33e5e666
+# source 6ce01c99c32d0d94
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAHAAVCGameMode@@@Z 6510bd9579a24252
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAXAAVCGameMode@@H@Z 8cc806f6a0e68ae3
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__4@@CAHAAVCGameMode@@@Z 256eaa733e5813a2
@@ -591,7 +591,7 @@
 @ ??_H@YGXPAXIIP6EPAX0@Z@Z d73ec0f7fa80cd8f
 @ ??__Finstance@?1??conv_error_category@jsoncons@@YAABVerror_category@std@@XZ@YAXXZ a1e928dac7d269cb
 @ ?DrawLateFlames@torchfire@@YAXABURenderLayerFrame@@@Z aec64410c9b9bca8
-@ ?DrawTorches@torchfire@@YAXABURenderLayerFrame@@ABUTorchFrame@1@@Z 4fdf5fd671ee5981
+@ ?DrawTorches@torchfire@@YAXABURenderLayerFrame@@ABUTorchFrame@1@@Z c29650f6ad4cca20
 @ ?Empty@Keeper@torchfire@@QBE_NXZ 7ec80777481f07fa
 @ ?FlameOf@torchfire@@YA_NQBUCorner@1@AAUFlame@1@@Z b9cd183bd690ed11
 @ ?Flicker@torchfire@@YAMNIM@Z 87abf440056a6beb

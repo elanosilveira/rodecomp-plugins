@@ -1,5 +1,6 @@
 // Every client computes the same hour from UTC. RealTime follows daylight in a fixed time zone; Cycle counts
 // DayMinutes-long days from 1970-01-01. The sun's elevation sets the light, sky and shadows together.
+// Skylight adds weather-dependent scattering through the same GraphicsCore sky callback.
 #include "GraphicsCoreApi.h"
 #include "../../System/GameControl/GameControlApi.h"
 #include "RoPlugin.h"
@@ -54,12 +55,13 @@ namespace daynight {
                             .12f, {.80f, .62f, .66f}, .20f, .16f, {.70f, .55f, .60f}, {1.0f, .70f, .65f}};
     constexpr DayLook kTwilight{{.58f, .54f, .64f}, {.98f, .94f, 1.0f}, .85f, .08f, 1.04f, {.44f, .42f, .58f}, {.62f, .50f, .52f}, .30f,
                                 .12f, {.45f, .30f, .45f}, 0, .84f, {.45f, .32f, .48f}, {.80f, .50f, .50f}};
-    constexpr DayLook kDusk{{.66f, .61f, .65f}, {1.02f, .95f, .94f}, .95f, .10f, 1.02f, {.44f, .42f, .56f}, {.78f, .54f, .40f}, .45f,
-                            .12f, {.95f, .60f, .45f}, .60f, .84f, {.90f, .60f, .45f}, {1.0f, .62f, .40f}};
+    // Blue skylight fills the shade; reserve amber for the sun and the bright end of the grade.
+    constexpr DayLook kDusk{{.64f, .68f, .78f}, {1.0f, 1.0f, 1.0f}, .98f, .09f, 1.0f, {.39f, .51f, .66f}, {.70f, .60f, .42f}, .40f,
+                            .08f, {.62f, .69f, .84f}, .38f, .84f, {.49f, .65f, .89f}, {1.0f, .74f, .40f}};
     constexpr DayLook kLowMorning{{.81f, .72f, .66f}, {1.02f, .99f, .97f}, 1.0f, .12f, 1.0f, {.42f, .44f, .56f}, {.72f, .58f, .50f}, .40f,
                                   .10f, {1.0f, .80f, .65f}, .80f, .16f, {.95f, .72f, .60f}, {1.0f, .78f, .60f}};
-    constexpr DayLook kLowEvening{{.84f, .75f, .69f}, {1.04f, .98f, .92f}, 1.08f, .14f, 1.0f, {.42f, .42f, .54f}, {.84f, .56f, .36f}, .55f,
-                                  .11f, {1.0f, .62f, .41f}, 1.0f, .84f, {.95f, .70f, .50f}, {1.0f, .75f, .50f}};
+    constexpr DayLook kLowEvening{{.85f, .83f, .80f}, {1.02f, 1.f, .98f}, 1.04f, .12f, 1.0f, {.39f, .51f, .63f}, {.74f, .62f, .39f}, .43f,
+                                  .08f, {.78f, .76f, .74f}, .58f, .84f, {.60f, .74f, .91f}, {1.0f, .79f, .48f}};
     constexpr DayLook kGoldenMorning{{.88f, .84f, .79f}, {1.02f, 1.0f, .97f}, 1.05f, .12f, .99f, {.44f, .48f, .54f}, {.62f, .56f, .48f}, .25f,
                                      .05f, {1.0f, .90f, .80f}, .30f, .16f, {.75f, .80f, .90f}, {1.0f, .88f, .72f}};
     constexpr DayLook kGoldenEvening{{1.0f, .95f, .88f}, {1.04f, 1.0f, .94f}, 1.10f, .14f, .98f, {.44f, .46f, .54f}, {.66f, .56f, .44f}, .30f,
@@ -217,10 +219,47 @@ namespace daynight {
       return up;
     }
 
+    // Scattered light outlasts the direct sun. Keep reflected sky and the distant veil on the same
+    // palette, but let the upper sky go blue before the last warm light leaves the horizon.
+    void Scatter(enhanced::SkyFrame& sky, float elevation, float hour, float amount) {
+      using namespace enhanced;
+      float cloud = 0.0f;
+      switch (GraphicsCore_Weather()) {
+        case Weather::Rain: case Weather::Fog: case Weather::Overcast: case Weather::Snow:
+          cloud = std::clamp(GraphicsCore_WeatherStrength(), 0.0f, 1.0f);
+          break;
+        default: break;
+      }
+      const float daylight = Smooth(-6, 12, elevation);
+      const float horizon = Smooth(-9, 0, elevation) * (1 - Smooth(2, 22, elevation)) * (1 - cloud);
+      const float blue = Smooth(-15, -6, elevation) * (1 - Smooth(-5, 6, elevation));
+      const float warmth = hour < 12 ? 0.75f : 1.0f;
+      const float glow = horizon * warmth;
+      const float air[] = {0.11f + 0.60f * daylight + 0.58f * glow,
+                           0.18f + 0.66f * daylight + 0.16f * glow + 0.06f * blue,
+                           0.32f + 0.64f * daylight + 0.21f * blue};
+      auto& look = sky.look;
+      for (int i = 0; i < 3; ++i) {
+        const float haze = std::min(1.0f, air[i]);
+        look.veilColor[i] += amount * 0.55f * (haze - look.veilColor[i]);
+        look.sky[i] += amount * 0.42f * (haze - look.sky[i]);
+        look.sun[i] += amount * cloud * 0.6f * (look.sky[i] - look.sun[i]);
+        look.splitShadows[i] += amount * 0.16f * (look.sky[i] - 0.5f) * (1.f - horizon);
+      }
+      look.light[0] += amount * (0.055f * glow - 0.025f * blue);
+      look.light[1] += amount * 0.018f * blue;
+      look.light[2] += amount * (0.065f * blue + 0.022f * daylight);
+      look.split += amount * (0.10f + 0.10f * blue);
+      look.veil += amount * (0.035f * daylight + 0.055f * horizon + 0.025f * blue);
+      look.rays *= 1 - amount * cloud;
+      sky.shadowScale *= 1 - amount * cloud * 0.64f;
+    }
+
     // The panel's preview. preset 0 follows the configured mode; manual starts as configured.
     struct Preview {
       int preset = 0, minutes = 720, azimuth = 0, elevation = 30;
       bool manual = false;
+      int skylight = 0;
     } preview, saved;
     bool configured;
     float visualHour;
@@ -237,6 +276,8 @@ namespace daynight {
       {L"Time of day",ControlKind::Time,nullptr,0,1439,
        [](CGameMode&){return preview.preset || !configured?preview.minutes:int(visualHour*60)%1440;},
        [](CGameMode&,int v){preview.preset=5;preview.minutes=v;}},
+      {L"Atmospheric light (%)",ControlKind::Range,nullptr,0,100,
+       [](CGameMode&){return preview.skylight;}, [](CGameMode&,int v){preview.skylight=v;}},
       {L"Manual light direction",ControlKind::Toggle,nullptr,0,1,
        [](CGameMode&){return int(preview.manual);}, [](CGameMode&,int v){preview.manual=v!=0;}},
       {L"Azimuth (degrees from +Z)",ControlKind::Range,nullptr,0,359,
@@ -245,7 +286,7 @@ namespace daynight {
        [](CGameMode&){return preview.elevation;}, [](CGameMode&,int v){preview.elevation=v;preview.manual=true;}},
       {L"Restore saved sky",ControlKind::Action,nullptr,0,0,nullptr,[](CGameMode&,int){preview=saved;}},
     };
-    const gamecontrol::ExtensionPanel panel={L"Sky",L"Outdoor maps. Changes fade in; Save keeps the time and light direction.",controls,unsigned(std::size(controls)),
+    const gamecontrol::ExtensionPanel panel={L"Sky",L"Outdoor maps. Changes fade in; Save keeps the time, light and atmosphere.",controls,unsigned(std::size(controls)),
       [](CGameMode& game,wchar_t* text,unsigned size){
         if(!game.canRotateView) swprintf_s(text,size,L"Indoor map: original lighting");
         else if(!configured && !preview.preset && !preview.manual) swprintf_s(text,size,L"Map lighting");
@@ -276,6 +317,13 @@ namespace daynight {
       const auto* to = reinterpret_cast<const float*>(&sky.look);
       auto* look = reinterpret_cast<float*>(&shown.look);
       for (int i = 0; i < kLookFloats; ++i) look[i] += (to[i] - look[i]) * k;
+      // Nearly opposite directions cannot be eased by normalizing the running average: it can
+      // stick at the old horizon. Exchange sun and moon while their shadow is faded out.
+      if (shown.towards[0] * sky.towards[0] + shown.towards[1] * sky.towards[1] +
+          shown.towards[2] * sky.towards[2] < -0.98f && !preview.manual) {
+        std::copy_n(sky.towards, 3, shown.towards);
+        shown.shadowScale = 0;
+      }
       float length = 0;
       for (int i = 0; i < 3; ++i) {
         shown.towards[i] += (sky.towards[i] - shown.towards[i]) * k;
@@ -306,13 +354,11 @@ namespace daynight {
       }
       const float elevation = std::asin(std::clamp(up, -1.0f, 1.0f)) / kDegree;
       const float lit = preview.manual ? float(preview.elevation) : std::fabs(elevation);
-      // The sun still casts at dawn and sunset (GraphicsCore keeps its direction at least 33 degrees up), and the
-      // moon casts faint shadows all night. Sun and moon meet at the horizon with the same strength, so the switch
-      // from one to the other doesn't flash.
-      sky.shadowScale = preview.manual || up >= 0.0f ? 0.35f + 0.65f * Smooth(0.0f, 20.0f, lit)
-                                                     : 0.22f + 0.13f * (1.0f - Smooth(0.0f, 6.0f, lit));
+      sky.shadowScale = preview.manual || up >= 0.0f ? 0.35f + 0.65f * Smooth(0.0f, 20.0f, lit) : 0.22f;
+      if (!preview.manual) sky.shadowScale *= Smooth(0, up >= 0 ? 2.5f : 6.0f, lit);
       sky.night = 1.0f - Smooth(-0.06f, 0.12f, up);
       sky.look = hour < 12.0f ? Blend(kMorning, elevation) : Blend(kEvening, elevation);
+      if (preview.skylight) Scatter(sky, elevation, hour, preview.skylight / 100.0f);
       Ease(sky);
       return true;
     }
@@ -351,8 +397,8 @@ RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {
   int used = 0;
   if (preview.preset) used = std::snprintf(text, sizeof(text), "{\"TimeOfDay\":\"Fixed\",\"FixedTime\":%d,", preview.minutes);
   else used = std::snprintf(text, sizeof(text), "{");
-  std::snprintf(text + used, sizeof(text) - used, "\"ManualSun\":%s,\"SunAzimuth\":%d,\"SunElevation\":%d}",
-                preview.manual ? "true" : "false", preview.azimuth, preview.elevation);
+  std::snprintf(text + used, sizeof(text) - used, "\"ManualSun\":%s,\"SunAzimuth\":%d,\"SunElevation\":%d,\"Skylight\":%.2f}",
+                preview.manual ? "true" : "false", preview.azimuth, preview.elevation, preview.skylight / 100.0);
   return text;
 }
 
@@ -389,6 +435,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (g_config.manual) host->Log("%s: light from azimuth %d, elevation %d", kName, g_config.azimuth, g_config.elevation);
   // The panel's hour starts at FixedTime (the plugin manager's default) when no mode drives the sky.
   saved.minutes = static_cast<int>(std::clamp(host->SettingInt(kName, "FixedTime"), 0ll, 1439ll));
+  saved.skylight = static_cast<int>(std::round(host->SettingFloat(kName, "Skylight") * 100));
   saved.manual = g_config.manual;
   saved.azimuth = g_config.azimuth;
   saved.elevation = g_config.elevation;
