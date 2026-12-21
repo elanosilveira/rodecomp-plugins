@@ -3,14 +3,6 @@ category = "Graphics"
 version = "4.4.0"
 description = "Grass blades grow out of the green ground of fields and towns, swaying and trodden down where characters walk. Needs a renderer that supports graphics effects. On by default when enabled."
 
-[[preview]]
-type = "image"
-source = "preview/field.webp"
-
-[[preview]]
-type = "live"
-scene = "meadow"
-
 [dependencies]
 RenderLayer = "^0.8.11"
 Foliage = "^1.0.0"

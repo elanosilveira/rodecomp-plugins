@@ -35,6 +35,11 @@ namespace enhanced {
                                                         void (*set)(int index, float value));
     GRAPHICSCORE_API bool GraphicsCore_InWorldRender();
     GRAPHICSCORE_API bool GraphicsCore_RegisterCleanup(void (*forget)());
+    // (1.10.0) Adjust world sprite Z before shadow receivers read the submitted vertices.
+    GRAPHICSCORE_API bool GraphicsCore_RegisterSpriteDepth(void (*submit)(CRenderer&, RenderCommand*, int));
+    // (1.11.0) World contact for this submission only, before shadow capture.
+    GRAPHICSCORE_API void GraphicsCore_SetSpriteContact(float x, float y, float z);
+    GRAPHICSCORE_API bool GraphicsCore_GetSpriteContact(float xyz[3]);
     GRAPHICSCORE_API bool GraphicsCore_RegisterWater(void (*submit)(CRenderer&, RenderCommand*, int));
     GRAPHICSCORE_API bool GraphicsCore_RegisterWeather(void (*draw)(const CView&));
     GRAPHICSCORE_API Weather GraphicsCore_Weather();

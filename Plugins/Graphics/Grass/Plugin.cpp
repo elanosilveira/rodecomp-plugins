@@ -12,7 +12,6 @@
 
 #include "Grass.h"
 #include "../../System/GameControl/GameControlApi.h"
-#include "../../System/PreviewScene/ProviderApi.h"
 
 #include <windows.h>
 #include <algorithm>
@@ -73,22 +72,17 @@ RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
   return grass::g_installed ? &grass::panel : nullptr;
 }
 
-RO_PLUGIN_EXPORT bool PreviewSettingV1(CGameMode* game, const char* key, int value, bool reset) {
-  static constexpr const char* keys[] = {"Grass", "GrassAmount", "Distance", "Flowers", "Thin", "Diagnostic"};
-  return grass::g_installed && preview::Apply(keys, grass::controls, game, key, value, reset);
-}
-
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   using namespace grass;
   if (host->version < 6) return false;
   g_host = host;
   g_settings.shown = host->SettingBool(kName, "Grass");
-  if (!g_settings.shown && !preview::Interactive()) {
+  if (!g_settings.shown) {
     host->Log("%s: grass off, nothing to do", kName);
     return true;
   }
   g_settings.amount = static_cast<int>(std::clamp<long long>(host->SettingInt(kName, "GrassAmount"), 0, 100));
-  if (g_settings.amount == 0 && !preview::Interactive()) {
+  if (g_settings.amount == 0) {
     host->Log("%s: amount 0, nothing to do", kName);
     return true;
   }

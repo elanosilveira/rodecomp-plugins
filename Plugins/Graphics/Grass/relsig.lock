@@ -9,7 +9,7 @@
 ?Remove@ResourceMgr@@QAEXPAVCRes@@@Z cfe14035460b1872
 ?Resolve@@YAPBDPBD@Z 0d3e4fb1b9fb0a4b
 ?ShutdownManagers@@YAXXZ fa1bda302c005904
-# source dae5e23ed62a16fb
+# source cfbe67cb77c9b8f8
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAXAAVCGameMode@@H@Z b723590b05a4df6e
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAHAAVCGameMode@@@Z 2d2c2287fc29a34b
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__12@@CAXAAVCGameMode@@H@Z 4c4c1dd91129ea39
@@ -112,7 +112,6 @@
 @ ??$Address@P6AXXZ@ro@@YAPAXP6AXXZ@Z 93e56a5b52f24625
 @ ??$Address@P8CGameMode@@AEXXZ@ro@@YAPAXP8CGameMode@@AEXXZ@Z 93e56a5b52f24625
 @ ??$Address@P8WorldViewSpatial@@AEXMMPBMAAUWorldSpatialTree@@@Z@ro@@YAPAXP8WorldViewSpatial@@AEXMMPBMAAUWorldSpatialTree@@@Z@Z 93e56a5b52f24625
-@ ??$Apply@UPanelControl@gamecontrol@@$05@preview@@YA_NAAY05QBDAAY06$$CBUPanelControl@gamecontrol@@PAVCGameMode@@PBDH_N@Z 9518e746fbfdb3de
 @ ??$Hook@P6AXXZP6AXXZ@ro@@YA_NPBURoHostApi@@P6AXXZ1AAP6AXXZPBD@Z bf1e15ab2fb76d08
 @ ??$_Adl_verify_range@PAEPAE@std@@YAXABQAE0@Z a1e928dac7d269cb
 @ ??$_Adl_verify_range@PAHPAH@std@@YAXABQAH0@Z a1e928dac7d269cb
@@ -913,7 +912,6 @@
 @ ?GrassMapUse@grass@@YAXPBVGroundGeometry@@M@Z 8eb5ebaab5fb9ca8
 @ ?Hash12@grass@@YAMMM@Z dcc7a8c9bac0c988
 @ ?InstallGrass@grass@@YA_NPBURoHostApi@@@Z c3aaa1ff38016151
-@ ?Interactive@preview@@YA_NXZ 4d0dceb8e6df1abe
 @ ?PrepareGrassWorld@grass@@YAXXZ 213d3d086641afc6
 @ ?RebuildGrass@grass@@YAXXZ 5a684057c6623ea5
 @ ?ReleaseGrassWorld@grass@@YAXPAUdevice@api@reshade@@@Z 2f2403c98f800542
@@ -1436,8 +1434,7 @@
 @ ?zero@?$duration_values@_J@chrono@std@@SA_JXZ 66196a8de8776433
 @ _GameControl_GetPanelV1 32fb09b352f89266
 @ _GameControl_PageV1 42d20aeaf9a5aa4f
-@ _PreviewSettingV1 6f6b91eb20908df6
-@ _RoPlugin_Init ce999ca979143d10
+@ _RoPlugin_Init bf9fa82b48bc8f59
 @ ___local_stdio_printf_options a431d737766799e3
 @ __snwprintf_s c34f24a2917afcc6
 @ __vsnwprintf_s_l 798ee8fbba337059
@@ -2438,8 +2435,8 @@
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?Prepare@?A@grass@@YA_NABURenderLayerFrame@@@Z 4d414ded752047e9
 @ static:?ProfileFrame@?A@grass@@YAXXZ 4ef0909f56bc83cd
-@ static:?Publish@?A@grass@@YAXPAX@Z 2205857570c4476a
-@ static:?PublishFrame@?A@grass@@YAXXZ 27043f2c718bcb89
+@ static:?Publish@?A@grass@@YAXPAX@Z 052be92a89b91dd9
+@ static:?PublishFrame@?A@grass@@YAXXZ 1632b9453a048120
 @ static:?PublishWorld@?A@grass@@YAXAAUGrassFrame@2@ABVGroundGeometry@@ABUvector3d@@M@Z c4ca502f181e3de0
 @ static:?Reflect@?A@grass@@YAXAAUProgramState@12@@Z 7657b81a3daec0bf
 @ static:?Release@?A@grass@@YAXPAUdevice@api@reshade@@PAX@Z dabd2e5adfc45015

@@ -5,6 +5,10 @@
 #include <vector>
 
 namespace {
+  RenderLayerShadowMask g_shadowMask{};
+  RenderLayerShadowMap g_shadowMap{};
+  unsigned g_shadowMapFrame = ~0u;
+  unsigned g_shadowFrame = 0;
   template <class Fn> using Registry = std::vector<std::pair<Fn, void*>>;
   Registry<RenderLayerWorldCallback> g_world;
   using Drawer = std::pair<RenderLayerDrawCallback, void*>;
@@ -218,4 +222,22 @@ namespace renderlayer {
     frame.list->clear_render_target_view(target.rtv, color);
     if (target.dsv != 0) frame.list->clear_depth_stencil_view(target.dsv, &depth, nullptr);
   }
+}
+
+void RenderLayer_SetShadowMask(const RenderLayerFrame& frame, const RenderLayerShadowMask& mask) {
+  g_shadowMask = mask;
+  g_shadowFrame = frame.publishedIndex;
+}
+
+RenderLayerShadowMask RenderLayer_GetShadowMask(const RenderLayerFrame& frame) {
+  return g_shadowFrame == frame.publishedIndex ? g_shadowMask : RenderLayerShadowMask{};
+}
+
+void RenderLayer_SetShadowMap(const RenderLayerFrame& frame, const RenderLayerShadowMap& map) {
+  g_shadowMap = map;
+  g_shadowMapFrame = frame.publishedIndex;
+}
+
+RenderLayerShadowMap RenderLayer_GetShadowMap(const RenderLayerFrame& frame) {
+  return g_shadowMapFrame == frame.publishedIndex ? g_shadowMap : RenderLayerShadowMap{};
 }

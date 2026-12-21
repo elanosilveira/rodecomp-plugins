@@ -11,7 +11,7 @@
 ?DrawLightmappedPrimitive@CRendererDX9@@UAEXPAULightmappedPrimitive@@@Z 536c682d78f7142f
 ?DrawPrimitive@CRendererDX9@@UAEXPAURenderCommand@@@Z 58dcbd93ff03efc4
 ?DrawQueues@CRendererDX9@@QAEXXZ a07c3cbc3e77614b
-# source 75ee78271ca4dc93
+# source cca31992bda63395
 @ ??$?0$$V@?$_Compressed_pair@U?$default_delete@Vcodegen@reshadefx@@@std@@PAVcodegen@reshadefx@@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 6c36e2d8d3aa11d5
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@I@std@@V?$_Vector_val@U?$_Simple_types@I@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -1464,6 +1464,8 @@
 @ ?RenderLayer_DrawInstances@@YAXABURenderLayerFrame@@PBURenderLayerBuffer@@III@Z 2b4bb2362ef3be58
 @ ?RenderLayer_DrawingIndex@@YAIXZ 08b3a5b30d1f67d4
 @ ?RenderLayer_GameTexture@@YA?AUresource_view@api@reshade@@ABURenderLayerFrame@@PBX@Z 06ec28540d010f1d
+@ ?RenderLayer_GetShadowMap@@YA?AURenderLayerShadowMap@@ABURenderLayerFrame@@@Z 0c1586a14cfccb0b
+@ ?RenderLayer_GetShadowMask@@YA?AURenderLayerShadowMask@@ABURenderLayerFrame@@@Z 6899d934d2db630c
 @ ?RenderLayer_MarkGpu@@YAXABURenderLayerFrame@@PBD@Z 8beeb0ed61bec14e
 @ ?RenderLayer_OriginalCommand@@YAPBXPBX@Z fe4a7e2f5138d56b
 @ ?RenderLayer_PrepareProgram@@YAXPBD0@Z b2a962e19a5603f5
@@ -1476,6 +1478,8 @@
 @ ?RenderLayer_RemoveWorldCallback@@YAXP6AXABURenderLayerFrame@@PAX@Z1@Z ae0a6c6ed1ce0ff7
 @ ?RenderLayer_RequestDepth@@YAXXZ c129a6c65cc4fd1f
 @ ?RenderLayer_SetDrawDemand@@YAXP6A_NABURenderLayerDraw@@PAX@ZP6A_NII@Z@Z 8d7ba6baa0e9c817
+@ ?RenderLayer_SetShadowMap@@YAXABURenderLayerFrame@@ABURenderLayerShadowMap@@@Z 18a5e0f9f1c0c7f2
+@ ?RenderLayer_SetShadowMask@@YAXABURenderLayerFrame@@ABURenderLayerShadowMask@@@Z 3ef235ae63c3a82f
 @ ?RenderLayer_SetStageDemand@@YAXP6AXABURenderLayerFrame@@W4RenderLayerStage@@PAX@ZP6A_NII@Z@Z 39edeb33db62980e
 @ ?RenderLayer_SetWorldDemand@@YAXP6AXABURenderLayerFrame@@PAX@ZP6A_NII@Z@Z c90c05538b52f0c4
 @ ?RenderLayer_TargetTexture@@YA?AUresource_view@api@reshade@@ABURenderLayerFrame@@PAURenderLayerTarget@@@Z 47814fea7be414c5

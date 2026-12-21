@@ -503,7 +503,7 @@ namespace grass {
     }
 
     // Loading dialogs can publish UI-only frames while the old scene is still alive.
-    // Consume the view's spatial collection once; retained world replays skip it.
+    // Consume the view's spatial collection once.
     const WorldViewSpatial* collected;
     decltype(&WorldViewSpatial::Collect) collect;
     struct SpatialHook : WorldViewSpatial {
@@ -539,7 +539,7 @@ namespace grass {
         ForgetResidency();
         return;
       }
-      if (submitted != &view->spatial && !RenderLayer_ReplayingWorld()) return;
+      if (submitted != &view->spatial) return;
       const GroundGeometry& ground = *world->ground;
       if (ground.width <= 0 || ground.height <= 0 || ground.cellSize <= 0.0f || ground.cells.size() != static_cast<size_t>(ground.width) * ground.height) {
         ForgetResidency();

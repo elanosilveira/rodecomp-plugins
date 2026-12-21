@@ -244,4 +244,23 @@ RENDERLAYER_API bool RenderLayer_CopyTarget(const RenderLayerFrame& frame, resha
 // buffer: RenderLayer_BindPass draws without one.
 RENDERLAYER_API reshade::api::resource_view RenderLayer_ReadDepth(const RenderLayerFrame& frame);
 
+// (0.8.6) Screen-aligned shadow mask from the opaque stage. Later receivers multiply RGB by
+// 1 - attenuation * mask.r. Borrowed until the end of this frame; absent when no pass supplied it.
+struct RenderLayerShadowMask {
+  reshade::api::resource_view texture;
+  float attenuation[3];
+};
+RENDERLAYER_API void RenderLayer_SetShadowMask(const RenderLayerFrame& frame, const RenderLayerShadowMask& mask);
+RENDERLAYER_API RenderLayerShadowMask RenderLayer_GetShadowMask(const RenderLayerFrame& frame);
+// (0.8.11) The sun's depth map behind that mask, for effects that test points in the air (light shafts).
+// A view-space point p (z forward) maps to uv = (dot(mapU, p1), dot(mapV, p1)) and depth dot(mapZ, p1),
+// p1 = (p, 1). It is lit where depth - bias <= the R32F texel. Borrowed until the end of this frame.
+struct RenderLayerShadowMap {
+  reshade::api::resource_view texture;
+  float mapU[4], mapV[4], mapZ[4];
+  float bias;
+};
+RENDERLAYER_API void RenderLayer_SetShadowMap(const RenderLayerFrame& frame, const RenderLayerShadowMap& map);
+RENDERLAYER_API RenderLayerShadowMap RenderLayer_GetShadowMap(const RenderLayerFrame& frame);
+
 #endif
