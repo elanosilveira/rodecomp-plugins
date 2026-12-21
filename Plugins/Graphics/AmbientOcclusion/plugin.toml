@@ -1,0 +1,35 @@
+name = "AmbientOcclusion"
+category = "Graphics"
+version = "1.0.0"
+description = "Softens the light in corners and where walls meet the ground. Leaves characters unchanged. On by default."
+
+[dependencies]
+RenderLayer = "^0.8.11"
+
+[vendor]
+includes = ["ThirdParty/reshade/include"]
+
+[settings.Strength]
+type = "int"
+label = "Shadow strength (%)"
+description = "How dark corners appear. Set to 0 to turn it off."
+min = 0
+max = 100
+default = 40
+
+[settings.Radius]
+type = "float"
+label = "Shadow radius (cells)"
+description = "How far the shading extends from nearby surfaces."
+min = 0.25
+max = 3.0
+step = 0.25
+default = 1.5
+
+[settings.Samples]
+type = "int"
+label = "Depth samples"
+description = "Higher values give smoother shading but use more graphics power."
+min = 6
+max = 24
+default = 12

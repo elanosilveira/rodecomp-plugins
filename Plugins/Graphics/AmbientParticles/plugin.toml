@@ -1,0 +1,28 @@
+name = "AmbientParticles"
+category = "Graphics"
+version = "1.0.0"
+description = "Glowing specks drift in the wind and change colour with the surroundings and time of day. On by default."
+
+[dependencies]
+RenderLayer = "^0.8.11"
+GraphicsCore = "^1.6.0"
+Foliage = "^1.2.1"
+
+[vendor]
+includes = ["ThirdParty/reshade/include"]
+
+[settings.Density]
+type = "int"
+label = "Particle density (%)"
+description = "How many specks float in the air. Set to 0 to turn them off."
+min = 0
+max = 200
+default = 100
+
+[settings.Brightness]
+type = "int"
+label = "Particle brightness (%)"
+description = "How brightly the specks glow."
+min = 0
+max = 200
+default = 100
