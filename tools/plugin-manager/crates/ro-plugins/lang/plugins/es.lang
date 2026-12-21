@@ -710,12 +710,7 @@ Grass.GrassAmount.description=Lo densa que crece la hierba. 0 no dibuja ninguna.
 Grass.Flowers.label=Flores
 Grass.Flowers.description=Pequeñas flores crecen en grupos entre la hierba, con colores propios de la región. Activado por defecto.
 Grass.Thin.label=Hierba más rápida
-Grass.Thin.description=Dibuja la mitad de las matas a cualquier distancia. En modo de pantalla, examina filas alternas de píxeles.
-Grass.Mode.label=Dibujo de la hierba
-Grass.Mode.World.label=Briznas en el suelo
-Grass.Mode.World.description=Mantiene listas las briznas cercanas sobre el terreno. Más rápido y predeterminado.
-Grass.Mode.Screen.label=Hierba de pantalla
-Grass.Mode.Screen.description=Genera hierba a partir de la imagen en cada fotograma, incluso en zonas sin hierba marcada. Más lento.
+Grass.Thin.description=Dibuja la mitad de las matas a cualquier distancia.
 Grass.Distance.label=Distancia de la hierba
 Grass.Distance.description=Radio en celdas que se mantiene preparado. Una distancia mayor aumenta la memoria y la carga.
 

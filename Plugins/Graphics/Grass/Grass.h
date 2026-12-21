@@ -1,16 +1,9 @@
-// Grass: blades grown out of the green ground of fields and towns. Two ways to draw them, both after the opaque world
-// and before the characters:
-//   - World (GrassWorld.cpp): real blades standing on the map's ground, generated once per chunk of ground cells from
-//     the map's own data and kept on the GPU while the camera stays near; each frame draws only the chunks in view,
-//     swayed by the wind in the vertex shader.
-//   - Screen (GrassEffect.cpp): the original screen passes, for when the world blades cannot be drawn.
-// Grass.cpp gathers what they need on the game's thread each frame and publishes it.
+// Grass.cpp publishes visible terrain chunks for GrassWorld.cpp to draw before the sprites.
 #ifndef RAGEXE_PLUGIN_GRASS_GRASS_H
 #define RAGEXE_PLUGIN_GRASS_GRASS_H
 
 #include "RenderLayerApi.h"
 
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -23,22 +16,19 @@ namespace grass {
   constexpr const char* kName = "Grass";
   extern const RoHostApi* g_host;
 
-  enum class Mode { World, Screen };
 
   struct Settings {
     int amount;    // 0..100
     bool flowers, thin;
-    Mode mode;
     int distance;  // World: ground cells around the camera's target the tufts reach
     bool shown = true;  // GameControl: hide the grass for this session
+    int diagnostic = 0;
     bool profile = false;  // GRASS_PROFILE=1: game-thread time and chunk cache counters
   };
   extern Settings g_settings;
   // Drop the world blades kept so far: they are rebuilt with the current amount and flowers. Game thread.
   void RebuildGrass();
 
-  // Set by the render side when the world blades cannot be drawn on this device: Screen from then on.
-  extern std::atomic<bool> g_worldFailed;
 
   // The steps' hold on the blades in a grid over the ground around them (128 x 128, RGBA bytes: the push along x and z
   // halved and the share of the height left, each as 128 + a signed byte -127..127).
@@ -50,32 +40,24 @@ namespace grass {
     unsigned revision = 0;                 // changes only when texels or the grid's place change
   };
 
-  // Each ground cell's lowest and highest y (two floats a cell, row by row; lowest > highest: no ground), at most
-  // 256 cells a side about the camera.
-  struct CellGrid {
-    float originX = 0.0f, originZ = 0.0f, side = 0.0f;
-    int width = 0, height = 0;
-    std::vector<float> span;
-    unsigned revision = 0;
-  };
-
-  // A world tuft: three crossed cards, each a picture of many thin blades (GrassWorld.cpp), six corners a card,
-  // kTuftVertices corners drawn per tuft. A chunk keeps one BladeVertex per tuft (its root on the ground and its look);
-  // the render side expands it to the corners, the vertex shader places each corner and reads the ground's colour
-  // under the root from the picture, as the screen passes do.
-  // look = flower << 16 | tall << 8 | key (the high byte zero; the corner 0-17 comes from the expansion);
-  // flower 255 on a tuft with flowers; tall its height, 255 being kTallest units; key its thinning key (0-1 as 0-255). The rest (thinning, colour, lean) the shader
-  // derives from the root's spot with hashes.
-  constexpr float kTuftStep = 0.8f;    // a tuft or none every kTuftStep units each way
-  constexpr float kTallest = 5.2f;     // world units
-  constexpr std::uint32_t kTuftVertices = 18;
+  // A world tuft: three crossed curved cards, each a picture of many soft feathery blades (GrassWorld.cpp),
+  // two vertical segments (twelve corners) per card, kTuftVertices corners drawn per tuft. A chunk keeps one
+  // BladeVertex per tuft (its root on the ground and its look); the render side expands it to the corners, the vertex
+  // shader places each corner. BGRA bytes: RGB555 low, height, RGB555 high with flower flag in bit 7,
+  // and coverage in the high two alpha bits above the DX9 corner index. Thinning keys are separate.
+  constexpr float kTuftStep = 0.92f;   // a tuft or none every kTuftStep units each way
+  constexpr float kTallest = 5.6f;     // world units
+  constexpr float kBladeMargin = 4.0f;  // XZ expansion from root bounds to card bounds
+  constexpr std::uint32_t kTuftVertices = 36;
   struct BladeVertex {
     float x, y, z;
     std::uint32_t look;
+    std::uint32_t slope;  // X and Z gradients in the low two bytes
   };
 
   // Thin draws a stable prefix of each chunk, independent of camera distance.
-  constexpr int kChunkCells = 8;
+  // Smaller spatial batches keep off-screen tufts out of the vertex and foot passes.
+  constexpr int kChunkCells = 4;
   struct GrassChunk {
     std::uint64_t serial = 0;           // unique per built chunk for the plugin's life (kept by the cache's reuse)
     float box[6] = {};                  // lowest x, y, z; highest x, y, z (blades included)
@@ -83,21 +65,21 @@ namespace grass {
     std::vector<BladeVertex> vertices;  // one per tuft, in keys' order
   };
 
+  constexpr float kEdgeReach = 35.0f;  // full geometry and soft tips through this distance
   struct ChunkDraw {
     std::uint32_t chunk;     // index in GrassFrame::resident
-    std::uint32_t vertices;  // the first expanded vertices drawn: tufts * kTuftVertices
+    std::uint32_t tufts;  // stable prefix selected by density
+    bool distant;
   };
 
   // One frame's inputs, as the render callbacks read them.
   struct GrassFrame {
     bool valid = false;
-    bool world = false;     // World blades; else the screen passes
-    float toWorld[12];      // view -> world, row vectors (4 x 3)
+    int diagnostic = 0;
     float fromWorld[12];    // world -> view, row vectors (4 x 3): the game's view matrix
     float f0, f1, cx, cy;   // the game's projection: view x, y per z -> game pixels; the screen's centre
     float nearZ, farScale;  // depth d -> view z: nearZ / (1 - d / farScale)
     int gameWidth, gameHeight;  // the game's picture in pixels
-    float amount;           // 0..0.65: the share of spots with a blade
     float flowers;          // the share of blades that can be flowers (0: none)
     int palette;            // the flowers' colours
     float wind[2];          // the shared wind's way times its strength (0: none)
@@ -108,14 +90,11 @@ namespace grass {
     float reach;            // World: no tufts past it from the target (world units)
     bool thin;
     TrampleGrid trample;
-    std::shared_ptr<const CellGrid> cells;
     // World: every chunk kept, in view or not (a new vector only when that changes), and the chunks in view, the
-    // farthest first (the blades write no depth: drawn back to front). Screen: draws empty when no green ground is in
-    // view, and the passes are skipped.
+    // farthest first. The depth-writing core draws in reverse order, then near edges blend back to front.
     std::shared_ptr<const std::vector<std::shared_ptr<const GrassChunk>>> resident;
     unsigned residentRevision = 0;
     std::vector<ChunkDraw> draws;
-    bool inView = true;  // Screen: some green ground may be in view
   };
 
   // GrassMap.cpp, on the game's thread: which chunks of the current map's ground are green (from its own textures);
@@ -140,9 +119,6 @@ namespace grass {
 
   bool InstallGrass(const RoHostApi* host);
 
-  void DrawGrass(const RenderLayerFrame& frame, const GrassFrame& in);
-  void ReleaseGrassEffect(reshade::api::device* device);
-  void PrepareGrassEffect();
 
   void DrawGrassWorld(const RenderLayerFrame& frame, const GrassFrame& in);
   void ReleaseGrassWorld(reshade::api::device* device);

@@ -1,15 +1,14 @@
 // The world blades. Each kept chunk (GrassMap.cpp) keeps one BladeVertex per tuft on the CPU and is uploaded once per
 // device until the game side lets go of it:
 //   - Where RENDERLAYER_INSTANCING is 1 (Direct3D 12, Vulkan, OpenGL): an InstanceVertex per tuft (root, look, and a
-//     persistent slot in TuftCache). One POINTLIST prep pass (GrassPrep) computes the tuft's shared 5-tap ground colour,
-//     trample and wind/trample lean once per tuft into an RGBA32F cache target; the Core and Edge passes (GrassWorld)
-//     then draw 18 corners per tuft via RenderLayer_DrawInstances (SV_VertexID = 0..17), reading the cached tuft data
-//     once per vertex instead of re-fetching SceneColor and StepsGrid 36 times per tuft. Core draws front-to-back for
-//     early-Z; Edge draws back-to-front for blending.
-//   - On Direct3D 9 (no SV_VertexID / instancing): expands each tuft to kTuftVertices (18) BladeVertex corners on
-//     upload and draws with RenderLayer_DrawBuffer using the vertex samplers directly.
+//     persistent slot in TuftCache). One POINTLIST prep pass (GrassPrep) computes the tuft's shared ground colour,
+//     meadow clump harmony, rolling wind gust, and trample once per tuft into an RGBA32F cache target; the Core pass
+//     (GrassWorld pass 0) draws nearest-first with depth-write across the whole field for Early-Z culling (22 curved
+//     vertices near, 16 LOD vertices past kEdgeReach), and the Edge pass (pass 1) blends only near tufts.
+//   - On Direct3D 9 (no SV_VertexID / instancing): expands each tuft to kTuftVertices (36) BladeVertex corners on
+//     upload and draws with RenderLayer_DrawBuffer.
 // Distance: full density and opacity across the configured reach (Thin is handled by the chunk draw count on the CPU),
-// fading smoothly only over the last 5% of reach. The 80..120 core-to-blend transition (o.far) is preserved from 3.0.3.
+// fading smoothly only over the last 5% of reach.
 #include "Grass.h"
 
 #include "RoPlugin.h"
@@ -31,21 +30,23 @@ uniform float4 Vx;      // world -> view: the rows of the game's view matrix
 uniform float4 Vy;
 uniform float4 Vz;
 uniform float4 Vt;
-uniform float4 Rx;      // view -> world: the view's x axis in the world
-uniform float4 Ry;      // its y axis
 uniform float4 Proj;    // f0, f1, cx, cy: view x, y per z -> game pixels; the screen's centre
 uniform float4 Decode;  // near z, far scale; target pixels per game pixel across, down
-uniform float4 Pix;     // width, height, 1 / width, 1 / height
-uniform float4 Blade;   // tallest tuft (world units), unused, unused, unused
+uniform float4 WindPix; // wind x/z, inverse target dimensions
+uniform float4 Blade;   // tallest tuft, single segment, diagnostic view, unused
 uniform float4 Misc;    // time, steps (1: the grid holds some), flowers' palette, the pass's reach from the target
-uniform float4 Wind;    // the wind's way times its strength (x, z)
+uniform float4 Shadow;  // RGB attenuation and inverse shadow map size
+uniform float4 LightU;
+uniform float4 LightV;
+// Pack light depth in the view rows' unused w components to fit DX12's root signature.
+#define LightZ float4(Vx.w, Vy.w, Vz.w, Vt.w)
 uniform float4 Steps;   // the steps' grid: its corner (x, z), one over a texel's side, texels a side
 uniform float4 Field;   // the camera's target (x, z), the tufts' reach, core-to-blend start (world units)
 uniform float4 Cache;   // tuft cache: width, height, 1 / width, 1 / height
 
-texture ColorTexture { Format = RGBA8; };
+texture ShadowTexture { Format = R32F; };
+sampler ShadowMask { Texture = ShadowTexture; AddressU = CLAMP; AddressV = CLAMP; MinFilter = POINT; MagFilter = POINT; MipFilter = POINT; };
 texture StepsTexture { Format = RGBA8; };
-sampler SceneColor { Texture = ColorTexture; AddressU = CLAMP; AddressV = CLAMP; MinFilter = LINEAR; MagFilter = LINEAR; MipFilter = POINT; };
 sampler StepsGrid { Texture = StepsTexture; AddressU = CLAMP; AddressV = CLAMP; MinFilter = POINT; MagFilter = POINT; MipFilter = POINT; };
 texture CardTexture { Format = RGBA8; };
 sampler Card { Texture = CardTexture; AddressU = CLAMP; AddressV = CLAMP; MinFilter = LINEAR; MagFilter = LINEAR; MipFilter = POINT; };
@@ -62,6 +63,14 @@ float hash12(float2 p) {
   return frac((q.x + q.y) * q.z);
 }
 
+float valueNoise(float2 p) {
+  float2 i = floor(p);
+  float2 f = frac(p);
+  float2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash12(i), hash12(i + float2(1.0, 0.0)), u.x),
+              lerp(hash12(i + float2(0.0, 1.0)), hash12(i + float2(1.0, 1.0)), u.x), u.y);
+}
+
 float4 trampleAt(float2 xz) {
   float2 g = (xz - Steps.xy) * Steps.z - 0.5;
   float last = Steps.w - 1.0;
@@ -75,23 +84,21 @@ float4 trampleAt(float2 xz) {
 }
 
 float3 flowerColour(float pick, int palette) {
-  float3 a = float3(0.98, 0.86, 0.25), b = float3(0.97, 0.96, 0.92), c = float3(0.72, 0.58, 0.92);  // a meadow
-  if (palette == 1) { a = float3(0.92, 0.28, 0.18); b = float3(0.98, 0.62, 0.20); c = float3(0.98, 0.88, 0.40); }
-  else if (palette == 2) { a = float3(0.98, 0.72, 0.82); b = float3(0.99, 0.93, 0.95); c = float3(0.90, 0.50, 0.70); }
-  else if (palette == 3) { a = float3(0.95, 0.25, 0.55); b = float3(0.99, 0.60, 0.15); c = float3(0.98, 0.92, 0.30); }
-  return pick < 0.4 ? a : pick < 0.75 ? b : c;
+  float3 a = float3(1.00, 0.90, 0.36), b = float3(0.99, 0.98, 0.96), c = float3(0.82, 0.70, 0.99);  // meadow gold, daisy white, fairy lavender
+  if (palette == 1) { a = float3(0.96, 0.38, 0.28); b = float3(1.00, 0.70, 0.32); c = float3(1.00, 0.92, 0.50); }
+  else if (palette == 2) { a = float3(1.00, 0.78, 0.88); b = float3(1.00, 0.95, 0.97); c = float3(0.95, 0.58, 0.78); }
+  else if (palette == 3) { a = float3(0.98, 0.36, 0.62); b = float3(1.00, 0.68, 0.25); c = float3(1.00, 0.95, 0.42); }
+  return pick < 0.35 ? a : pick < 0.72 ? b : c;
 }
 
 float3 toView(float3 w) { return w.x * Vx.xyz + w.y * Vy.xyz + w.z * Vz.xyz + Vt.xyz; }
 
-// The game's projection in clip space: x, y through its pixels (scaled to the target's), depth as its renderer
-// writes it, pulled half a unit nearer so the blades' feet are not lost in the ground's own depth.
-float4 clipOf(float3 w) {
-  float3 v = toView(w);
-  float x = 2.0 * Decode.z * Pix.z * (Proj.z * v.z + Proj.x * v.x) - v.z;
-  float y = v.z - 2.0 * Decode.w * Pix.w * (Proj.w * v.z + Proj.y * v.y);
-  float zb = max(v.z - 0.5, 0.001);
-  return float4(x, y, Decode.y * (1.0 - Decode.x / zb) * v.z, v.z);
+// Project the displaced vertex, keeping the small ground-contact bias only at the base.
+float4 clipOf(float3 v, float upOf) {
+  float x = 2.0 * Decode.z * WindPix.z * (Proj.z * v.z + Proj.x * v.x) - v.z;
+  float y = v.z - 2.0 * Decode.w * WindPix.w * (Proj.w * v.z + Proj.y * v.y);
+  float z = v.z - (upOf == 0.0 ? 0.05 : 0.0);
+  return float4(x, y, Decode.y * (1.0 - Decode.x / z) * v.z, v.z);
 }
 
 struct BladeOut {
@@ -101,30 +108,31 @@ struct BladeOut {
   float4 head : TEXCOORD2;  // a flower's colour; a: 1 on a tuft's flowered card
   float fade : TEXCOORD3;
   float far : TEXCOORD4;  // blend into full-card coverage past kCoreFull
+  float tip : TEXCOORD5;  // 0 at root, 1 at tip for sunlit tip sheen
+  float3 light : TEXCOORD6;
 };
 
-float3 sampleGroundColor(float3 root) {
-  // Filter the projected patch continuously as the camera turns. Its colour must never control
-  // height or visibility: a shadow or a single brown texel would shrink the entire tuft.
-  float3 rc = float3(0.0, 0.0, 0.0);
-  [unroll] for (int n = 0; n < 5; ++n) {
-    float2 off = n == 0 ? float2(0.0, 0.0) : n == 1 ? float2(1.2, 0.0) : n == 2 ? float2(-1.2, 0.0) : n == 3 ? float2(0.0, 1.2) : float2(0.0, -1.2);
-    float3 tv = toView(root + float3(off.x, 0.0, off.y));
-    float2 px = float2((Proj.z + Proj.x * tv.x / tv.z) * Decode.z, (Proj.w + Proj.y * tv.y / tv.z) * Decode.w);
-    rc += tex2Dlod(SceneColor, float4(px * Pix.zw, 0.0, 0.0)).rgb;
-  }
-  return rc * 0.2;
+float3 groundColor(float4 look, float2 xz) {
+  float rgb = floor(look.r * 255.0 + 0.5) * 256.0 + floor(look.b * 255.0 + 0.5);
+  float3 rc = floor(frac(rgb / float3(32768.0, 1024.0, 32.0)) * 32.0) / 31.0;
+  // Natural lush emerald & fresh spring meadow balance (cool down excess yellow from RO ground).
+  float clumpHue = valueNoise(xz * 0.11 + 5.7);
+  float patchHue = hash12(floor(xz * 0.15) + 21.1);
+  float3 meadowTint = lerp(float3(0.84, 1.03, 0.90), float3(0.96, 1.06, 0.86), clumpHue);
+  return rc * meadowTint * (0.94 + 0.12 * patchHue);
 }
 
-float2 sharedWindLean(float2 xz, float2 hold) {
+float2 sharedWindLean(float2 xz, float2 hold, out float gust) {
   float t = Misc.x;
-  float2 wind = Wind.xy + float2(0.05, 0.04);
+  float2 wind = WindPix.xy + float2(0.05, 0.04);
   float2 way = normalize(wind);
-  float wave = dot(xz, way) * 0.09 - t * 1.4 + 1.7 * sin(dot(xz, float2(-way.y, way.x)) * 0.05 + t * 0.2);
-  return wind * (0.15 + 0.30 * (0.5 + 0.5 * sin(wave))) + hold * 1.2;
+  float wave = dot(xz, way) * 0.08 - t * 1.45 + 1.8 * sin(dot(xz, float2(-way.y, way.x)) * 0.045 + t * 0.22);
+  float rolling = valueNoise(xz * 0.055 - way * (t * 0.35));
+  gust = 0.5 + 0.5 * sin(wave) * (0.65 + 0.35 * rolling);
+  return wind * (0.14 + 0.34 * gust) + hold * 0.72;
 }
 
-BladeOut buildCorner(float3 root, float4 look, float3 v, float dist, int card, int k, float3 rc, float hBase, float2 baseLean) {
+BladeOut buildCorner(float3 root, float4 look, float3 v, float dist, int card, float upOf, float sideOf, float3 rc, float hBase, float2 baseLean, float2 slope) {
   BladeOut o;
   o.position = float4(0.0, 0.0, -1.0, 1.0);  // none: outside the clip volume
   o.colour = float3(0.0, 0.0, 0.0);
@@ -132,48 +140,91 @@ BladeOut buildCorner(float3 root, float4 look, float3 v, float dist, int card, i
   o.head = float4(0.0, 0.0, 0.0, 0.0);
   o.fade = 0.0;
   o.far = 0.0;
+  o.tip = 0.0;
+  o.light = float3(0.0, 0.0, 0.0);
   // Full density and opacity across the configured reach; fade only the outer 5% band.
   float coming = 1.0 - smoothstep(Field.z * 0.95, Field.z, dist);
   if (coming <= 0.01) return o;
-  float sideOf = (k == 0 || k == 3 || k == 5) ? -1.0 : 1.0;
-  float upOf = (k == 2 || k == 4 || k == 5) ? 1.0 : 0.0;
-  float2 id = floor(root.xz / 0.8);
-  float own = hash12(id + float2(card * 3.7, card * 1.3) + 2.9);
-  float h = hBase * (0.85 + 0.3 * own);
+  // Seed from the actual Poisson root, not a shared ground cell. Keep the same
+  // orientation through wind, camera motion and segment-count changes.
+  float2 id = root.xz * 1.73;
+  float2 seed = id + float2(card * 3.7, card * 1.3);
+  float own = hash12(seed + 2.9);
+  float h = hBase * (0.88 + 0.30 * own);
   if (h < 0.05) return o;
-  float turnBy = hash12(id + 7.3) * 3.14159 + card * 1.0471976;
+  float shape = hash12(seed + 3.3);
+  float turnBy = hash12(id + 7.3) * 6.2831853 + card * 1.0471976 + (shape - 0.5) * 0.48;
   float2 along = float2(cos(turnBy), sin(turnBy));
-  float wide = (1.3 + 0.6 * hash12(id + 3.3));
-  // its top edge leans: the shared wind wave and steps' push, plus a flutter and lean of its own
+  float wide = 1.65 + 0.86 * shape;
+  float flare = upOf == 0.45 ? 1.04 + 0.18 * own : lerp(1.0, 0.75 + 0.35 * shape, upOf);
+  float curve = upOf * upOf;
   float t = Misc.x;
-  float2 lean = baseLean * h;
-  lean += float2(sin(t * 1.3 + own * 6.2832), cos(t * 1.1 + own * 4.4)) * (0.03 * h);
-  lean += float2(-along.y, along.x) * ((own - 0.5) * 0.35 * h);
-  float droop = min(0.4, 0.5 * dot(lean, lean) / max(h * h, 1e-4));  // the further it leans the lower its top
-  float3 p = root + float3(along.x, 0.0, along.y) * (wide * 0.5 * sideOf);
-  p += float3(lean.x, -h * (1.0 - droop), lean.y) * upOf;
-  // the picture: one of its two variants side by side, flipped or not
-  float variant = hash12(id + float2(card * 5.1, 9.9)) < 0.5 ? 0.0 : 0.5;
+  float2 flutter = float2(sin(t * 1.35 + own * 6.2832), cos(t * 1.15 + own * 4.4)) * 0.035;
+  float2 outward = float2(-along.y, along.x) * ((own - 0.32) * 0.40 + 0.20);
+  // h is already at least 0.05, so the normalized bend gives the same
+  // droop without dividing by the squared height at every vertex.
+  float2 bend = (baseLean + outward) * curve + flutter * upOf;
+  float2 lean = h * bend;
+  float droop = min(0.38, 0.45 * dot(bend, bend));
+  // Anchor the entire base to the triangle, then relax the tilt toward the
+  // tips. Growing along the face normal would point blades at the camera.
+  float2 offset = along * (wide * 0.5 * flare * sideOf);
+  float3 p = root + float3(offset.x, dot(offset, slope) * (1.0 - upOf), offset.y);
+  p += float3(lean.x, -h * (upOf - 0.35 * droop * curve), lean.y);
+  float variant = floor(hash12(id + float2(card * 5.1, 9.9)) * 4.0);
   float u = sideOf < 0.0 ? 0.0 : 1.0;
   if (hash12(id + float2(card * 2.3, 4.1)) < 0.5) u = 1.0 - u;
-  o.uv = float2(variant + u * 0.5, 1.0 - upOf);
-  float hue = hash12(floor(root.xz * 0.15) + 21.1);  // the field's patches of hue
-  o.colour = rc * (0.95 + 0.10 * own) * (0.9 + 0.2 * hue) * (0.94 + 0.10 * upOf);
+  o.uv = float2((variant + u) * 0.25, 1.0 - upOf);
+  o.colour = rc * (0.94 + 0.12 * own) * lerp(0.92, 1.13, upOf);
   if (look.r > 0.5 && card == 0)
-    o.head = float4(flowerColour(hash12(id + 17.9), int(Misc.z + 0.5)) * (0.75 + 0.4 * rc.g), 1.0);
+    o.head = float4(flowerColour(hash12(id + 17.9), int(Misc.z + 0.5)) * (0.90 + 0.45 * rc.g), 1.0);
   o.fade = coming * saturate((v.z - Decode.x - 1.0) / 2.5);
   o.far = smoothstep(Field.w, Field.w * 1.5, dist);
-  o.position = clipOf(p);
+  o.tip = upOf;
+  float4 viewPos = float4(toView(p), 1.0);
+  o.position = clipOf(viewPos.xyz, upOf);
+  if (Blade.z > 0.5) {
+    o.colour = float3(0.2, 0.85, 0.95);
+    if (Blade.z == 1.0) {
+      float4 center = clipOf(v, 0.0);
+      center.xy += float2(sideOf, upOf * 2.0 - 1.0) * WindPix.zw * center.w * 3.0;
+      o.position = center;
+    } else if (Blade.z == 2.0 || Blade.z == 3.0) {
+      float value = Blade.z == 2.0 ? floor((look.a * 255.0 + 0.5) / 64.0) / 3.0 : look.g;
+      o.colour = lerp(float3(1.0, 0.1, 0.0), float3(0.0, 0.9, 1.0), value);
+    }
+  }
+  o.light = float3(dot(LightU, viewPos), dot(LightV, viewPos), dot(LightZ, viewPos));
   return o;
 }
 
+void unpackCorner(int corner, bool singleSeg, out int card, out float upOf, out float sideOf) {
+#if RENDERLAYER_INSTANCING
+  // Right, left at each height preserves the list's diagonal. Repeat the last and first
+  // vertices across card boundaries so the connecting triangles have zero area.
+  int stride = singleSeg ? 6 : 8;
+  card = (corner + 1) / stride;
+  int k = clamp(corner - card * stride, 0, stride - 3);
+  sideOf = (k % 2 == 0) ? 1.0 : -1.0;
+  upOf = k < 2 ? 0.0 : (singleSeg || k >= 4 ? 1.0 : 0.45);
+#else
+  card = corner / 12;
+  int seg = (corner - card * 12) / 6;
+  int k = corner % 6;
+  sideOf = (k == 0 || k == 3 || k == 5) ? -1.0 : 1.0;
+  float segTop = (k == 2 || k == 4 || k == 5) ? 1.0 : 0.0;
+  upOf = seg == 0 ? segTop * 0.45 : lerp(0.45, 1.0, segTop);
+#endif
+}
+
+)" R"(
 #if RENDERLAYER_INSTANCING
 struct PrepOut {
   float4 position : SV_Position;
   float4 data : TEXCOORD0;  // x: packed rc.rgb (8-bit each in exact 24-bit int float), y: trodden hBase, zw: shared wind+trample lean
 };
 
-// One point per tuft: projects the root, reads the 5-tap ground colour, trample grid and wind wave once per tuft, and
+// One point per tuft: decodes terrain colour and evaluates trample and wind once per tuft, and
 // stores them at `slot` in TuftCache.
 PrepOut VSPrep(float3 root : TEXCOORD0, float4 look : TEXCOORD1, float slot : TEXCOORD2) {
   PrepOut o;
@@ -183,17 +234,19 @@ PrepOut VSPrep(float3 root : TEXCOORD0, float4 look : TEXCOORD1, float slot : TE
   if (v.z < Decode.x + 1.0) return o;
   float dist = length(root.xz - Field.xy);
   if (dist > Field.z) return o;
-  float3 rc = sampleGroundColor(root);
-  float3 rgb = floor(saturate(rc) * 255.0 + 0.5);
-  float rgbPack = rgb.r + rgb.g * 256.0 + rgb.b * 65536.0;
-  float hBase = look.g * Blade.x * 0.8;
+  float3 rc = groundColor(look, root.xz);
+  float hBase = look.g * Blade.x * 0.92;
   float2 hold = float2(0.0, 0.0);
   if (Misc.y > 0.5) {
     float4 t = trampleAt(root.xz);
-    hold = t.xy * 2.0;
-    hBase *= 0.4 + 0.6 * saturate(t.z);
+    hold = t.xy * 1.8;
+    hBase *= saturate(t.z);  // soles flatten cleanly so round ground shadows never Z-fight
   }
-  float2 baseLean = sharedWindLean(root.xz, hold);
+  float gust = 0.0;
+  float2 baseLean = sharedWindLean(root.xz, hold, gust);
+  rc *= (0.97 + 0.06 * gust);
+  float3 rgb = floor(saturate(rc) * 255.0 + 0.5);
+  float rgbPack = rgb.r + rgb.g * 256.0 + rgb.b * 65536.0;
   float py = floor(slot * Cache.z);
   float px = slot - py * Cache.x;
   o.position = float4((px + 0.5) * Cache.z * 2.0 - 1.0, 1.0 - (py + 0.5) * Cache.w * 2.0, 0.0, 1.0);
@@ -203,35 +256,25 @@ PrepOut VSPrep(float3 root : TEXCOORD0, float4 look : TEXCOORD1, float slot : TE
 
 float4 PSPrep(PrepOut i) : SV_Target { return i.data; }
 
-// Instanced tuft corner: reads cached per-tuft colour, height and lean from TuftCache (one tex2Dlod).
-BladeOut VSBlade(float3 root : TEXCOORD0, float4 look : TEXCOORD1, float slot : TEXCOORD2, uint corner : SV_VertexID) {
-  BladeOut o;
-  o.position = float4(0.0, 0.0, -1.0, 1.0);
-  o.colour = float3(0.0, 0.0, 0.0);
-  o.uv = float2(0.0, 0.0);
-  o.head = float4(0.0, 0.0, 0.0, 0.0);
-  o.fade = 0.0;
-  o.far = 0.0;
-  float3 v = toView(root);
-  if (v.z < Decode.x + 1.0) return o;
-  float dist = length(root.xz - Field.xy);
-  if (dist > Field.z || dist > Misc.w) return o;
+float4 readCache(float slot, out float3 rc) {
   float py = floor(slot * Cache.z);
   float px = slot - py * Cache.x;
+#if RENDERLAYER_GATHER
+  float4 cached = tex2Dfetch(TuftCache, int2(px, py));
+#else
   float4 cached = tex2Dlod(TuftCache, float4((px + 0.5) * Cache.z, (py + 0.5) * Cache.w, 0.0, 0.0));
+#endif
   float rgbPack = cached.x;
   float b = floor(rgbPack * (1.0 / 65536.0));
   float rem = rgbPack - b * 65536.0;
   float g = floor(rem * (1.0 / 256.0));
   float r = rem - g * 256.0;
-  float3 rc = float3(r, g, b) * (1.0 / 255.0);
-  int card = int(corner / 6u);
-  int k = int(corner - uint(card) * 6u);
-  return buildCorner(root, look, v, dist, card, k, rc, cached.y, cached.zw);
+  rc = float3(r, g, b) * (1.0 / 255.0);
+  return cached;
 }
-#else
-// Direct3D 9 fallback: expanded vertices carry the corner index in look.a.
-BladeOut VSBlade(float3 root : TEXCOORD0, float4 look : TEXCOORD1) {
+
+// Instanced tuft corner: reads cached per-tuft colour, height and lean from TuftCache (one tex2Dlod).
+BladeOut VSBlade(float3 root : TEXCOORD0, float4 look : TEXCOORD1, float slot : TEXCOORD2, float4 grade : TEXCOORD3, uint corner : SV_VertexID) {
   BladeOut o;
   o.position = float4(0.0, 0.0, -1.0, 1.0);
   o.colour = float3(0.0, 0.0, 0.0);
@@ -239,56 +282,106 @@ BladeOut VSBlade(float3 root : TEXCOORD0, float4 look : TEXCOORD1) {
   o.head = float4(0.0, 0.0, 0.0, 0.0);
   o.fade = 0.0;
   o.far = 0.0;
+  o.tip = 0.0;
+  o.light = float3(0.0, 0.0, 0.0);
   float3 v = toView(root);
   if (v.z < Decode.x + 1.0) return o;
   float dist = length(root.xz - Field.xy);
   if (dist > Field.z || dist > Misc.w) return o;
-  float3 rc = sampleGroundColor(root);
-  float hBase = look.g * Blade.x * 0.8;
+  float3 rc;
+  float4 cached = readCache(slot, rc);
+  if (cached.y < 0.042) return o; // all cards below buildCorner's minimum
+  int card;
+  float upOf, sideOf;
+  unpackCorner(int(corner), Blade.y > 0.5, card, upOf, sideOf);
+  return buildCorner(root, look, v, dist, card, upOf, sideOf, rc, cached.y, cached.zw, (grade.bg * 255.0 - 128.0) / 127.0);
+}
+#else
+// Direct3D 9 fallback: expanded vertices carry the corner index in look.a.
+BladeOut VSBlade(float3 root : TEXCOORD0, float4 look : TEXCOORD1, float4 grade : TEXCOORD2) {
+  BladeOut o;
+  o.position = float4(0.0, 0.0, -1.0, 1.0);
+  o.colour = float3(0.0, 0.0, 0.0);
+  o.uv = float2(0.0, 0.0);
+  o.head = float4(0.0, 0.0, 0.0, 0.0);
+  o.fade = 0.0;
+  o.far = 0.0;
+  o.tip = 0.0;
+  o.light = float3(0.0, 0.0, 0.0);
+  float3 v = toView(root);
+  if (v.z < Decode.x + 1.0) return o;
+  float dist = length(root.xz - Field.xy);
+  if (dist > Field.z || dist > Misc.w) return o;
+  float3 rc = groundColor(look, root.xz);
+  float hBase = look.g * Blade.x * 0.92;
   float2 hold = float2(0.0, 0.0);
   if (Misc.y > 0.5) {
     float4 t = trampleAt(root.xz);
-    hold = t.xy * 2.0;
-    hBase *= 0.4 + 0.6 * saturate(t.z);
+    hold = t.xy * 1.8;
+    hBase *= saturate(t.z);
   }
-  float2 baseLean = sharedWindLean(root.xz, hold);
-  int corner = int(look.a * 255.0 + 0.5);
-  int card = corner / 6, k = corner - card * 6;
-  return buildCorner(root, look, v, dist, card, k, rc, hBase, baseLean);
+  float gust = 0.0;
+  float2 baseLean = sharedWindLean(root.xz, hold, gust);
+  rc *= (0.97 + 0.06 * gust);
+  int card;
+  float upOf, sideOf;
+  unpackCorner(int(look.a * 255.0 + 0.5) % 64, false, card, upOf, sideOf);
+  return buildCorner(root, look, v, dist, card, upOf, sideOf, rc, hBase, baseLean, (grade.bg * 255.0 - 128.0) / 127.0);
 }
 #endif
 
-// The blades' cores (coverage half and more) opaque, alpha-tested, depth written: whichever tuft is nearest shows,
-// whatever order the chunks and tufts are drawn in. Then their soft edges alone, blended and depth-tested against the
-// cores - a far tuft's edge never laid over a near tuft's core.
-float4 bladeColour(BladeOut i, out float a) {
-  float4 card = tex2D(Card, i.uv);
-  // minified, the thin blades' coverage from its blurred copy (B): no sparkle of single texels
-  float2 texels = fwidth(i.uv) * float2(256.0, 128.0);
-  a = lerp(card.a, card.b, saturate(max(texels.x, texels.y) - 1.0)) * i.fade;
-  if (a < 0.02) discard;
-  float3 c = i.colour * (0.6 + 0.75 * card.g);  // the ground's colour at mid-blade: darker roots, lighter tips
-  if (i.head.a > 0.0 && card.r > 0.5) c = i.head.rgb;
-  return float4(c, a);
+// Compute card alpha & quad derivative BEFORE any discard so 2x2 pixel-quad derivatives remain uniform everywhere.
+float4 shadeCardAlpha(float2 uv, float fade, out float a, out float fw) {
+  float4 card = tex2Dlod(Card, float4(uv, 0.0, 0.0));
+  float2 texels = fwidth(uv) * float2(512.0, 128.0);
+  a = lerp(card.a, card.b, saturate(max(texels.x, texels.y) - 1.0)) * fade;
+  fw = fwidth(a);
+  return card;
+}
+
+// Filter depth comparisons, not depths. The receiver follows each blade's bend and height.
+float bladeShadow(float3 light) {
+  if (Shadow.w <= 0.0 || any(light.xy < 0.0) || any(light.xy >= 1.0)) return 0.0;
+  float2 texel = light.xy / Shadow.w - 0.5;
+  float2 f = frac(texel);
+  float2 uv = (floor(texel) + 0.5) * Shadow.w;
+#if RENDERLAYER_GATHER
+  float4 depth = tex2DgatherR(ShadowMask, uv + 0.5 * Shadow.w).wzxy;
+#else
+  float4 depth = float4(tex2Dlod(ShadowMask, float4(uv, 0, 0)).r,
+                        tex2Dlod(ShadowMask, float4(uv + float2(Shadow.w, 0), 0, 0)).r,
+                        tex2Dlod(ShadowMask, float4(uv + float2(0, Shadow.w), 0, 0)).r,
+                        tex2Dlod(ShadowMask, float4(uv + Shadow.ww, 0, 0)).r);
+#endif
+  float4 shaded = 1.0 - step(light.zzzz, depth);
+  return lerp(lerp(shaded.x, shaded.y, f.x), lerp(shaded.z, shaded.w, f.x), f.y);
+}
+
+float3 shadeCardColor(float4 card, float3 colour, float4 head, float tip, float3 light) {
+  float3 c = colour * (0.72 + 0.50 * card.g);
+  c = lerp(c, c * float3(0.97, 1.10, 0.90), saturate(tip * card.g * 0.45));
+  if (head.a > 0.0 && card.r > 0.35) c = lerp(c, head.rgb, saturate((card.r - 0.35) * 2.5));
+  return c * (1.0 - Shadow.rgb * bladeShadow(light));
 }
 
 float4 PSCore(BladeOut i) : SV_Target {
-  float a;
-  float4 c = bladeColour(i, a);
-  if (c.a < 0.5) discard;
-  return float4(c.rgb, 1.0);
+  if (Blade.z == 1.0) return float4(i.colour, 1.0);
+  float a, fw;
+  float4 card = shadeCardAlpha(i.uv, i.fade, a, fw);
+  float cut = lerp(0.46, 0.24, i.far);
+  if (a < cut) discard;
+  if (Blade.z > 0.5) return float4(i.colour, 1.0);
+  return float4(shadeCardColor(card, i.colour, i.head, i.tip, i.light), 1.0);
 }
 
-// No multisampling on the target: the edges' coverage analytic - the blade's coverage sharpened to about one pixel
-// across its half-coverage line (fwidth), so an edge is neither a hard step that crawls as the camera moves nor a
-// blur. Drawn over the cores too (their depth equal: tested less or equal), where it is 1.
+// Velvety analytic edges on near tufts alone; past kEdgeReach, PSCore's Early-Z blurred cards already cover cleanly.
 float4 PSEdge(BladeOut i) : SV_Target {
-  float a;
-  float4 c = bladeColour(i, a);
-  // past the cores' reach the minified cards are blended alone, by their blurred coverage
-  float edge = lerp(saturate((c.a - 0.5) / max(fwidth(c.a), 1e-3) + 0.5), c.a, i.far);
+  float a, fw;
+  float4 card = shadeCardAlpha(i.uv, i.fade, a, fw);
+  // The edge pass stops before the far blend starts.
+  float edge = saturate((a - 0.46) / max(fw * 1.2, 0.032) + 0.5);
   if (edge < 0.01) discard;
-  return float4(c.rgb, edge);
+  return float4(shadeCardColor(card, i.colour, i.head, i.tip, i.light), edge);
 }
 
 #if RENDERLAYER_INSTANCING
@@ -297,16 +390,23 @@ technique GrassPrep {
 }
 #endif
 
+#if RENDERLAYER_INSTANCING
+#define GRASS_TOPOLOGY TRIANGLESTRIP
+#else
+#define GRASS_TOPOLOGY TRIANGLELIST
+#endif
 technique GrassWorld {
-  pass { VertexShader = VSBlade; PixelShader = PSCore; PrimitiveTopology = TRIANGLELIST; RenderTargetWriteMask = 7; }
-  pass { VertexShader = VSBlade; PixelShader = PSEdge; PrimitiveTopology = TRIANGLELIST; BlendEnable = true; SrcBlend = SRCALPHA; DestBlend = INVSRCALPHA; RenderTargetWriteMask = 7; }
+  pass { VertexShader = VSBlade; PixelShader = PSCore; PrimitiveTopology = GRASS_TOPOLOGY; RenderTargetWriteMask = 7; }
+  pass { VertexShader = VSBlade; PixelShader = PSEdge; PrimitiveTopology = GRASS_TOPOLOGY; BlendEnable = true; SrcBlend = SRCALPHA; DestBlend = INVSRCALPHA; RenderTargetWriteMask = 7; }
 }
+
 )";
 
     struct InstanceVertex {
       float x, y, z;
       std::uint32_t look;
       float slot;
+      std::uint32_t slope;
     };
 
     const input_element kPrepInputs[] = {
@@ -319,51 +419,72 @@ technique GrassWorld {
       {0, "TEXCOORD", 0, format::r32g32b32_float, 0, offsetof(InstanceVertex, x), sizeof(InstanceVertex), 1},
       {1, "TEXCOORD", 1, format::b8g8r8a8_unorm, 0, offsetof(InstanceVertex, look), sizeof(InstanceVertex), 1},
       {2, "TEXCOORD", 2, format::r32_float, 0, offsetof(InstanceVertex, slot), sizeof(InstanceVertex), 1},
+      {3, "TEXCOORD", 3, format::b8g8r8a8_unorm, 0, offsetof(InstanceVertex, slope), sizeof(InstanceVertex), 1},
     };
 
     const input_element kExpandedInputs[] = {
       {0, "TEXCOORD", 0, format::r32g32b32_float, 0, offsetof(BladeVertex, x), sizeof(BladeVertex), 0},
       {1, "TEXCOORD", 1, format::b8g8r8a8_unorm, 0, offsetof(BladeVertex, look), sizeof(BladeVertex), 0},
+      {2, "TEXCOORD", 2, format::b8g8r8a8_unorm, 0, offsetof(BladeVertex, slope), sizeof(BladeVertex), 0},
     };
 
-    enum Row { kVx, kVy, kVz, kVt, kRx, kRy, kProj, kDecode, kPix, kBlade, kMisc, kWind, kSteps, kField, kCache, kRows };
-    const char* const kRowNames[kRows] = {"Vx", "Vy", "Vz", "Vt", "Rx", "Ry", "Proj", "Decode", "Pix", "Blade", "Misc", "Wind", "Steps", "Field", "Cache"};
-    enum Tex { kColor, kStepsTex, kCardTex, kTuftTex, kTextures };
-    const char* const kTextureNames[kTextures] = {"ColorTexture", "StepsTexture", "CardTexture", "TuftTexture"};
+    enum Row { kVx, kVy, kVz, kVt, kProj, kDecode, kWindPix, kBlade, kMisc, kShadow, kSteps, kField, kCache, kLightU, kLightV, kRows };
+    const char* const kRowNames[kRows] = {"Vx", "Vy", "Vz", "Vt", "Proj", "Decode", "WindPix", "Blade", "Misc", "Shadow", "Steps", "Field", "Cache", "LightU", "LightV"};
+    enum Tex { kStepsTex, kCardTex, kTuftTex, kShadowTex, kTextures };
+    const char* const kTextureNames[kTextures] = {"StepsTexture", "CardTexture", "TuftTexture", "ShadowTexture"};
 
-    constexpr unsigned kUploadsPerFrame = 6;
-    constexpr float kCoreFull = 80.0f;           // 3.0.3 core-to-blend transition start (does not thin or fade tufts)
-    constexpr float kCoreReach = 1.5f * kCoreFull;
+    constexpr unsigned kFullStrip = 3 * 6 + 4, kLodStrip = 3 * 4 + 4;
+    constexpr unsigned kUploadsPerFrame = 24;
+    constexpr float kCoreFull = 55.0f;           // core-to-blend transition start (does not thin or fade tufts)
+    static_assert(kEdgeReach <= kCoreFull);
     constexpr unsigned kCacheWidth = 1024;       // exact power of 2 for error-free float row/col decoding
     constexpr unsigned kCacheRowBlock = 64;
     constexpr unsigned kCacheInitialRows = 256;  // 262,144 tufts (4 MiB RGBA32F)
 
-    // The cards' picture: two variants side by side, each ~38 thin blades drawn at twice the size and averaged down
-    // (the one level RenderLayer textures have): G the blade's shade, dark at its root and light to its tip; R a
-    // flower's head at the tips of the three tallest; A coverage.
-    constexpr int kCardWidth = 256, kCardHeight = 128;
+    // Four silhouettes side by side, supersampled at twice the output resolution.
+    // G the blade's shade (softly lifted at the root, warm and bright at tips); R dainty 4-petal wildflower heads;
+    // B blurred coverage for minified distance; A crisp feathery coverage.
+    constexpr int kCardHeight = 128, kCardWidth = 4 * kCardHeight;
 
     std::vector<std::uint8_t> MakeCard() {
-      constexpr int W = kCardWidth * 2, H = kCardHeight * 2, kVariant = H, kBlades = 38, kHeads = 3;
-      constexpr float kMargin = 12.0f;
+      constexpr int W = kCardWidth * 2, H = kCardHeight * 2, kVariant = H, kUnder = 26, kCanopy = 46, kBlades = kUnder + kCanopy, kHeads = 7;
+      constexpr float kMargin = 10.0f;
       std::vector<float> cover(static_cast<size_t>(W) * H, 0.0f), shade(cover.size(), 0.0f), head(cover.size(), 0.0f);
       struct Blade {
-        float root, lean, bend, top, half, tone;
+        float root, lean, bend, top, half, tone, taper;
       };
-      for (int v = 0; v < 2; ++v) {
+      // Rounded, windswept, fine upright and spreading. Keep a dense lower layer
+      // under each canopy so a change of profile doesn't open holes at the roots.
+      struct Profile { float crown, sweep, spread, width, taper; };
+      constexpr Profile profiles[] = {
+        {0.22f, 0.00f, 0.12f, 1.05f, 0.80f}, {0.08f, 0.13f, 0.00f, 1.00f, 0.95f},
+        {0.04f, 0.00f, -0.12f, 0.85f, 0.70f}, {0.30f, 0.00f, 0.32f, 1.18f, 1.05f}
+      };
+      for (int v = 0; v < kCardWidth / kCardHeight; ++v) {
+        const auto& profile = profiles[v];
         std::uint32_t state = 0x9e3779b9u + static_cast<std::uint32_t>(v) * 7919u;
         const auto next = [&state] {
           state = state * 1664525u + 1013904223u;
           return static_cast<float>(state >> 8) / 16777216.0f;
         };
         Blade blades[kBlades];
-        for (Blade& b : blades) {
-          b.root = kMargin + 8.0f + (kVariant - 2.0f * kMargin - 16.0f) * next();
-          b.top = 0.03f + 0.42f * next() * next();  // its tip from the top, a share of the height
-          b.lean = (next() - 0.5f) * 0.34f * kVariant;
-          b.bend = (next() - 0.5f) * 0.10f * kVariant;
-          b.half = 2.4f + 2.2f * next();  // half its width at the root, pixels
-          b.tone = 0.80f + 0.30f * next();
+        for (int idx = 0; idx < kBlades; ++idx) {
+          Blade& b = blades[idx];
+          const bool under = idx < kUnder;
+          b.root = kMargin + 7.0f + (kVariant - 2.0f * kMargin - 14.0f) * next();
+          b.top = under ? (0.34f + 0.30f * next()) : (0.03f + 0.36f * next() * next());
+          b.lean = (next() - 0.5f) * (under ? 0.24f : 0.32f) * kVariant;
+          b.bend = (next() - 0.5f) * (under ? 0.14f : 0.22f) * kVariant;
+          b.half = under ? (2.3f + 1.6f * next()) : (1.5f + 1.3f * next());
+          b.tone = (under ? 0.84f : 0.88f) + 0.24f * next();
+          b.taper = 0.82f;
+          if (!under) {
+            const float side = b.root / kVariant - 0.5f;
+            b.top += profile.crown * 4.0f * side * side;
+            b.bend += (profile.sweep + profile.spread * side) * kVariant;
+            b.half *= profile.width;
+            b.taper = profile.taper + 0.30f * (next() - 0.5f);
+          }
           const float tip = b.root + b.lean + b.bend;
           if (tip < kMargin + 2.0f) b.lean += kMargin + 2.0f - tip;
           if (tip > kVariant - kMargin - 2.0f) b.lean -= tip - (kVariant - kMargin - 2.0f);
@@ -376,34 +497,43 @@ technique GrassWorld {
           for (int y = 0; y < H; ++y) {
             const float fy = (y + 0.5f) / H;  // 0 the top, 1 the bottom
             if (fy < b.top) continue;
-            const float f = (1.0f - fy) / (1.0f - b.top);  // 0 at its root, 1 at its tip
+            const float f = (1.0f - fy) / (1.0f - b.top);  // 0 at root, 1 at tip
             const float middle = b.root + b.lean * f + b.bend * f * f;
-            const float half = b.half * (1.0f - f) + 0.35f;
+            const float half = b.half * std::pow(1.0f - f, b.taper) + 0.28f;
             const int xa = std::max(0, static_cast<int>(std::floor(middle - half - 1.0f)));
             const int xb = std::min(kVariant - 1, static_cast<int>(std::ceil(middle + half + 1.0f)));
             for (int x = xa; x <= xb; ++x) {
               const float a = std::clamp(0.5f - (std::fabs(x + 0.5f - middle) - half), 0.0f, 1.0f);
               if (a <= 0.0f) continue;
               const size_t i = static_cast<size_t>(y) * W + x0 + x;
-              const float s = std::min(1.0f, b.tone * (0.45f + 0.75f * std::pow(f, 0.8f)));
-              shade[i] = shade[i] * (1.0f - a) + s * a;  // a later blade over an earlier one
+              const float s = std::min(1.0f, b.tone * (0.64f + 0.52f * std::pow(f, 0.72f)));
+              shade[i] = shade[i] * (1.0f - a) + s * a;
               head[i] *= 1.0f - a;
               cover[i] += a * (1.0f - cover[i]);
             }
           }
-        for (int h = 0; h < kHeads; ++h) {  // a round head at each of the three tallest tips
+        // Dainty 4-petal wildflower blossoms perched on the tallest blades.
+        for (int h = 0; h < kHeads; ++h) {
           const Blade& b = blades[order[h]];
-          const float cx = b.root + b.lean + b.bend, cy = b.top * H + 2.5f, r = 3.2f;
-          for (int y = static_cast<int>(cy - r - 1); y <= static_cast<int>(cy + r + 1); ++y)
-            for (int x = static_cast<int>(cx - r - 1); x <= static_cast<int>(cx + r + 1); ++x) {
-              if (y < 0 || y >= H || x < 0 || x >= kVariant) continue;
-              const float a = std::clamp(r + 0.5f - std::hypot(x + 0.5f - cx, y + 0.5f - cy), 0.0f, 1.0f);
-              if (a <= 0.0f) continue;
-              const size_t i = static_cast<size_t>(y) * W + x0 + x;
-              head[i] = head[i] * (1.0f - a) + a;
-              shade[i] = shade[i] * (1.0f - a) + a;
-              cover[i] += a * (1.0f - cover[i]);
-            }
+          const float cx = b.root + b.lean + b.bend, cy = b.top * H + 3.0f;
+          const float pr = 2.8f, offset = 2.5f;
+          const float baseAngle = next() * 1.57f;
+          for (int p = 0; p < 5; ++p) {
+            const float ang = baseAngle + p * 1.2566f;
+            const float px = p == 4 ? cx : cx + std::cos(ang) * offset;
+            const float py = p == 4 ? cy : cy + std::sin(ang) * offset;
+            const float r = p == 4 ? 2.1f : pr;
+            for (int y = static_cast<int>(py - r - 1); y <= static_cast<int>(py + r + 1); ++y)
+              for (int x = static_cast<int>(px - r - 1); x <= static_cast<int>(px + r + 1); ++x) {
+                if (y < 0 || y >= H || x < 0 || x >= kVariant) continue;
+                const float a = std::clamp(r + 0.5f - std::hypot(x + 0.5f - px, y + 0.5f - py), 0.0f, 1.0f);
+                if (a <= 0.0f) continue;
+                const size_t i = static_cast<size_t>(y) * W + x0 + x;
+                head[i] = head[i] * (1.0f - a) + a;
+                shade[i] = shade[i] * (1.0f - a) + a;
+                cover[i] += a * (1.0f - cover[i]);
+              }
+          }
         }
       }
       // Averaged down by coverage to the texture's size.
@@ -415,8 +545,6 @@ technique GrassWorld {
             const size_t i = static_cast<size_t>(y * 2 + d / 2) * W + x * 2 + d % 2;
             sa += cover[i];
             sr += head[i] * cover[i];
-            // Blade compositing already premultiplied shade by coverage. Weighting it again
-            // darkens thin edges, which also seed the colour of neighbouring empty texels.
             sg += shade[i];
           }
           std::uint8_t* out = &rgba[(static_cast<size_t>(y) * kCardWidth + x) * 4];
@@ -426,15 +554,13 @@ technique GrassWorld {
           }
           out[3] = static_cast<std::uint8_t>(std::lround(std::clamp(sa / 4.0f, 0.0f, 1.0f) * 255.0f));
         }
-      // The empty texels take their covered neighbours' shade (and head), a ring at a time: filtered between a blade
-      // and an empty texel, the shade was the empty one's black, and the edges blended in dark - black dots all along
-      // the blades.
+      // Dilate covered neighbours' shade and head outward so bilinear filtering never bleeds dark fringes.
       for (int ring = 0; ring < 8; ++ring) {
         const std::vector<std::uint8_t> before = rgba;
         for (int y = 0; y < kCardHeight; ++y)
           for (int x = 0; x < kCardWidth; ++x) {
             std::uint8_t* out = &rgba[(static_cast<size_t>(y) * kCardWidth + x) * 4];
-            if (out[3] > 0 || out[2] == 255) continue;  // covered, or filled already (B, not yet used, marks it)
+            if (out[3] > 0 || out[2] == 255) continue;
             int sumR = 0, sumG = 0, count = 0;
             for (int dy = -1; dy <= 1; ++dy)
               for (int dx = -1; dx <= 1; ++dx) {
@@ -452,7 +578,7 @@ technique GrassWorld {
             out[2] = 255;
           }
       }
-      // B: the coverage blurred over 9 x 9 texels, for the minified cards.
+      // B: the coverage blurred over 9 x 9 texels, for the minified cards at distance.
       std::vector<float> rows(static_cast<size_t>(kCardWidth) * kCardHeight, 0.0f);
       for (int y = 0; y < kCardHeight; ++y)
         for (int x = 0; x < kCardWidth; ++x) {
@@ -478,6 +604,7 @@ technique GrassWorld {
       RenderLayerBuffer* buffer = nullptr;
       std::uint32_t slotBase = 0;
       std::uint32_t slotCount = 0;
+      unsigned residentRevision = 0;
     };
 
     struct SlotSpan {
@@ -496,18 +623,17 @@ technique GrassWorld {
       device* owner = nullptr;
       bool failed = false, logged = false, instanced = false;
       ProgramState draw, prep;
-      Texture color, steps, card;
+      Texture steps, card;
       RenderLayerTarget* cache = nullptr;
       std::vector<RenderLayerTarget*> retiredCaches;  // kept until device release so in-flight frames never read freed targets
       unsigned cacheHeight = 0;
       std::uint32_t nextSlot = 0;
       std::vector<SlotSpan> freeSlots;
       unsigned stepsRevision = 0;  // the steps' grid in `steps` (0: none uploaded)
-      format colorFormat = format::unknown;
-      unsigned width = 0, height = 0;
       std::unordered_map<std::uint64_t, ChunkEntry> buffers;  // by chunk serial
       std::vector<InstanceVertex> scratchInstances;
       std::vector<BladeVertex> scratchExpanded;
+      std::vector<RenderLayerBuffer*> byChunk;  // borrowed, indexed by published resident list
       unsigned residentSeen = 0;
     } g_state;
 
@@ -536,11 +662,10 @@ technique GrassWorld {
     }
 
     void Fail(device* device, const char* why) {
-      g_host->Log("%s: world blades unavailable on this device (%s); drawing the screen grass instead", kName, why);
+      g_host->Log("%s: grass disabled on this device (%s)", kName, why);
       ReleaseGrassWorld(g_state.owner);
       g_state.owner = device;
       g_state.failed = true;
-      g_worldFailed = true;
     }
 
     std::uint32_t AllocSlots(std::uint32_t count) {
@@ -614,9 +739,9 @@ technique GrassWorld {
             return false;
           }
           Reflect(g_state.prep);
-          g_state.draw.program = RenderLayer_CreateProgram(frame.device, frame.format, kSource, kInstanceInputs, 3, errors, "GrassWorld");
+          g_state.draw.program = RenderLayer_CreateProgram(frame.device, frame.format, kSource, kInstanceInputs, 4, errors, "GrassWorld");
         } else {
-          g_state.draw.program = RenderLayer_CreateProgram(frame.device, frame.format, kSource, kExpandedInputs, 2, errors, "GrassWorld");
+          g_state.draw.program = RenderLayer_CreateProgram(frame.device, frame.format, kSource, kExpandedInputs, 3, errors, "GrassWorld");
         }
         if (!g_state.draw.program) {
           g_host->Log("%s: world blades' shader: %s", kName, errors.c_str());
@@ -639,16 +764,6 @@ technique GrassWorld {
           return false;
         }
       }
-      if (g_state.width != frame.width || g_state.height != frame.height || g_state.colorFormat != frame.format) {
-        Destroy(g_state.color);
-        if (!Create(frame.device, frame.width, frame.height, frame.format, g_state.color)) {
-          Fail(frame.device, "the picture's copy could not be created");
-          return false;
-        }
-        g_state.width = frame.width;
-        g_state.height = frame.height;
-        g_state.colorFormat = frame.format;
-      }
       return true;
     }
 
@@ -657,9 +772,15 @@ technique GrassWorld {
     void Sync(const RenderLayerFrame& frame, const std::vector<std::shared_ptr<const GrassChunk>>& resident, unsigned revision) {
       if (g_state.residentSeen != revision) {
         g_state.residentSeen = revision;
+        g_state.byChunk.assign(resident.size(), nullptr);
+        for (size_t i = 0; i < resident.size(); ++i) {
+          const auto found = g_state.buffers.find(resident[i]->serial);
+          if (found == g_state.buffers.end()) continue;
+          found->second.residentRevision = revision;
+          g_state.byChunk[i] = found->second.buffer;
+        }
         for (auto it = g_state.buffers.begin(); it != g_state.buffers.end();) {
-          const bool kept = std::any_of(resident.begin(), resident.end(), [&](const auto& c) { return c && c->serial == it->first; });
-          if (kept) {
+          if (it->second.residentRevision == revision) {
             ++it;
             continue;
           }
@@ -671,27 +792,39 @@ technique GrassWorld {
       }
     }
 
-    void FillSharedUniforms(ProgramState& p, const GrassFrame& in, int w, int h, float kx, float ky, bool held) {
+    void BindCardTextures(ProgramState& p, const RenderLayerFrame& frame, resource_view* textures, const RenderLayerShadowMap& map) {
+      if (p.textures[kCardTex] >= 0) textures[p.textures[kCardTex]] = g_state.card.view;
+      if (p.textures[kShadowTex] < 0) return;
+      const auto mask = RenderLayer_GetShadowMask(frame);
+      if (map.texture == 0 || mask.texture == 0) {
+        Set(p, kShadow, 0, 0, 0, 0);
+        return;
+      }
+      textures[p.textures[kShadowTex]] = map.texture;
+      const auto desc = frame.device->get_resource_desc(frame.device->get_resource_from_view(map.texture));
+      Set(p, kShadow, mask.attenuation[0], mask.attenuation[1], mask.attenuation[2], 1.0f / desc.texture.width);
+      Set(p, kLightU, map.mapU[0], map.mapU[1], map.mapU[2], map.mapU[3]);
+      Set(p, kLightV, map.mapV[0], map.mapV[1], map.mapV[2], map.mapV[3]);
+    }
+
+    void FillSharedUniforms(ProgramState& p, const GrassFrame& in, int w, int h, float kx, float ky, bool held, const RenderLayerShadowMap& map = {}) {
       const float* v = in.fromWorld;
-      const float* m = in.toWorld;
-      Set(p, kVx, v[0], v[1], v[2], 0.0f);
-      Set(p, kVy, v[3], v[4], v[5], 0.0f);
-      Set(p, kVz, v[6], v[7], v[8], 0.0f);
-      Set(p, kVt, v[9], v[10], v[11], 0.0f);
-      Set(p, kRx, m[0], m[1], m[2], 0.0f);
-      Set(p, kRy, m[3], m[4], m[5], 0.0f);
+      Set(p, kVx, v[0], v[1], v[2], map.mapZ[0]);
+      Set(p, kVy, v[3], v[4], v[5], map.mapZ[1]);
+      Set(p, kVz, v[6], v[7], v[8], map.mapZ[2]);
+      Set(p, kVt, v[9], v[10], v[11], map.mapZ[3] - map.bias);
       Set(p, kProj, in.f0, in.f1, in.cx, in.cy);
       Set(p, kDecode, in.nearZ, in.farScale, kx, ky);
-      Set(p, kPix, static_cast<float>(w), static_cast<float>(h), 1.0f / w, 1.0f / h);
-      Set(p, kBlade, kTallest, 1.0f, 0.0f, 0.0f);
+      Set(p, kWindPix, in.wind[0], in.wind[1], 1.0f / w, 1.0f / h);
+      Set(p, kBlade, kTallest, 0.0f, float(in.diagnostic), 0.0f);
       Set(p, kField, in.target[0], in.target[1], in.reach, kCoreFull);
       Set(p, kMisc, in.time, held ? 1.0f : 0.0f, static_cast<float>(in.palette), 1e9f);
-      Set(p, kWind, in.wind[0], in.wind[1], 0.0f, 0.0f);
       Set(p, kSteps, in.trample.originX, in.trample.originZ, 1.0f / in.trample.cell, static_cast<float>(TrampleGrid::kSide));
       if (g_state.instanced && g_state.cacheHeight) {
         Set(p, kCache, static_cast<float>(kCacheWidth), static_cast<float>(g_state.cacheHeight), 1.0f / kCacheWidth, 1.0f / g_state.cacheHeight);
       }
     }
+
   }
 
   void DrawGrassWorld(const RenderLayerFrame& frame, const GrassFrame& in) {
@@ -703,13 +836,14 @@ technique GrassWorld {
     Sync(frame, resident, in.residentRevision);
     if (in.draws.empty()) return;
 
+    RenderLayer_MarkGpu(frame, "before grass");
     // Upload newly visible chunks (bounded per frame).
     unsigned uploads = 0;
     bool any = false;
     for (const ChunkDraw& d : in.draws) {
       const GrassChunk& chunk = *resident[d.chunk];
       if (chunk.vertices.empty()) continue;
-      if (g_state.buffers.count(chunk.serial)) {
+      if (g_state.byChunk[d.chunk]) {
         any = true;
         continue;
       }
@@ -732,7 +866,7 @@ technique GrassWorld {
         packed.resize(count);
         for (std::uint32_t i = 0; i < count; ++i) {
           const BladeVertex& src = chunk.vertices[i];
-          packed[i] = {src.x, src.y, src.z, src.look, static_cast<float>(entry.slotBase + i)};
+          packed[i] = {src.x, src.y, src.z, src.look, static_cast<float>(entry.slotBase + i), src.slope};
         }
         ok = RenderLayer_UploadBuffer(frame, entry.buffer, packed.data(), packed.size() * sizeof(InstanceVertex));
         if (!ok) FreeSlots(entry.slotBase, entry.slotCount);
@@ -741,8 +875,7 @@ technique GrassWorld {
         expanded.resize(chunk.vertices.size() * kTuftVertices);
         size_t out = 0;
         for (const BladeVertex& src : chunk.vertices) {
-          const std::uint32_t baseLook = src.look & 0x00FFFFFFu;
-          for (std::uint32_t c = 0; c < kTuftVertices; ++c) expanded[out++] = {src.x, src.y, src.z, baseLook | (c << 24)};
+          for (std::uint32_t c = 0; c < kTuftVertices; ++c) expanded[out++] = {src.x, src.y, src.z, src.look | (c << 24), src.slope};
         }
         ok = RenderLayer_UploadBuffer(frame, entry.buffer, expanded.data(), expanded.size() * sizeof(BladeVertex));
       }
@@ -752,14 +885,11 @@ technique GrassWorld {
         return;
       }
       g_state.buffers.emplace(chunk.serial, entry);
+      g_state.byChunk[d.chunk] = entry.buffer;
       any = true;
     }
     if (!any) return;
 
-    if (!RenderLayer_CopyTarget(frame, g_state.color.res)) {
-      Fail(frame.device, "the picture could not be copied");
-      return;
-    }
     const bool held = in.trample.texels != nullptr;
     if (held && in.trample.revision != g_state.stepsRevision) {
       RenderLayer_UpdateTexture(frame, g_state.steps.res, in.trample.texels->data(), TrampleGrid::kSide * 4, TrampleGrid::kSide * TrampleGrid::kSide * 4);
@@ -769,87 +899,99 @@ technique GrassWorld {
     std::uint64_t vertices = 0;
     std::uint64_t tuftsDrawn = 0;
 
+    const auto shadowMap = RenderLayer_GetShadowMap(frame);
     if (g_state.instanced) {
       // Pass 0 (offscreen point cache): prepare each visible tuft once into TuftCache.
       FillSharedUniforms(g_state.prep, in, w, h, kx, ky, held);
       resource_view prepTextures[kTextures] = {};
-      if (g_state.prep.textures[kColor] >= 0) prepTextures[g_state.prep.textures[kColor]] = g_state.color.view;
       if (g_state.prep.textures[kStepsTex] >= 0) prepTextures[g_state.prep.textures[kStepsTex]] = g_state.steps.view;
       RenderLayer_BindPassTo(g_state.prep.program, frame, 0, g_state.cache, g_state.prep.uniforms.data(), prepTextures);
+      bool nearTufts = false, farTufts = false;
       for (const ChunkDraw& d : in.draws) {
-        const unsigned tufts = d.vertices / kTuftVertices;
-        if (!tufts) continue;
-        const GrassChunk& chunk = *resident[d.chunk];
-        const auto found = g_state.buffers.find(chunk.serial);
-        if (found == g_state.buffers.end()) continue;
-        RenderLayer_DrawBuffer(frame, found->second.buffer, sizeof(InstanceVertex), 0, tufts);
+        const unsigned tufts = d.tufts;
+        auto* buffer = g_state.byChunk[d.chunk];
+        if (!buffer) continue;
+        if (d.distant) farTufts = true;
+        else nearTufts = true;
+        RenderLayer_DrawBuffer(frame, buffer, sizeof(InstanceVertex), 0, tufts);
       }
 
+      RenderLayer_MarkGpu(frame, "grass prep");
       // Transition TuftCache to shader_resource once for both world passes.
       const resource_view cacheView = RenderLayer_TargetTexture(frame, g_state.cache);
-      FillSharedUniforms(g_state.draw, in, w, h, kx, ky, held);
+      FillSharedUniforms(g_state.draw, in, w, h, kx, ky, held, shadowMap);
       resource_view drawTextures[kTextures] = {};
-      if (g_state.draw.textures[kCardTex] >= 0) drawTextures[g_state.draw.textures[kCardTex]] = g_state.card.view;
+      BindCardTextures(g_state.draw, frame, drawTextures, shadowMap);
       if (g_state.draw.textures[kTuftTex] >= 0) drawTextures[g_state.draw.textures[kTuftTex]] = cacheView;
-      for (unsigned pass = 0; pass < 2; ++pass) {
-        Set(g_state.draw, kMisc, in.time, held ? 1.0f : 0.0f, static_cast<float>(in.palette), pass == 0 ? kCoreReach : 1e9f);
-        const bool bound = pass == 0 ? RenderLayer_BindPassDepthWrite(g_state.draw.program, frame, 0, g_state.draw.uniforms.data(), drawTextures)
-                                     : RenderLayer_BindPassDepth(g_state.draw.program, frame, 1, g_state.draw.uniforms.data(), drawTextures);
-        if (!bound) {
+
+      // Pass 0 (PSCore, DepthWrite ON): draw nearest-first across the whole reach so Early-Z culls background tufts.
+      // Draw near LOD0 (22 curved vertices) first, then far LOD1 (16 vertices).
+      const size_t n = in.draws.size();
+      for (unsigned lod = 0; lod < 2; ++lod) {
+        if (!(lod ? farTufts : nearTufts)) continue;
+        Set(g_state.draw, kBlade, kTallest, lod ? 1.0f : 0.0f, float(in.diagnostic), 0.0f);
+        Set(g_state.draw, kMisc, in.time, held ? 1.0f : 0.0f, static_cast<float>(in.palette), 1e9f);
+        if (in.diagnostic == 5 || in.diagnostic == 1) {
+          RenderLayer_BindPass(g_state.draw.program, frame, 0, g_state.draw.uniforms.data(), drawTextures);
+        } else if (!RenderLayer_BindPassDepthWrite(g_state.draw.program, frame, 0, g_state.draw.uniforms.data(), drawTextures)) {
           Fail(frame.device, "the world's depth cannot be tested");
           return;
         }
-        // Core (pass 0): nearest-first for early-Z; Edge (pass 1): farthest-first for blending.
-        const size_t n = in.draws.size();
+        const unsigned vpi = lod ? kLodStrip : kFullStrip;
         for (size_t idx = 0; idx < n; ++idx) {
-          const ChunkDraw& d = pass == 0 ? in.draws[n - 1 - idx] : in.draws[idx];
-          const unsigned tufts = d.vertices / kTuftVertices;
-          if (!tufts) continue;
-          const GrassChunk& chunk = *resident[d.chunk];
-          if (pass == 0) {
-            const float dx = std::max({chunk.box[0] - in.target[0], 0.0f, in.target[0] - chunk.box[3]});
-            const float dz = std::max({chunk.box[2] - in.target[1], 0.0f, in.target[1] - chunk.box[5]});
-            if (dx * dx + dz * dz > kCoreReach * kCoreReach) continue;
-          }
-          const auto found = g_state.buffers.find(chunk.serial);
-          if (found == g_state.buffers.end()) continue;
-          RenderLayer_DrawInstances(frame, found->second.buffer, sizeof(InstanceVertex), kTuftVertices, tufts);
-          if (pass == 0) {
-            vertices += d.vertices;
-            tuftsDrawn += tufts;
-          }
+          const ChunkDraw& d = in.draws[n - 1 - idx];
+          const unsigned tufts = d.tufts;
+          if (d.distant != (lod != 0)) continue;
+          auto* buffer = g_state.byChunk[d.chunk];
+          if (!buffer) continue;
+          RenderLayer_DrawInstances(frame, buffer, sizeof(InstanceVertex), vpi, tufts);
+          vertices += static_cast<std::uint64_t>(tufts) * vpi;
+          tuftsDrawn += tufts;
+        }
+      }
+
+      if (nearTufts && !in.diagnostic) {
+        RenderLayer_MarkGpu(frame, "grass core");
+        // Pass 1 (PSEdge, BlendEnable ON): draw near tufts alone (<= kEdgeReach) back-to-front for velvety blade tips.
+        Set(g_state.draw, kBlade, kTallest, 0.0f, 0.0f, 0.0f);
+        Set(g_state.draw, kMisc, in.time, held ? 1.0f : 0.0f, static_cast<float>(in.palette), kEdgeReach);
+        if (!RenderLayer_BindPassDepth(g_state.draw.program, frame, 1, g_state.draw.uniforms.data(), drawTextures)) {
+          Fail(frame.device, "the world's depth cannot be tested");
+          return;
+        }
+        for (const ChunkDraw& d : in.draws) {
+          const unsigned tufts = d.tufts;
+          if (d.distant) continue;
+          auto* buffer = g_state.byChunk[d.chunk];
+          if (!buffer) continue;
+          RenderLayer_DrawInstances(frame, buffer, sizeof(InstanceVertex), kFullStrip, tufts);
         }
       }
     } else {
-      FillSharedUniforms(g_state.draw, in, w, h, kx, ky, held);
+      FillSharedUniforms(g_state.draw, in, w, h, kx, ky, held, shadowMap);
       resource_view drawTextures[kTextures] = {};
-      if (g_state.draw.textures[kColor] >= 0) drawTextures[g_state.draw.textures[kColor]] = g_state.color.view;
       if (g_state.draw.textures[kStepsTex] >= 0) drawTextures[g_state.draw.textures[kStepsTex]] = g_state.steps.view;
-      if (g_state.draw.textures[kCardTex] >= 0) drawTextures[g_state.draw.textures[kCardTex]] = g_state.card.view;
+      BindCardTextures(g_state.draw, frame, drawTextures, shadowMap);
       for (unsigned pass = 0; pass < 2; ++pass) {
-        Set(g_state.draw, kMisc, in.time, held ? 1.0f : 0.0f, static_cast<float>(in.palette), pass == 0 ? kCoreReach : 1e9f);
-        const bool bound = pass == 0 ? RenderLayer_BindPassDepthWrite(g_state.draw.program, frame, 0, g_state.draw.uniforms.data(), drawTextures)
-                                     : RenderLayer_BindPassDepth(g_state.draw.program, frame, 1, g_state.draw.uniforms.data(), drawTextures);
-        if (!bound) {
+        Set(g_state.draw, kMisc, in.time, held ? 1.0f : 0.0f, static_cast<float>(in.palette), pass == 0 ? 1e9f : kEdgeReach);
+        if (pass && in.diagnostic) break;
+        if (in.diagnostic == 5 || in.diagnostic == 1) {
+          RenderLayer_BindPass(g_state.draw.program, frame, 0, g_state.draw.uniforms.data(), drawTextures);
+        } else if (!(pass == 0 ? RenderLayer_BindPassDepthWrite(g_state.draw.program, frame, 0, g_state.draw.uniforms.data(), drawTextures)
+                               : RenderLayer_BindPassDepth(g_state.draw.program, frame, 1, g_state.draw.uniforms.data(), drawTextures))) {
           Fail(frame.device, "the world's depth cannot be tested");
           return;
         }
         const size_t n = in.draws.size();
         for (size_t idx = 0; idx < n; ++idx) {
           const ChunkDraw& d = pass == 0 ? in.draws[n - 1 - idx] : in.draws[idx];
-          if (!d.vertices) continue;
-          const GrassChunk& chunk = *resident[d.chunk];
+          if (pass == 1 && d.distant) continue;
+          auto* buffer = g_state.byChunk[d.chunk];
+          if (!buffer) continue;
+          RenderLayer_DrawBuffer(frame, buffer, sizeof(BladeVertex), 0, (d.tufts * kTuftVertices));
           if (pass == 0) {
-            const float dx = std::max({chunk.box[0] - in.target[0], 0.0f, in.target[0] - chunk.box[3]});
-            const float dz = std::max({chunk.box[2] - in.target[1], 0.0f, in.target[1] - chunk.box[5]});
-            if (dx * dx + dz * dz > kCoreReach * kCoreReach) continue;
-          }
-          const auto found = g_state.buffers.find(chunk.serial);
-          if (found == g_state.buffers.end()) continue;
-          RenderLayer_DrawBuffer(frame, found->second.buffer, sizeof(BladeVertex), 0, d.vertices);
-          if (pass == 0) {
-            vertices += d.vertices;
-            tuftsDrawn += d.vertices / kTuftVertices;
+            vertices += (d.tufts * kTuftVertices);
+            tuftsDrawn += d.tufts;
           }
         }
       }
@@ -874,7 +1016,6 @@ technique GrassWorld {
     for (auto& entry : g_state.buffers) RenderLayer_DestroyBuffer(device, entry.second.buffer);
     for (RenderLayerTarget* retired : g_state.retiredCaches) RenderLayer_DestroyTarget(device, retired);
     if (g_state.cache) RenderLayer_DestroyTarget(device, g_state.cache);
-    Destroy(g_state.color);
     Destroy(g_state.steps);
     Destroy(g_state.card);
     RenderLayer_DestroyProgram(g_state.prep.program);

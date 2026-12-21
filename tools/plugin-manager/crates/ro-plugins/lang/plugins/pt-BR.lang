@@ -710,12 +710,7 @@ Grass.GrassAmount.description=O quanto a grama cresce densa. 0 não desenha nenh
 Grass.Flowers.label=Flores
 Grass.Flowers.description=Pequenas flores crescem em grupos no meio da grama, com cores próprias da região. Ativado por padrão.
 Grass.Thin.label=Grama mais rápida
-Grass.Thin.description=Desenha metade dos tufos de grama a qualquer distância. No modo de tela, verifica linhas alternadas de pixels.
-Grass.Mode.label=Desenho da grama
-Grass.Mode.World.label=Grama no chão
-Grass.Mode.World.description=Mantém a grama do terreno próximo pronta para desenhar. Mais rápido e padrão.
-Grass.Mode.Screen.label=Grama na tela
-Grass.Mode.Screen.description=Gera grama a partir da imagem a cada quadro, mesmo onde o mapa não indica grama. Mais lento.
+Grass.Thin.description=Desenha metade dos tufos de grama a qualquer distância.
 Grass.Distance.label=Distância da grama
 Grass.Distance.description=Raio em células preparado ao seu redor. Distâncias maiores exigem mais memória e carregamento.
 

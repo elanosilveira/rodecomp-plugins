@@ -1,10 +1,18 @@
 name = "Grass"
 category = "Graphics"
-version = "3.0.5"
+version = "4.4.0"
 description = "Grass blades grow out of the green ground of fields and towns, swaying and trodden down where characters walk. Needs a renderer that supports graphics effects. On by default when enabled."
 
+[[preview]]
+type = "image"
+source = "preview/field.webp"
+
+[[preview]]
+type = "live"
+scene = "meadow"
+
 [dependencies]
-RenderLayer = "^0.8.4"
+RenderLayer = "^0.8.11"
 Foliage = "^1.0.0"
 
 [vendor]
@@ -33,17 +41,8 @@ default = true
 [settings.Thin]
 type = "bool"
 label = "Faster grass"
-description = "Draws half as many tufts at every distance. With Screen grass, checks every other row of pixels instead."
+description = "Draws half as many tufts at every distance."
 default = false
-
-[settings.Mode]
-type = "enum"
-label = "Grass drawing"
-default = "World"
-values = ["World", "Screen"]
-[settings.Mode.choices]
-World = { label = "Blades on the ground", description = "Real blades stand on the map's grassy ground near you and are kept ready as you move: much faster. Default." }
-Screen = { label = "Screen grass", description = "Grows the blades from the picture each frame, as earlier versions did: slower, also on ground the map does not mark as grass." }
 
 [settings.Distance]
 type = "int"
@@ -52,4 +51,3 @@ description = "How far around you, in map cells, the blades stand ready. Farther
 default = 40
 min = 16
 max = 96
-when = { Mode = "World" }

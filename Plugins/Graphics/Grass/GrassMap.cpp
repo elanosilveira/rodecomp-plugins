@@ -1,15 +1,10 @@
-// The map's grass, from its own ground: a ground cell's top is drawn with one of the map's textures, read once per
-// texture name from the client's bitmap into a 64 x 64 grid of which parts of it are green (the screen passes' test on
-// the picture: green over red by 4%, over blue by 15%), a part being green when at least half its texels are. A blade
-// stands at each half unit's spot the screen passes would grow one at (the same hashes), on a green part of its cell's
-// texture, above the water; the rest (whether it shows, its colour, height, flower) the vertex shader decides from the
-// picture and the same hashes. The texture decides where a tuft may stand because the picture can't: at a root hidden
-// under a tree's canopy the picture shows the leaves' green, and a tuft on the paving beside the tree would grow.
-// World: a tuft of crossed cards every kTuftStep units instead, its height from the field's clumps (value noise).
+// Filter vegetation and root colour once per ground texture. The chunk worker samples this field
+// at world-anchored Poisson disk points; density changes spacing, not the odds of missing a tuft.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include "Grass.h"
+#include "../SmoothTerrain/SmoothTerrainApi.h"
 
 #include "RoPlugin.h"
 
@@ -43,6 +38,45 @@ namespace grass {
   namespace {
     constexpr int kMaskSide = 64;
 
+    // Throw darts on a torus once on the chunk worker. Half-spacing buckets have
+    // diagonal < 0.72, so each holds at most one point. Wrapped neighbour tests
+    // keep the same exclusion radius across tile seams and independent chunks.
+    struct Meadow {
+      static constexpr int side = 128;
+      static constexpr int mask = side - 1;
+      struct Point { float x, z; };
+      Point points[side][side]{};
+
+      Meadow() {
+        std::uint32_t seed = 0x7f4a7c15u;
+        auto coordinate = [&]() {
+          seed ^= seed << 13;
+          seed ^= seed >> 17;
+          seed ^= seed << 5;
+          return float(seed >> 8) * (side / 16777216.0f);
+        };
+        int remaining = side * side / 4;
+        while (remaining) {
+          const float x = coordinate(), z = coordinate();
+          const int i = int(x), j = int(z);
+          bool clear = true;
+          for (int b = j - 2; clear && b <= j + 2; ++b)
+            for (int a = i - 2; a <= i + 2; ++a) {
+              const auto& p = points[b & mask][a & mask];
+              if (p.x == 0) continue;
+              const float dx = a + p.x - x, dz = b + p.z - z;
+              if (dx * dx + dz * dz < 1.44f * 1.44f) {
+                clear = false;
+                break;
+              }
+            }
+          if (!clear || x == i) continue;
+          points[j][i] = {x - i, z - j};
+          --remaining;
+        }
+      }
+    };
+
     using Key = std::uint64_t;
     Key Hash(Key h, const void* data, size_t bytes) {
       const auto* p = static_cast<const unsigned char*>(data);
@@ -51,11 +85,12 @@ namespace grass {
     }
 
     struct Mask {
-      std::vector<std::uint8_t> pixels;
+      struct Pixel { std::uint8_t r, g, b, coverage; };
+      std::vector<Pixel> pixels;
       Key hash = 0;
     };
     struct Top {
-      struct Vertex { float position[3], u, v; } vertices[4];
+      struct Vertex { float position[3], u, v, tint[3]; } vertices[4];
       const Mask* mask;  // node in Snapshot::masks, stable across rehashes
     };
     struct Input {
@@ -69,9 +104,10 @@ namespace grass {
     };
     void CancelRequests();
 
-    bool Green(std::uint32_t argb) {
-      const float r = float((argb >> 16) & 255), g = float((argb >> 8) & 255), b = float(argb & 255);
-      return g >= r * 1.04f && g >= b * 1.15f && g >= 0.12f * 255.0f;
+    float Vegetation(float r, float g, float b) {
+      // Yellow-green is still foliage when blue is low. Neutral stone and brown soil are not.
+      const float hue = std::clamp((g - r + 0.12f * g) / (0.18f * g + 1.0f), 0.0f, 1.0f);
+      return hue * std::clamp((g - b - 0.08f * g) / (0.16f * g + 4.0f), 0.0f, 1.0f);
     }
 
     const Mask* MaskOf(Snapshot& snapshot, const CTexture* texture) {
@@ -86,27 +122,54 @@ namespace grass {
         if (auto* bitmap = static_cast<CBitmapRes*>(resources.Load(Resolve(texture->m_name)))) {
           const BitmapImage& image = bitmap->image;
           if (image.pixels && image.width > 0 && image.height > 0) {
-            std::vector<int> green(kMaskSide * kMaskSide), seen(kMaskSide * kMaskSide);
+            struct Sample { float weight, r, g, b; int seen; };
+            std::vector<Sample> samples(kMaskSide * kMaskSide);
             for (int y = 0; y < image.height; ++y)
               for (int x = 0; x < image.width; ++x) {
                 const std::uint32_t c = image.pixels[static_cast<size_t>(y) * image.width + x];
                 if ((c & 0x00F8F8F8u) == 0x00F800F8u) continue;  // the colour key's magenta hole
                 const int at = (y * kMaskSide / image.height) * kMaskSide + x * kMaskSide / image.width;
-                green[at] += Green(c);
-                ++seen[at];
+                auto& sample = samples[at];
+                ++sample.seen;
+                const float r = float((c >> 16) & 255), g = float((c >> 8) & 255), b = float(c & 255);
+                const float w = Vegetation(r, g, b);
+                sample.weight += w;
+                sample.r += w * r;
+                sample.g += w * g;
+                sample.b += w * b;
               }
-            mask.resize(kMaskSide * kMaskSide);
-            bool any = false;
-            // Decide placement in texture space, independent of the camera and lighting.
-            // A few mossy texels between paving stones are not grass ground.
-            for (int i = 0; i < kMaskSide * kMaskSide; ++i) any |= (mask[i] = seen[i] > 0 && green[i] * 2 >= seen[i]) != 0;
-            if (!any) mask.clear();
+            // Require broad vegetation, not isolated moss in paving joints. Filter premultiplied
+            // colour so the dirt in a small gap doesn't turn the surrounding blades brown.
+            float total = 0;
+            for (const auto& s : samples) total += s.weight;
+            if (total >= 0.25f * image.width * image.height) {
+              mask.resize(samples.size());
+              for (int y = 0; y < kMaskSide; ++y)
+                for (int x = 0; x < kMaskSide; ++x) {
+                  const int i = y * kMaskSide + x;
+                  if (!samples[i].seen && image.width >= kMaskSide && image.height >= kMaskSide) continue;
+                  Sample sum{};
+                  for (int j = std::max(0, y - 2); j <= std::min(kMaskSide - 1, y + 2); ++j)
+                    for (int k = std::max(0, x - 2); k <= std::min(kMaskSide - 1, x + 2); ++k) {
+                      const auto& s = samples[j * kMaskSide + k];
+                      sum.weight += s.weight;
+                      sum.seen += s.seen;
+                      sum.r += s.r;
+                      sum.g += s.g;
+                      sum.b += s.b;
+                    }
+                  if (sum.weight <= 0.22f * sum.seen) continue;
+                  const float cover = std::min(1.0f, (sum.weight / sum.seen - 0.22f) / 0.42f);
+                  mask[i] = {std::uint8_t(sum.r / sum.weight), std::uint8_t(sum.g / sum.weight),
+                             std::uint8_t(sum.b / sum.weight), std::uint8_t(255 * cover * cover * (3 - 2 * cover))};
+                }
+            }
           }
           if (!bitmap->references) resources.Remove(bitmap);
         }
       }
       if (mask.empty()) return nullptr;
-      result.hash = Hash(14695981039346656037ull, mask.data(), mask.size());
+      result.hash = Hash(14695981039346656037ull, mask.data(), mask.size() * sizeof(Mask::Pixel));
       return &result;
     }
 
@@ -162,7 +225,7 @@ namespace grass {
     snapshot->inputs.resize(static_cast<size_t>(g_map.across) * g_map.down);
     g_map.boxes.assign(snapshot->inputs.size() * 6, 0.0f);
     // Bump when the placement algorithm or packed record changes.
-    constexpr Key version = 0x4752415353000001ull;
+    constexpr Key version = 0x475241535300000aull;
     Key seed = Hash(version, &waterTop, sizeof waterTop);
     seed = Hash(seed, &kTuftStep, sizeof kTuftStep);
     seed = Hash(seed, &kTallest, sizeof kTallest);
@@ -181,30 +244,40 @@ namespace grass {
             if (!cell.top) continue;
             const Mask* mask = MaskOf(*snapshot, cell.top->texture);
             if (!mask) continue;
-            bool dry = false;
-            for (const GroundVertex& v : cell.top->vertices) dry |= v.position[1] <= waterTop;
-            if (!dry) continue;
-            Top& top = input.tops.emplace_back();
-            top.mask = mask;
-            for (int i = 0; i < 4; ++i) {
-              const GroundVertex& v = cell.top->vertices[i];
-              top.vertices[i] = {{v.position[0], v.position[1], v.position[2]}, v.u, v.v};
-            }
-            input.hash = Hash(input.hash, top.vertices, sizeof top.vertices);
-            input.hash = Hash(input.hash, &mask->hash, sizeof mask->hash);
-            for (const GroundVertex& v : cell.top->vertices)
-              for (int k = 0; k < 3; ++k) {
-                box[k] = std::min(box[k], v.position[k]);
-                box[3 + k] = std::max(box[3 + k], v.position[k]);
+            // Snapshot the strips actually drawn. Patch storage belongs to the game
+            // thread; the worker and disk cache use only the copied vertex data.
+            const auto append = [&](const GroundQuad& quad) {
+              bool dry = false;
+              for (const auto& v : quad.vertices) dry |= v.position[1] <= waterTop;
+              if (!dry) return;
+              Top& top = input.tops.emplace_back();
+              top.mask = mask;
+              for (int i = 0; i < 4; ++i) {
+                const auto& v = quad.vertices[i];
+                const auto& tint = v.colorChannels;
+                top.vertices[i] = {{v.position[0], v.position[1], v.position[2]}, v.u, v.v,
+                                   {float(tint.red), float(tint.green), float(tint.blue)}};
+                for (int k = 0; k < 3; ++k) {
+                  box[k] = std::min(box[k], v.position[k]);
+                  box[3 + k] = std::max(box[3 + k], v.position[k]);
+                }
               }
+              input.hash = Hash(input.hash, top.vertices, sizeof top.vertices);
+              input.hash = Hash(input.hash, &mask->hash, sizeof mask->hash);
+            };
+            if (const auto* patch = TerrainFor(cell.top)) {
+              for (const auto& part : *patch) append(part);
+            } else {
+              append(*cell.top);
+            }
           }
         if (input.tops.empty()) continue;
         ++greenChunks;
         // The tufts' room: up (-y), their lean and cards aside.
-        box[0] -= 4.0f;
-        box[2] -= 4.0f;
-        box[3] += 4.0f;
-        box[5] += 4.0f;
+        box[0] -= kBladeMargin;
+        box[2] -= kBladeMargin;
+        box[3] += kBladeMargin;
+        box[5] += kBladeMargin;
         box[1] -= kTallest * 1.5f;
       }
     g_host->Log("%s: %d of %d ground chunks with green ground (%zu textures read)", kName, greenChunks, g_map.across * g_map.down, snapshot->masks.size());
@@ -223,29 +296,35 @@ namespace grass {
   }
 
   static std::shared_ptr<GrassChunk> Build(const Input& input, float waterTop, int percent, float flowers) {
-    const float amount = std::sqrt(static_cast<float>(percent) / 100.0f);
+    if (!percent) return nullptr;
     struct Blade {
       float key, x, y, z;
-      std::uint8_t tall;
-      bool flower;
+      std::uint32_t look, slope;
     };
     std::vector<Blade> blades;
-    const float half = kTuftStep;  // a spot for a tuft every kTuftStep units
+    static const Meadow meadow;
+    const float half = 0.5f * kTuftStep / std::sqrt(std::sqrt(percent * 0.01f));
     for (const Top& top : input.tops) {
         const auto& mask = top.mask->pixels;
         const auto* v = top.vertices;
         const float x0 = v[0].position[0], z0 = v[0].position[2], side = v[1].position[0] - x0, depth = v[2].position[2] - z0;
         if (!(side > 0.0f) || !(depth > 0.0f)) continue;
+        // The two triangles can have different tangents. Quantize once per face,
+        // with exact zero on flat ground and a bounded response at cliff edges.
+        const auto gradient = [](float delta, float span) {
+          return unsigned(128 + std::lround(127.0f * std::clamp(delta / span, -1.0f, 1.0f)));
+        };
+        const float y0 = v[0].position[1], y1 = v[1].position[1], y2 = v[2].position[1], y3 = v[3].position[1];
+        const unsigned upperSlope = gradient(y1 - y0, side) | (gradient(y2 - y0, depth) << 8);
+        const unsigned lowerSlope = gradient(y3 - y2, side) | (gradient(y3 - y1, depth) << 8);
         const int i0 = static_cast<int>(std::floor(x0 / half)), i1 = static_cast<int>(std::ceil((x0 + side) / half));
         const int j0 = static_cast<int>(std::floor(z0 / half)), j1 = static_cast<int>(std::ceil((z0 + depth) / half));
         for (int j = j0; j < j1; ++j)
           for (int i = i0; i < i1; ++i) {
+            const auto& p = meadow.points[j & Meadow::mask][i & Meadow::mask];
+            if (p.x == 0) continue;
             const float idx = static_cast<float>(i), idz = static_cast<float>(j);
-            // The field's clumps and bald spots: in a clump every spot has a tuft, three of four in a bald spot.
-            const float clump = ClumpAt((idx + 0.5f) * half, (idz + 0.5f) * half);
-            if (Hash12(idx, idz) > amount * (0.75f + 0.25f * clump)) continue;
-            const float x = (idx + 0.3f + 0.4f * Hash12(idx + 11.3f, idz + 11.3f)) * half;
-            const float z = (idz + 0.3f + 0.4f * Hash12(idx + 5.7f, idz + 5.7f)) * half;
+            const float x = (idx + p.x) * half, z = (idz + p.z) * half;
             const float fx = (x - x0) / side, fz = (z - z0) / depth;
             if (fx < 0.0f || fx >= 1.0f || fz < 0.0f || fz >= 1.0f) continue;
             // The quad is drawn as the strip 0 1 2 3: its diagonal runs from corner 1 to corner 2.
@@ -263,12 +342,27 @@ namespace grass {
             if (y > waterTop) continue;  // under the water (up is -y)
             const int mu = std::clamp(static_cast<int>(Frac(u) * kMaskSide), 0, kMaskSide - 1);
             const int mv = std::clamp(static_cast<int>(Frac(t) * kMaskSide), 0, kMaskSide - 1);
-            if (!mask[mv * kMaskSide + mu]) continue;
-            const bool flower = flowers > 0.0f && Hash12(idx + 31.7f, idz + 31.7f) < flowers && ValueNoise(x * 0.07f + 3.3f, z * 0.07f + 3.3f) > 0.72f;
-            // Its height: short in the bald spots, up to almost three times as tall in the clumps.
-            const float tall = (0.7f + 0.3f * Hash12(idx + 2.1f, idz + 2.1f)) * (1.6f + 3.0f * clump * std::sqrt(clump)) * (flower ? 1.1f : 1.0f);
+            const auto& pixel = mask[mv * kMaskSide + mu];
+            if (!pixel.coverage) continue;
+            const float clump = ClumpAt(x, z);
+            const bool flower = flowers > 0.0f && Hash12(idx + 31.7f, idz + 31.7f) < flowers && ValueNoise(x * 0.07f + 3.3f, z * 0.07f + 3.3f) > 0.56f;
+            // Its height: lush meadow carpet everywhere, billowing taller in clumps.
+            const float tall = (pixel.coverage / 255.0f) * (0.58f + 0.48f * Hash12(idx + 2.1f, idz + 2.1f)) *
+                               (2.4f + 3.6f * clump * std::sqrt(clump)) * (flower ? 1.08f : 1.0f);
             const auto tallByte = static_cast<std::uint8_t>(std::clamp(std::lround(tall / kTallest * 255.0f), 1l, 255l));
-            blades.push_back({Hash12(idx + 7.7f, idz + 7.7f), x, y, z, tallByte, flower});
+            // Interpolate the same triangle's diffuse tint. Thinning uses chunk.keys, leaving 15 bits for RGB.
+            const bool upper = fx + fz <= 1.0f;
+            const float w = std::abs(1.0f - fx - fz);
+            auto channel = [&](int k, unsigned value) {
+              const float tint = w * v[upper ? 0 : 3].tint[k] + (upper ? fx : 1 - fz) * v[1].tint[k] +
+                                 (upper ? fz : 1 - fx) * v[2].tint[k];
+              return static_cast<std::uint32_t>(value * tint * (31.0f / (255.0f * 255.0f)) + 0.5f);
+            };
+            const auto rgb = channel(0, pixel.r) << 10 | channel(1, pixel.g) << 5 | channel(2, pixel.b);
+            // Low six alpha bits are reserved for the expanded DX9 corner index.
+            const auto look = (unsigned(pixel.coverage >> 6) << 30) | (flower ? 0x800000u : 0u) |
+                              (rgb >> 8) << 16 | unsigned(tallByte) << 8 | (rgb & 255u);
+            blades.push_back({Hash12(idx + 7.7f, idz + 7.7f), x, y, z, look, upper ? upperSlope : lowerSlope});
           }
       }
     if (blades.empty()) return nullptr;
@@ -280,9 +374,7 @@ namespace grass {
     box[0] = box[1] = box[2] = 1e30f;
     box[3] = box[4] = box[5] = -1e30f;
     for (const Blade& b : blades) {
-      const auto key = static_cast<std::uint32_t>(std::clamp(std::lround(b.key * 255.0f), 0l, 255l));
-      const std::uint32_t look = (b.flower ? 0xFF0000u : 0u) | static_cast<std::uint32_t>(b.tall) << 8 | key;
-      chunk->vertices.push_back({b.x, b.y, b.z, look});
+      chunk->vertices.push_back({b.x, b.y, b.z, b.look, b.slope});
       chunk->keys.push_back(b.key);
       box[0] = std::min(box[0], b.x);
       box[1] = std::min(box[1], b.y);
@@ -291,10 +383,10 @@ namespace grass {
       box[4] = std::max(box[4], b.y);
       box[5] = std::max(box[5], b.z);
     }
-    box[0] -= 4.0f;
-    box[2] -= 4.0f;
-    box[3] += 4.0f;
-    box[5] += 4.0f;
+    box[0] -= kBladeMargin;
+    box[2] -= kBladeMargin;
+    box[3] += kBladeMargin;
+    box[5] += kBladeMargin;
     box[1] -= kTallest * 1.5f;
     return chunk;
   }

@@ -2,19 +2,9 @@
 // monsters step, with flowers in patches. DirectX 9 and 12, through RenderLayer; DirectX 7 has none.
 // Hooks game mode end and manager shutdown for cleanup. RenderLayer publishes on the game's thread (Grass.cpp); its
 // opaque stage callback draws, after the map's ground and models and before the characters.
-// Settings: Grass (on/off), GrassAmount (0-100), Flowers, Thin (World: half the blades; Screen: roots on
-// every second row), Mode (World: blades kept on the GPU per chunk of ground, GrassMap.cpp and GrassWorld.cpp;
-// Screen: the original four screen passes, GrassEffect.cpp, also drawn when World cannot run on the device) and
-// Distance (World: ground cells around the camera that keep blades). The blades are always trodden down by steps.
-// The shared wind comes from Foliage (its Wind setting), the same wind trees sway with.
-// Units: the grass works in the game's own world units and projection. Its constants assume a world unit of the
-// game (a ground cell is 10 units, the camera's usual distance about 350 of them) and a projection with a near plane
-// at 10 and a far plane at 1500: g_projectionDepthOffset is 10 and CRenderer::Project's depth factor 1.0067114 is
-// 1500 / (1500 - 10); CRenderer::SetSize gives viewport.scaleX = aspect * (width / 2) / tan(7.5 degrees) and
-// scaleY = (height / 2) / tan(7.5 degrees), the f0, f1 the blade length (1.6 * f0 / 350 pixels) is written for. No
-// rescaling is needed. Without upscaling here, target pixels per game pixel is 1 and there is no jitter.
-// Not ported: an upscaler's mask (no upscaler here) and a renderer-specific thinning (Thin is the player's choice);
-// the "weak card" 16-pixel cap (the longest blade is capped at 28 pixels on every card).
+// Grass and GrassAmount control coverage, Flowers adds blooms, Thin halves the tuft count,
+// and Distance sets the chunk radius. Foliage supplies the same wind as the trees.
+// The GameControl diagnostic selector isolates placement, depth and shading for the current session.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -22,10 +12,10 @@
 
 #include "Grass.h"
 #include "../../System/GameControl/GameControlApi.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 
 #include <windows.h>
 #include <algorithm>
-#include <cstring>
 #include <cwchar>
 #include <iterator>
 
@@ -42,6 +32,7 @@ namespace grass {
       return {label, gamecontrol::ControlKind::Toggle, nullptr, 0, 1,
               [](CGameMode&) { return g_settings.*field ? 1 : 0; },
               [](CGameMode&, int v) {
+                if (g_settings.*field == (v != 0)) return;
                 g_settings.*field = v != 0;
                 if (rebuild) RebuildGrass();
               }};
@@ -51,9 +42,10 @@ namespace grass {
       g_settings = g_startup;
       if (rebuild) RebuildGrass();
     }
+    constexpr const wchar_t* views[] = {L"Normal", L"Roots", L"Coverage", L"Height", L"Unlit", L"Ignore depth"};
     const gamecontrol::PanelControl controls[] = {
       Toggle<&Settings::shown, false>(L"Grass"),
-      {L"Amount (%)", gamecontrol::ControlKind::Range, nullptr, 1, 100, [](CGameMode&) { return g_settings.amount; },
+      {L"Amount (%)", gamecontrol::ControlKind::Range, nullptr, 0, 100, [](CGameMode&) { return g_settings.amount; },
        [](CGameMode&, int v) {
          if (v == g_settings.amount) return;
          g_settings.amount = v;
@@ -63,14 +55,14 @@ namespace grass {
        [](CGameMode&, int v) { g_settings.distance = v; }},
       Toggle<&Settings::flowers, true>(L"Flowers"),
       Toggle<&Settings::thin, false>(L"Faster grass"),
+      {L"Diagnostic", gamecontrol::ControlKind::Choice, views, 0, 5,
+       [](CGameMode&) { return g_settings.diagnostic; }, [](CGameMode&, int v) { g_settings.diagnostic = v; }},
       {L"Restore startup values", gamecontrol::ControlKind::Action, nullptr, 0, 0, nullptr, Restore},
     };
     const gamecontrol::ExtensionPanel panel = {
       L"Grass", L"Grass amount, reach and details for this session.", controls, unsigned(std::size(controls)),
       [](CGameMode&, wchar_t* text, unsigned size) {
-        const bool world = g_settings.mode == Mode::World && !g_worldFailed.load(std::memory_order_relaxed);
-        swprintf_s(text, size, L"%s, amount %d%%, %s blades", g_settings.shown ? L"Shown" : L"Hidden", g_settings.amount,
-                   world ? L"world" : L"screen");
+        swprintf_s(text, size, L"%s, amount %d%%", g_settings.shown ? L"Shown" : L"Hidden", g_settings.amount);
       }};
   }
 }
@@ -81,16 +73,22 @@ RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
   return grass::g_installed ? &grass::panel : nullptr;
 }
 
+RO_PLUGIN_EXPORT bool PreviewSettingV1(CGameMode* game, const char* key, int value, bool reset) {
+  static constexpr const char* keys[] = {"Grass", "GrassAmount", "Distance", "Flowers", "Thin", "Diagnostic"};
+  return grass::g_installed && preview::Apply(keys, grass::controls, game, key, value, reset);
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   using namespace grass;
   if (host->version < 6) return false;
   g_host = host;
-  if (!host->SettingBool(kName, "Grass")) {
+  g_settings.shown = host->SettingBool(kName, "Grass");
+  if (!g_settings.shown && !preview::Interactive()) {
     host->Log("%s: grass off, nothing to do", kName);
     return true;
   }
   g_settings.amount = static_cast<int>(std::clamp<long long>(host->SettingInt(kName, "GrassAmount"), 0, 100));
-  if (g_settings.amount == 0) {
+  if (g_settings.amount == 0 && !preview::Interactive()) {
     host->Log("%s: amount 0, nothing to do", kName);
     return true;
   }
@@ -98,10 +96,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_settings.profile = GetEnvironmentVariableW(L"GRASS_PROFILE", profile, 2) == 1 && profile[0] == L'1';
   g_settings.flowers = host->SettingBool(kName, "Flowers");
   g_settings.thin = host->SettingBool(kName, "Thin");
-  const char* mode = host->SettingString(kName, "Mode");
-  g_settings.mode = mode && std::strcmp(mode, "Screen") == 0 ? Mode::Screen : Mode::World;
   g_settings.distance = static_cast<int>(std::clamp<long long>(host->SettingInt(kName, "Distance"), 16, 96));
-  host->Log("%s: %s, amount %d%%%s%s", kName, g_settings.mode == Mode::World ? "world blades" : "screen passes", g_settings.amount,
+  host->Log("%s: world blades, amount %d%%%s%s", kName, g_settings.amount,
             g_settings.flowers ? ", flowers" : "", g_settings.thin ? ", thinned" : "");
   g_startup = g_settings;
   g_installed = InstallGrass(host);
