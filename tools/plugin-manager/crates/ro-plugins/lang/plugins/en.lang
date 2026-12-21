@@ -423,10 +423,33 @@ SkipLoading.ViewPointTable.description=ViewPointTable.txt is never read, so no m
 SkipLoading.MapInfo.label=Skip the map signs
 SkipLoading.MapInfo.description=system\\mapInfo_true.lub is never run, so no map name sign appears when entering a map.
 
+# AmbientOcclusion
+AmbientOcclusion.description=Softens the light in corners and where walls meet the ground. Leaves characters unchanged. On by default.
+AmbientOcclusion.Strength.label=Shadow strength (%)
+AmbientOcclusion.Strength.description=How dark corners appear. Set to 0 to turn it off.
+AmbientOcclusion.Radius.label=Shadow radius (cells)
+AmbientOcclusion.Radius.description=How far the shading extends from nearby surfaces.
+AmbientOcclusion.Samples.label=Depth samples
+AmbientOcclusion.Samples.description=Higher values give smoother shading but use more graphics power.
+
+# AmbientParticles
+AmbientParticles.description=Glowing specks drift in the wind and change colour with the surroundings and time of day. On by default.
+AmbientParticles.Density.label=Particle density (%)
+AmbientParticles.Density.description=How many specks float in the air. Set to 0 to turn them off.
+AmbientParticles.Brightness.label=Particle brightness (%)
+AmbientParticles.Brightness.description=How brightly the specks glow.
+
 # Antialiasing
 Antialiasing.description=Smooths the jagged edges of every 3D model (buildings, trees, grass, boats, terrain), on renderers that support graphics effects. The interface and text stay sharp. On by default when enabled.
 Antialiasing.Antialiasing.label=Antialiasing (%)
 Antialiasing.Antialiasing.description=How strongly the edges of 3D models are smoothed; 100 is full smoothing, 0 keeps the game's sharp edges.
+
+# Atmosphere
+Atmosphere.description=Adds light shafts, haze and drifting mist to the world. All four effects are on by default. Set any strength to 0 to turn it off.
+Atmosphere.VolumetricLighting.label=Light shafts (%)
+Atmosphere.DistanceHaze.label=Distant haze (%)
+Atmosphere.HeightHaze.label=Lowland haze (%)
+Atmosphere.Mist.label=Drifting mist (%)
 
 # Auras
 Auras.description=Max level aura textures, the job / level ranges that show which aura, and the costume aura effects 1325-1346.
@@ -436,6 +459,13 @@ Auras.AuraLimits.label=Aura limits
 Auras.AuraLimits.description=Entries 'firstJob[-lastJob] : minLevel[-maxLevel] = aura' with aura 99, 150, 160, 185 or 4th, e.g. '4053-4113 : 150-159 = 150'. An actor whose job and base level match the first entry gets that aura, else none. Empty: the game's rules.
 Auras.CostumeAuras.label=Costume auras
 Auras.CostumeAuras.description=Effects 1325-1335 (level 99 aura, class-coloured rings and effect\\pikapika_<class>.tga sparkles) and 1336-1346 (level 160 aura tinted per class) can be spawned, e.g. as hat / costume effects. While one is worn, the character's own max-level aura is hidden. Needs ring_white.tga and the pikapika_<class>.tga textures in the GRF.
+
+# CombatImpact
+CombatImpact.description=Adds sparks and ripples to hits and shimmering air around spells. All effects are on by default.
+CombatImpact.Sparks.label=Hit sparks
+CombatImpact.Critical.label=Gold flash on critical hits
+CombatImpact.Shockwaves.label=Expanding ripples on impact
+CombatImpact.SpellDistortion.label=Heat haze and magic shimmer
 
 # Critters
 Critters.description=Small life around you on renderers that support graphics effects: butterflies and dragonflies, embers from torches, splashes, cave drips, bubbles under the sea and pollen in the air. On by default when enabled.
@@ -590,6 +620,8 @@ DayNightCycle.TimeOfDay.Fixed.label=Fixed time
 DayNightCycle.TimeOfDay.Fixed.description=The sun stays at one hour of the day.
 DayNightCycle.FixedTime.label=Fixed time (minutes after midnight)
 DayNightCycle.FixedTime.description=The hour the sun stays at, in minutes after midnight: 720 is noon, 1140 is 19:00.
+DayNightCycle.Skylight.label=Atmospheric light
+DayNightCycle.Skylight.description=Adds cool skylight, warm horizon glow and distant haze. Clouds soften the sunlight. Zero keeps the usual colours.
 DayNightCycle.ManualSun.label=Set the light direction
 DayNightCycle.ManualSun.description=The light comes from the direction below instead of the sun's place in the sky; the hour still sets the colours.
 DayNightCycle.SunAzimuth.label=Light direction (degrees)
@@ -666,6 +698,13 @@ DX12Diagnostics.EnableGpuTiming.label=Measure GPU rendering time
 DX12Diagnostics.EnableRendererStats.label=Log rendering statistics
 DX12Diagnostics.Offscreen.label=Test without presenting frames (no visible game updates)
 DX12Diagnostics.SubmissionGroup.label=Frames per submission when limiting presentation or testing offscreen (0 = automatic)
+
+# DynamicLights
+DynamicLights.description=Highlights players and monsters from the direction of the light. Selected spells cast coloured light on nearby surfaces. Both effects are on by default.
+DynamicLights.Rim.label=Edge lighting (%)
+DynamicLights.Rim.description=Brightness along edges facing the sun, moon or a spell. Set to 0 to turn it off.
+DynamicLights.SpellLight.label=Spell light (%)
+DynamicLights.SpellLight.description=Light from spells such as Fire Wall and Storm Gust. Set to 0 to keep only the original spell effects.
 
 # EnhancedWater
 EnhancedWater.description=Adds waves, reflections, depth, shore foam, wakes, floating boats and swaying sea plants to water. On by default.
@@ -801,6 +840,8 @@ RealTimeShadows.Shadows.label=Shadows
 RealTimeShadows.Shadows.description=The ground (hills and cliffs), buildings, trees, characters and monsters cast real shadows from the map's sun onto the ground, the buildings and the characters: sharp where they touch the ground, softer further away. They replace the game's own shadows: the round one under characters, and those painted on the ground (from the next map loaded). With the game's Shadow Display setting off, no shadows are drawn at all, not even the game's round ones. The value is how dark the shadows are; 0 keeps the game's own shadows.
 RealTimeShadows.ShadowSoftness.label=Shadow softness
 RealTimeShadows.ShadowSoftness.description=How quickly the edge of a shadow blurs with distance from what casts it: 0 is hard-edged, 1 is natural.
+RealTimeShadows.Contact.label=Shadow contact
+RealTimeShadows.Contact.description=Tightens shadows at feet and building edges. Lower it if dark specks appear on slopes.
 RealTimeShadows.NormalRadius.label=Shadow smoothing on slopes
 RealTimeShadows.NormalRadius.description=How wide an area of ground smooths the shadow's edge on curved slopes, as a share of a ground cell: higher hides the ground's grid in low sunlight. Needs SmoothTerrain.
 RealTimeShadows.ShadowQuality.label=Shadow quality
@@ -874,6 +915,9 @@ SmoothSprites.SmoothSprites.description=Monsters, NPCs and player characters mov
 
 # SmoothTerrain
 SmoothTerrain.description=Rounds natural slopes and shorelines without changing where you can walk. Turn off to use the original terrain.
+
+# SpriteDepth
+SpriteDepth.description=Characters and monsters stand upright in the world so grass and nearby scenery can hide parts of them naturally. On by default when enabled.
 
 # StableModelDepth
 StableModelDepth.description=Stops walls and buildings from flickering where two map models overlap, such as wall corners and trims, when the camera moves.
@@ -964,6 +1008,13 @@ VideoRecorder.Hotkey.ScrollLock.label=Scroll Lock
 VideoRecorder.Hotkey.ScrollLock.description=Scroll Lock starts and stops recording.
 VideoRecorder.Hotkey.CtrlShiftF9.label=Ctrl+Shift+F9
 VideoRecorder.Hotkey.CtrlShiftF9.description=Ctrl+Shift+F9 starts and stops recording.
+
+# WeaponTrails
+WeaponTrails.description=Weapon swings leave a fading arc of light. On by default.
+WeaponTrails.Brightness.label=Weapon trail brightness
+WeaponTrails.Brightness.description=Set to zero to turn off weapon trails.
+WeaponTrails.ElementalTint.label=Elemental weapon colours
+WeaponTrails.ElementalTint.description=Match the trail to known weapon enchantments. Other swings use silver. On by default.
 
 # WeatherEffects
 WeatherEffects.description=Choose a weather preset, including rain and snow that stop at roofs, trees and water. Off by default.

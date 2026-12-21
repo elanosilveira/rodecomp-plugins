@@ -423,10 +423,33 @@ SkipLoading.ViewPointTable.description=ViewPointTable.txt nunca é lido, então 
 SkipLoading.MapInfo.label=Pular as placas de mapa
 SkipLoading.MapInfo.description=system\\mapInfo_true.lub nunca é executado, então nenhuma placa com o nome do mapa aparece ao entrar em um mapa.
 
+# AmbientOcclusion
+AmbientOcclusion.description=Suaviza a luz nos cantos e na base das paredes sem alterar os personagens. Ativado por padrão.
+AmbientOcclusion.Strength.label=Intensidade das sombras (%)
+AmbientOcclusion.Strength.description=Quanto os cantos escurecem. Use 0 para desativar.
+AmbientOcclusion.Radius.label=Raio da sombra (células)
+AmbientOcclusion.Radius.description=Até onde a sombra se estende a partir das superfícies próximas.
+AmbientOcclusion.Samples.label=Amostras de profundidade
+AmbientOcclusion.Samples.description=Mais amostras suavizam as sombras, mas exigem mais da placa de vídeo.
+
+# AmbientParticles
+AmbientParticles.description=Partículas luminosas flutuam ao vento e mudam de cor conforme o ambiente e a hora. Ativado por padrão.
+AmbientParticles.Density.label=Densidade de partículas (%)
+AmbientParticles.Density.description=Quantidade de partículas no ar. Use 0 para desativá-las.
+AmbientParticles.Brightness.label=Brilho das partículas (%)
+AmbientParticles.Brightness.description=Intensidade do brilho das partículas.
+
 # Antialiasing
 Antialiasing.description=Suaviza as bordas serrilhadas de todos os modelos 3D (construções, árvores, grama, barcos, terreno), nos renderizadores que suportam efeitos gráficos. A interface e o texto continuam nítidos. Ativado por padrão quando habilitado.
 Antialiasing.Antialiasing.label=Antisserrilhamento (%)
 Antialiasing.Antialiasing.description=Intensidade com que as bordas dos modelos 3D são suavizadas; 100 é a suavização total, 0 mantém as bordas nítidas do jogo.
+
+# Atmosphere
+Atmosphere.description=Adiciona feixes de luz, névoa e neblina em movimento. Os quatro efeitos vêm ativados por padrão. Use intensidade 0 para desativar cada um.
+Atmosphere.VolumetricLighting.label=Feixes de luz (%)
+Atmosphere.DistanceHaze.label=Névoa distante (%)
+Atmosphere.HeightHaze.label=Névoa em áreas baixas (%)
+Atmosphere.Mist.label=Neblina em movimento (%)
 
 # Auras
 Auras.description=Texturas da aura de nível máximo, as faixas de classe / nível que mostram cada aura e os efeitos de aura de traje 1325-1346.
@@ -436,6 +459,13 @@ Auras.AuraLimits.label=Limites de aura
 Auras.AuraLimits.description=Entradas 'firstJob[-lastJob] : minLevel[-maxLevel] = aura' com aura 99, 150, 160, 185 ou 4th, ex.: '4053-4113 : 150-159 = 150'. Um personagem cuja classe e nível de base batem com a primeira entrada recebe essa aura; senão, nenhuma. Vazio: as regras do jogo.
 Auras.CostumeAuras.label=Auras de traje
 Auras.CostumeAuras.description=Os efeitos 1325-1335 (aura de nível 99, anéis na cor da classe e brilhos effect\\pikapika_<classe>.tga) e 1336-1346 (aura de nível 160 tingida por classe) podem ser gerados, por exemplo como efeitos de chapéu ou visual. Enquanto um estiver equipado, a aura de nível máximo do próprio personagem fica escondida. Precisa de ring_white.tga e das texturas pikapika_<classe>.tga na GRF.
+
+# CombatImpact
+CombatImpact.description=Adiciona faíscas e ondas aos golpes e uma distorção no ar ao redor das magias. Todos os efeitos vêm ativados por padrão.
+CombatImpact.Sparks.label=Faíscas de impacto
+CombatImpact.Critical.label=Clarão dourado em golpes críticos
+CombatImpact.Shockwaves.label=Ondas de choque no impacto
+CombatImpact.SpellDistortion.label=Distorção por calor e magia
 
 # Critters
 Critters.description=Pequena vida ao seu redor nos renderizadores que suportam efeitos gráficos: borboletas e libélulas, brasas das tochas, respingos, gotas nas cavernas, bolhas no fundo do mar e pólen no ar. Ativado por padrão ao habilitar o plugin.
@@ -590,6 +620,8 @@ DayNightCycle.TimeOfDay.Fixed.label=Hora fixa
 DayNightCycle.TimeOfDay.Fixed.description=O sol fica parado em uma hora do dia.
 DayNightCycle.FixedTime.label=Hora fixa (minutos após a meia-noite)
 DayNightCycle.FixedTime.description=A hora em que o sol fica, em minutos após a meia-noite: 720 é meio-dia, 1140 são 19:00.
+DayNightCycle.Skylight.label=Luz atmosférica
+DayNightCycle.Skylight.description=Adiciona luz fria do céu, brilho quente no horizonte e névoa distante. As nuvens suavizam a luz do sol. 0 mantém as cores habituais.
 DayNightCycle.ManualSun.label=Definir a direção da luz
 DayNightCycle.ManualSun.description=A luz vem da direção abaixo em vez da posição do sol no céu; a hora continua definindo as cores.
 DayNightCycle.SunAzimuth.label=Direção da luz (graus)
@@ -666,6 +698,13 @@ DX12Diagnostics.EnableGpuTiming.label=Medir tempo de renderização da GPU
 DX12Diagnostics.EnableRendererStats.label=Registrar estatísticas de renderização
 DX12Diagnostics.Offscreen.label=Testar sem apresentar imagens (a imagem não é atualizada)
 DX12Diagnostics.SubmissionGroup.label=Imagens por envio ao limitar a apresentação ou testar sem imagem (0 = automático)
+
+# DynamicLights
+DynamicLights.description=Realça jogadores e monstros conforme a direção da luz. Algumas magias iluminam as superfícies próximas com luz colorida. Ambos os efeitos vêm ativados por padrão.
+DynamicLights.Rim.label=Iluminação das bordas (%)
+DynamicLights.Rim.description=Brilho das bordas voltadas para o sol, a lua ou uma magia. Use 0 para desativar.
+DynamicLights.SpellLight.label=Luz das magias (%)
+DynamicLights.SpellLight.description=Luz de magias como Fire Wall e Storm Gust. Use 0 para manter apenas os efeitos originais.
 
 # EnhancedWater
 EnhancedWater.description=Adiciona ondas, reflexos, profundidade, espuma na praia, rastros, barcos flutuantes e plantas marinhas que balançam à água. Ativado por padrão.
@@ -801,6 +840,8 @@ RealTimeShadows.Shadows.label=Sombras
 RealTimeShadows.Shadows.description=O chão (morros e penhascos), construções, árvores, personagens e monstros projetam sombras reais a partir do sol do mapa sobre o chão, as construções e os personagens: nítidas onde tocam o chão, mais suaves quanto mais longe. Elas substituem as sombras do próprio jogo: a redonda sob os personagens e as pintadas no chão (a partir do próximo mapa carregado). Com a opção de exibir sombras do jogo desligada, nenhuma sombra é desenhada, nem mesmo as redondas do jogo. O valor é o quão escuras são as sombras; 0 mantém as sombras do próprio jogo.
 RealTimeShadows.ShadowSoftness.label=Suavidade das sombras
 RealTimeShadows.ShadowSoftness.description=A rapidez com que a borda de uma sombra se desfoca com a distância do que a projeta: 0 é de bordas duras, 1 é natural.
+RealTimeShadows.Contact.label=Contato das sombras
+RealTimeShadows.Contact.description=Aproxima as sombras dos pés e das bordas das construções. Reduza se aparecerem pontos escuros nas ladeiras.
 RealTimeShadows.NormalRadius.label=Suavização das sombras em encostas
 RealTimeShadows.NormalRadius.description=Que área do chão suaviza a borda da sombra em encostas curvas, como fração de uma célula: mais alto esconde a grade do chão com o sol baixo. Requer SmoothTerrain.
 RealTimeShadows.ShadowQuality.label=Qualidade das sombras
@@ -874,6 +915,9 @@ SmoothSprites.SmoothSprites.description=Monstros, NPCs e personagens dos jogador
 
 # SmoothTerrain
 SmoothTerrain.description=Suaviza as encostas naturais e as margens sem mudar por onde você pode andar. Desative para usar o terreno original.
+
+# SpriteDepth
+SpriteDepth.description=Personagens e monstros ficam em pé para que a grama e o cenário possam ocultá-los parcialmente de forma natural. Ativado por padrão ao habilitar o plugin.
 
 # StableModelDepth
 StableModelDepth.description=Impede que paredes e construções pisquem onde dois modelos do mapa se sobrepõem, como cantos de muros e acabamentos, ao mover a câmera.
@@ -964,6 +1008,13 @@ VideoRecorder.Hotkey.ScrollLock.label=Scroll Lock
 VideoRecorder.Hotkey.ScrollLock.description=Scroll Lock inicia e para a gravação.
 VideoRecorder.Hotkey.CtrlShiftF9.label=Ctrl+Shift+F9
 VideoRecorder.Hotkey.CtrlShiftF9.description=Ctrl+Shift+F9 inicia e para a gravação.
+
+# WeaponTrails
+WeaponTrails.description=Ao atacar, as armas deixam um arco de luz que desaparece aos poucos. Ativado por padrão.
+WeaponTrails.Brightness.label=Brilho do rastro da arma
+WeaponTrails.Brightness.description=Use zero para desativar os rastros.
+WeaponTrails.ElementalTint.label=Cores elementais da arma
+WeaponTrails.ElementalTint.description=O rastro usa a cor dos encantamentos conhecidos da arma. Os demais são prateados. Ativado por padrão.
 
 # WeatherEffects
 WeatherEffects.description=Escolha o clima, incluindo chuva e neve que param nos telhados, nas árvores e na água. Desativado por padrão.
