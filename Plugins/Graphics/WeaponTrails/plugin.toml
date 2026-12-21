@@ -1,0 +1,23 @@
+name = "WeaponTrails"
+category = "Graphics"
+version = "1.0.0"
+description = "Weapon swings leave a fading arc of light. On by default."
+libs = ["winmm.lib"]
+
+[dependencies]
+GraphicsCore = "^1.10.0"
+
+[settings.Brightness]
+type = "float"
+label = "Weapon trail brightness"
+description = "Set to zero to turn off weapon trails."
+min = 0.0
+max = 1.0
+step = 0.05
+default = 0.65
+
+[settings.ElementalTint]
+type = "bool"
+label = "Elemental weapon colours"
+description = "Match the trail to known weapon enchantments. Other swings use silver. On by default."
+default = true
